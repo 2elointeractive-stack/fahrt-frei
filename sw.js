@@ -1,4 +1,4 @@
-const V = 'fbde7623675d';   // von werkzeuge\web_sw.ps1 geschrieben
+const V = '8d420b638e4d';   // von werkzeuge\web_sw.ps1 geschrieben
 /* Offline-Betrieb der Web-App: das Grundgerüst (sw-files.json) wird beim Installieren gespeichert,
    Bilder und Anlagen-Seiten beim ersten Ansehen. Der Chat (Supabase) geht immer direkt ins Internet. */
 'use strict';
@@ -8,8 +8,11 @@ self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const list = await (await fetch('sw-files.json', { cache: 'no-store' })).json();
     const c = await caches.open(SHELL);
-    /* einzeln holen: eine fehlende Datei soll nicht alles verhindern; immer frisch vom Server */
-    await Promise.all(['./'].concat(list).map(u => fetch(u, { cache: 'no-store' }).then(r => r.ok && c.put(u, r)).catch(() => {})));
+    /* einzeln holen: eine fehlende Datei soll nicht alles verhindern; immer frisch vom Server.
+       Höchstens 4 gleichzeitig – sonst bremsen 300 Downloads auf dem Handy den ersten Start aus. */
+    const todo = ['./'].concat(list);
+    const worker = async () => { for (let u; (u = todo.shift());) { try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) await c.put(u, r); } catch (err) { } } };
+    await Promise.all([worker(), worker(), worker(), worker()]);
     self.skipWaiting();
   })());
 });

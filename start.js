@@ -121,10 +121,11 @@ setInterval(() => AppLock.check(), 30000);   // befristete Sperre läuft ab
 
 /* ---------- Offline: Service Worker (nicht auf dem Entwicklungs-Rechner, außer zum Testen mit ff.swdev) ---------- */
 if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || localStorage.getItem('ff.swdev'))) {
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').then((reg) => {
+  /* erst 4 s nach dem Laden: die App soll zuerst sichtbar sein, das Offline-Paket kommt danach */
+  addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').then((reg) => {
     /* Auf dem iPhone bleibt die Web-App lange im Speicher: beim Zurückkehren nach neuer Version fragen … */
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
-  }).catch(() => {}));
+  }).catch(() => {}), 4000));
   /* … und eine neue Version still übernehmen, sobald man die App das nächste Mal wieder öffnet (nie mitten in einer Eingabe) */
   let fresh = false; const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) fresh = true; });
