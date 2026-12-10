@@ -34,7 +34,11 @@ const Themes = (() => {
     mk('kreide', 'Kreide', false, '#1c3328', 'transparent', 'transparent', 'transparent', '#f1f4ec', 'rgba(255,255,255,.04)', 'rgba(255,255,255,.02)', 'rgba(241,244,236,.55)', 'rgba(241,244,236,.4)', '#ffe38a', '#9fe3ff', '#22392e', 0),
     mk('neon', 'Neon', false, '#0b0716', 'rgba(255,63,210,.28)', 'rgba(63,240,255,.22)', 'rgba(120,60,255,.25)', '#f5f0ff', 'rgba(20,10,40,.55)', 'rgba(20,10,40,.55)', '#3ff0ff', '#ff3fd2', '#3ff0ff', '#ff3fd2', '#140c26', 0),
     mk('pastell', 'Pastell', true, '#f7f3ff', 'rgba(255,190,220,.55)', 'rgba(170,230,210,.55)', 'rgba(200,180,255,.55)', '#2a2340', 'rgba(255,255,255,.72)', 'rgba(255,255,255,.6)', '#ffffff', '#ffffff', '#7d5cff', '#ff7eb3', '#fdfbff', .1, '#ffffff'),
+    /* 0.18.0: die erste Leiste der App als eigenes Design (Wunsch 10.12.): Mitternachtsblau mit warmem Champagner-Gold */
+    mk('klassik', 'Klassik', false, '#111a33', 'rgba(70,110,230,.34)', 'rgba(242,200,121,.16)', 'rgba(120,90,210,.20)', '#f3f0e8', 'rgba(255,255,255,.13)', 'rgba(255,255,255,.05)', 'rgba(255,240,210,.62)', 'rgba(255,230,190,.36)', '#f2c879', '#9fb8ff', '#1a223e', .28, '#2a1e08'),
   ];
+  /* Leiste unten je Design (keine eigene Einstellung, Wunsch 10.12.): Social ist der Standard */
+  const BAR = { light: 'vD', dusk: 'vD', dark: 'vD', feed: 'vD', nordlicht: 'vE', neon: 'vF', pastell: 'vG', schwarz: 'vG', stellwerk: 'vC', papier: 'vB', kreide: 'vB', klassik: 'vA' };
   /* Accent je Grund-Design: kick1, kick2, heroA, heroB (Ui.kt) – die weiteren Designs nehmen accent/acc2 */
   const ACC = { dusk: ['#ffc6a3', '#e7a0ff', '#ff9e6e', '#b27ae6'], dark: ['#7cc4ff', '#b49bff', '#6a8cff', '#9b7bff'], light: ['#3d6ff5', '#8b5cf6', '#5b8cff', '#8b5cf6'] };
   const byId = (id) => BASE[id === 'auto' ? 'light' : id] || MORE.find(p => p.id === id) || BASE.light;
@@ -81,6 +85,7 @@ const Themes = (() => {
       const m = T.mode, n = byId(m === 'auto' ? autoId() : m);
       document.documentElement.dataset.theme = n.light ? 'light' : 'dark';
       document.documentElement.dataset.design = n.id;
+      document.documentElement.dataset.bar = BAR[n.id] || 'vD';
       const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = n.bg;
       if (n === T.p && T.done) return false;
       T.p = n; T.done = true; T.apply(document.documentElement);

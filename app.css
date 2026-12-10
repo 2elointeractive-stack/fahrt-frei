@@ -157,6 +157,55 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
   background:linear-gradient(135deg,var(--edge1),rgba(255,255,255,.05) 40%,var(--edge4));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 @media (max-width:369px){#tabs{padding:0 8px}#tabs .tab{font-size:10px}}
+/* ---- Leiste je Design (0.18.0, Vorschau vorschau-leiste.html abgenommen 10.12.2026) ----
+   html[data-bar] setzt themes.js aus dem Design; die Linse zeichnet leiste.js auf Canvas (#gel), die alte .lens bleibt unsichtbar.
+   vA Klassik (wie bisher) · vB Glas · vC Kapsel · vD Social (Standard) · vE Polarlicht · vF Neon · vG Blase */
+#tabs .lens{opacity:0!important}
+html[data-bar=vB] #tabs .bar,html[data-bar=vC] #tabs .bar{height:62px;overflow:visible}
+html[data-bar=vB] #tabs .bar::after,html[data-bar=vC] #tabs .bar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;
+  background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.04) 35%,rgba(255,255,255,.04) 70%,rgba(255,255,255,.22));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+html[data-bar=vC] #tabs .bar{max-width:400px;border-radius:32px;
+  background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03)),color-mix(in srgb,var(--sheet) 52%,transparent)}
+html[data-bar=vC] #tabs .tab{font-size:10.5px}
+html[data-bar=vC] #tabs .tab.on svg{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent) 70%,transparent))}
+/* Social: dunkle schwebende Kapsel, nur Symbole; aktiver Reiter = leuchtende Verlaufs-Linse mit Wort darunter */
+html[data-bar=vD]{--a2:color-mix(in srgb,var(--accent) 45%,#ff4fa0)}
+html[data-bar=vD] #tabs .bar{height:64px;max-width:410px;border-radius:34px;overflow:visible;
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,0) 60%),rgba(12,10,22,.74);
+  -webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);
+  box-shadow:0 18px 40px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.11),inset 0 1px 0 rgba(255,255,255,.16)}
+html[data-bar=vD] #tabs .tab{color:rgba(235,230,255,.62);gap:2px;font-size:10.5px;font-weight:700;letter-spacing:.01em}
+html[data-bar=vD] #tabs .tab>span:not(.badge){max-height:0;opacity:0;transform:translateY(5px);transition:opacity .25s,transform .45s cubic-bezier(.2,.9,.25,1.2),max-height .3s}
+html[data-bar=vD] #tabs .tab.on{color:#fff}
+html[data-bar=vD] #tabs .tab.on>span:not(.badge){max-height:14px;opacity:1;transform:none}
+html[data-bar=vD] #tabs .tab svg{width:25px;height:25px;stroke-width:2}
+html[data-bar=vD] #tabs .tab.on svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
+html[data-bar=vD] #tabs .tab.pop>svg{animation:vdPop .62s cubic-bezier(.2,.9,.25,1)}
+@keyframes vdPop{0%{transform:scale(.72) rotate(-8deg)}45%{transform:scale(1.2) rotate(4deg)}72%{transform:scale(.95)}100%{transform:scale(1)}}
+/* helle Designs: Social und Blase als helles Glas */
+html[data-theme=light][data-bar=vD] #tabs .bar,html[data-theme=light][data-bar=vG] #tabs .bar{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.72));
+  box-shadow:0 16px 36px rgba(20,30,60,.16),0 2px 6px rgba(20,30,60,.08),inset 0 0 0 1px rgba(20,30,60,.07)}
+html[data-theme=light][data-bar=vD] #tabs .tab,html[data-theme=light][data-bar=vG] #tabs .tab{color:rgba(var(--fg),.5)}
+html[data-theme=light][data-bar=vD] #tabs .tab.on{color:#fff}html[data-theme=light][data-bar=vG] #tabs .tab.on{color:var(--accent)}
+html[data-bar=vE] #tabs .bar,html[data-bar=vF] #tabs .bar,html[data-bar=vG] #tabs .bar{overflow:visible}
+/* Polarlicht: dunkles Glas, darin ziehen langsam weiche Farben (billig: nur Verlauf verschieben) */
+html[data-bar=vE] #tabs .bar{height:62px;max-width:440px;border-radius:32px;background:rgba(14,12,26,.62);
+  box-shadow:0 16px 38px rgba(0,0,0,.42),inset 0 0 0 1px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.2)}
+html[data-bar=vE] #tabs .bar::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:.34;
+  background:linear-gradient(105deg,var(--accent),#7b5cff 28%,#21c7b0 55%,#ff5fa2 78%,var(--accent));background-size:300% 100%;animation:vEaur 16s linear infinite}
+@keyframes vEaur{to{background-position:300% 0}}
+html[data-bar=vE] #tabs .tab{color:rgba(240,236,255,.7)}html[data-bar=vE] #tabs .tab.on{color:#fff}
+/* Neon: fast schwarz, die Linse ist ein leuchtender Rand, das aktive Symbol glüht */
+html[data-bar=vF] #tabs .bar{height:62px;max-width:430px;border-radius:24px;background:rgba(6,6,12,.86);
+  box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)}
+html[data-bar=vF] #tabs .tab{color:rgba(220,215,240,.55)}
+html[data-bar=vF] #tabs .tab.on{color:var(--accent)}html[data-bar=vF] #tabs .tab.on svg{filter:drop-shadow(0 0 6px var(--accent))}
+/* Blase: nur Symbole, eine runde Gel-Blase springt von Symbol zu Symbol */
+html[data-bar=vG] #tabs .bar{height:58px;max-width:360px;border-radius:29px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02)),rgba(20,16,34,.72);
+  -webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);box-shadow:0 14px 34px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.12)}
+html[data-bar=vG] #tabs .tab>span:not(.badge){display:none}
+html[data-bar=vG] #tabs .tab svg{width:26px;height:26px}html[data-bar=vG] #tabs .tab{color:rgba(235,230,255,.6)}html[data-bar=vG] #tabs .tab.on{color:#fff}
 
 /* ---------- Bausteine (ui.js) ---------- */
 .thead{display:flex;align-items:center;gap:10px;margin:8px 0 16px 2px}/* titleRow: t 8, b 16, l 2 */
@@ -726,6 +775,7 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 .fact{flex:1;display:flex;flex-direction:column;align-items:center;padding:12px 8px;--r:16px;text-align:center}
 .fact b{font-size:24px;font-weight:800}.fact span{font-size:12px;color:var(--muted);margin-top:2px}
 .dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.dgrid>.dch:first-child{grid-column:1/-1}   /* „Auto“ über die ganze Breite, darunter 12 Designs in 4 Reihen (0.18.0) */
 .dch{height:42px;display:flex;align-items:center;gap:7px;padding:0 8px 0 10px;border-radius:14px;color:var(--text);font-size:13px;font-weight:500;min-width:0;
   background:linear-gradient(180deg,var(--g-top),var(--g-bot));box-shadow:inset 0 0 0 1px rgba(var(--fg),.1)}
 .dch i{flex:none;width:16px;height:16px;border-radius:8px}
