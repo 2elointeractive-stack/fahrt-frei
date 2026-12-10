@@ -1,0 +1,9 @@
+/* Gel-Glaslinse (lens.js) – gleiche Bewegung wie die Tab-Leiste der App */
+.gel{position:relative;overflow:visible!important;touch-action:pan-y;-webkit-tap-highlight-color:transparent;user-select:none}
+.gel>.lens,.gel>.slide{opacity:0!important;pointer-events:none}
+.gel>canvas.glc{position:absolute;pointer-events:none;z-index:0}
+.gel>button{position:relative;z-index:1;transform-origin:50% 50%;will-change:transform;transition:color .25s}
+.gel>button:active{transform:none}
+/* Gleich große Abstände zwischen den Wörtern (Wunsch 09.12.2026): jeder Teil so breit wie sein Wort plus gleicher Rest,
+   statt gleich breiter Teile – sonst wirken kurze Wörter verschoben und lange stoßen an den Nachbarn */
+.gel>button{flex:1 1 auto!important;padding-left:8px!important;padding-right:8px!important;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:5px}

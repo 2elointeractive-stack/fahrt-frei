@@ -1,0 +1,16 @@
+/* Schrift „NotoEmo“ kommt aus noto.css */
+button,input,textarea,select{font-family:inherit}
+
+/* Animiertes Emoji liegt genau über dem stillen (gleiche Größe, kein Springen) */
+.ea{position:relative;display:inline-block;line-height:1}
+.ea-box{position:absolute;left:50%;top:50%;width:1.2em;height:1.2em;transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .25s}
+.ea-on .ea-box{opacity:1}
+.ea-on{color:transparent}
+.ea-box svg{display:block}
+
+/* Schalter Still / Animiert im Emoji-Feld (gleitende Pille wie überall in der App) */
+.eaSw{position:relative;display:flex;flex-shrink:0;margin:0;padding:3px;border-radius:12px;background:rgba(var(--fg,255,255,255),.07);width:max-content}
+.eaSw button{position:relative;z-index:1;border:0;background:none;color:var(--muted,#999);font:600 12.5px inherit;font-family:inherit;padding:6px 14px;border-radius:9px;cursor:pointer;transition:color .3s}
+.eaSw button.on{color:var(--text,#fff)}
+.eaSw i{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:9px;background:rgba(var(--fg,255,255,255),.14);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .55s cubic-bezier(.2,.9,.25,1.15)}
+.eaSw button.on[data-v="1"]~i{transform:translateX(100%)}

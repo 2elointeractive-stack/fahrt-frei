@@ -1,0 +1,50 @@
+/* Lernregal (chat-regal.js) – Aussehen aus der Vorschau regal-schlank.html. Linse und Druck: lens.js */
+.cbody>.rgw{flex:none;display:flex;flex-direction:column;gap:0;padding-top:4px}
+.rgw:not(.rgin) .st{animation:none}
+.rgseg{display:flex;padding:4px;border-radius:15px;margin:2px 0 8px;flex:none}
+.rgseg button{height:32px;border-radius:11px;font-size:13px;font-weight:650;color:var(--muted)}
+.rgseg button.on{color:var(--text)}
+.rgseg button i{font-style:normal;font-size:11px;color:var(--faint)}
+.rgseg .lens{border-radius:11px}
+.rgsec{display:flex;align-items:center;gap:7px;margin:14px 4px 7px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.rgsec em{margin-left:auto;font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--faint)}
+.rgsec .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+.rglist{border-radius:20px;padding:2px 0}
+.rgit{display:flex;align-items:center;gap:11px;padding:10px 10px 10px 12px;position:relative}
+.rgit+.rgit::after{content:"";position:absolute;left:60px;right:12px;top:0;height:1px;background:rgba(var(--fg),.08)}
+.rgty{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;font-size:10.5px;font-weight:800}
+.rgty svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+/* eigene Namen (rt-…): .file/.card/.deck sind im Chat schon vergeben (PDF-Blase min. 210 px breit) */
+.rgty.rt-deck{color:#7cc4ff;background:rgba(124,196,255,.14)}
+.rgty.rt-card{color:#34c77b;background:rgba(52,199,123,.14)}
+.rgty.rt-file{color:#ff7b7b;background:rgba(255,123,123,.13)}
+.rgit .tx{flex:1;min-width:0;text-align:left;cursor:pointer}
+.rgit .tx b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgit .tx span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.rgsv{height:30px;min-width:44px;padding:0 11px;border-radius:10px;font-size:12.5px;font-weight:650;color:var(--accent);background:rgba(var(--accent-rgb),.14);flex:none;display:grid;place-items:center}
+.rgsv.done{color:#34c77b;background:rgba(52,199,123,.14)}
+.rgsv svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.rgact{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--faint);flex:none}
+.rgact svg{width:18px;height:18px;fill:currentColor}
+.rgit.gone{animation:rgweg .3s cubic-bezier(.4,0,1,1) forwards}
+@keyframes rgweg{to{opacity:0;transform:translateX(-26px)}}
+.rgfolders{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rgfo{display:flex;align-items:center;gap:10px;padding:11px;border-radius:18px;text-align:left;min-width:0}
+.rgfo .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:rgba(255,209,102,.16);color:#e0a92e}
+[data-theme="dark"] .rgfo .ic{color:#ffd166}
+.rgfo .ic svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round}
+.rgfo .tx{min-width:0}
+.rgfo b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgfo small{font-size:12px;color:var(--muted)}
+.rgfo.add{justify-content:center;color:var(--faint);font-size:13.5px;font-weight:600;box-shadow:inset 0 0 0 1.5px rgba(var(--fg),.14);background:none;min-height:58px}
+.rgcrumb{display:flex;align-items:center;gap:8px;margin:2px 2px 10px}
+.rgcrumb #rgUp{color:var(--accent);font-size:14px;font-weight:600}
+.rgcrumb b{font-size:16px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgdel{font-size:12.5px;color:#e25555;font-weight:600;flex:none}
+.row .ic.rgic{color:#e0a92e}
+[data-theme="dark"] .row .ic.rgic{color:#ffd166}
+.row .ic.rgic svg{stroke:currentColor!important;fill:none!important}
+.row .rgok{margin-left:auto;opacity:0;color:var(--accent);transition:opacity .25s}
+.row .rgok svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.row.sel .rgok{opacity:1}
+@media (prefers-reduced-motion:reduce){.rgit.gone{animation:none;opacity:0}}

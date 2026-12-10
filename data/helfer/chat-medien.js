@@ -1,0 +1,180 @@
+/* Chat: Fotos, Dateien (PDF), Sprachnachrichten, Umfragen, Quiz, Termine und „Gemeinsam lernen“ – echt über den Server
+   (Wunsch 10.12.2026: „alles muss funktionieren“). Wird nach chat-live.js geladen und tut ohne Server nichts.
+   · Dateien liegen im Speicher „media“ unter <chat-id>/<zufall>.<endung>; nur Mitglieder dürfen lesen (server/supabase-chat.sql).
+   · Fotos werden vorher verkleinert (lange Seite 1600 px, JPEG), Sprachnachrichten höchstens 5 Minuten, PDFs bis zur Admin-Grenze.
+   · Stimmen, Zusagen, Quiz-Punkte und Mitmachen stehen in msg_acts (server/supabase-chat-teil8-medien.sql). */
+(function(){
+if(typeof rpc!=='function'||typeof sendRow!=='function')return;
+const BUCKET='media',MAXV=300;   // Sprachnachricht: höchstens 5 Minuten
+const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const maxMB=()=>[5,10,25][RULES&&RULES.size!==undefined?RULES.size:1]||10;
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+
+/* ---------- Speicher ---------- */
+async function upload(c,blob,ext,mime){const path=c.id+'/'+uid()+'.'+ext;
+  let r;try{r=await fetch(SB.url+'/storage/v1/object/'+BUCKET+'/'+path,{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+await token(),'Content-Type':mime,'x-upsert':'false'},body:blob})}
+  catch(e){throw Object.assign(new Error('Keine Internetverbindung'),{offline:true})}
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(/size|large/i.test(j.message||'')?'Datei ist zu groß':/mime|type/i.test(j.message||'')?'Diese Dateiart geht nicht':(j.message||'Hochladen ging nicht ('+r.status+')'))}
+  return path}
+const SIGN={},SIGNING={};
+async function signed(path){const s=SIGN[path];if(s&&s.exp>Date.now())return s.u;
+  if(SIGNING[path])return SIGNING[path];
+  SIGNING[path]=(async()=>{const r=await fetch(SB.url+'/storage/v1/object/sign/'+BUCKET+'/'+path,{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({expiresIn:21600})});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.signedURL)throw new Error(j.message||'Datei nicht gefunden');
+    const u=SB.url+'/storage/v1'+j.signedURL;SIGN[path]={u,exp:Date.now()+5.5*3600e3};return u})().finally(()=>delete SIGNING[path]);
+  return SIGNING[path]}
+window.mediaUrl=signed;
+
+/* Fotos nachladen: Bild-Adresse holen, dann die Nachricht neu zeichnen */
+function wantSrc(m){if(!m.path||m.src)return;const s=SIGN[m.path];if(s&&s.exp>Date.now()){m.src=s.u;return}
+  signed(m.path).then(u=>{m.src=u;if(cur&&cur.msgs.includes(m)&&shown==='pChat'&&gtab===0)refresh(m)}).catch(()=>{})}
+
+/* ---------- Mitmachen (Stimmen, Zusagen, Punkte, Lernzeit) ---------- */
+const AX={};   // message_id → [{u,k,v}]
+async function loadActs(ids,replace){ids=ids.filter(i=>!isTmp(i));const changed=new Set();
+  for(let k=0;k<ids.length;k+=150){const part=ids.slice(k,k+150);
+    const rows=await api('msg_acts?select=message_id,user_id,k,v&message_id=in.('+part.join(',')+')');
+    const next={};rows.forEach(r=>(next[r.message_id]=next[r.message_id]||[]).push({u:ux(r.user_id),k:r.k,v:r.v}));
+    part.forEach(i=>{const a=JSON.stringify(AX[i]||[]),b=JSON.stringify(next[i]||[]);if(next[i]||replace){if(a!==b)changed.add(i);if(next[i])AX[i]=next[i];else delete AX[i]}})}
+  return changed}
+function applyActs(m){const A=AX[m.id]||[],by=k=>A.filter(x=>x.k===k);
+  if(m.t==='poll')m.poll.opts.forEach((o,i)=>o.v=by('vote').filter(x=>Array.isArray(x.v)&&x.v.includes(i)).map(x=>x.u));
+  if(m.t==='event'){const r={yes:[],maybe:[],no:[]};by('rsvp').forEach(x=>r[x.v]&&r[x.v].push(x.u));m.ev.rsvp=r}
+  if(m.t==='quiz'){const r={};by('score').forEach(x=>r[x.u]=+x.v||0);m.quiz.res=r}
+  if(m.t==='focus'){const w=[m.f];by('join').forEach(x=>{if(x.v===false)return;if(!w.includes(x.u))w.push(x.u)});
+    by('join').forEach(x=>{if(x.v===false){const i=w.indexOf(x.u);if(i>=0)w.splice(i,1)}});m.focus.who=w}}
+const act=(m,k,v)=>{if(isTmp(m.id)){toast('Kurz warten, bis die Nachricht gesendet ist');return Promise.resolve(false)}
+  const A=AX[m.id]=(AX[m.id]||[]).filter(x=>!(x.u===0&&x.k===k));if(v!==null)A.push({u:0,k,v});
+  return rpc('msg_act',{m:m.id,kk:k,vv:v}).then(()=>true).catch(e=>{toast('Nicht gespeichert: '+e.message);return false})};
+
+/* ---------- Nachrichten vom Server lesen ---------- */
+const _toMsg=toMsg;toMsg=function(r){const m=_toMsg(r),d=r.data||{};
+  if(r.kind==='photo'&&r.file_path){m.t='photo';m.path=r.file_path;m.text=r.body||'';wantSrc(m)}
+  else if(r.kind==='file'&&r.file_path){m.t='file';m.path=r.file_path;m.text=r.file_name||r.body||'Datei';m.size=r.file_size?fmtSize(r.file_size):''}
+  else if(r.kind==='voice'&&r.file_path){m.t='voice';m.path=r.file_path;m.dur=Math.max(1,+d.dur||1);m.wave=Array.isArray(d.wave)&&d.wave.length?d.wave.map(Number):Array(34).fill(.4);m.text=''}
+  else if(r.kind==='poll'&&d.q&&Array.isArray(d.opts)){m.t='poll';m.poll={q:d.q,multi:!!d.multi,opts:d.opts.map(t=>({t:String(t),v:[]}))}}
+  else if(r.kind==='quiz'&&Array.isArray(d.cards)&&d.cards.length){m.t='quiz';m.quiz={title:d.title||'Gruppen-Quiz',cards:d.cards.map((c,k)=>addMC(c,r.id+':q'+k)),res:{}}}
+  else if(r.kind==='event'&&d.ev&&d.ev.date){m.t='event';m.ev={title:d.ev.title||'Termin',date:d.ev.date,time:d.ev.time||'',loc:d.ev.loc||'',rsvp:{yes:[],maybe:[],no:[]}}}
+  else if(r.kind==='focus'&&d.min){m.t='focus';m.focus={topic:d.topic||'Gemeinsam lernen',min:+d.min,start:Date.parse(r.created_at),who:[]}}
+  applyActs(m);return m};
+
+/* Beim Abgleich auch die Stimmen usw. holen; geänderte Nachrichten im offenen Chat neu zeichnen */
+const _lr=loadReacts;loadReacts=async function(ids,replace){await _lr(ids,replace);const ch=await loadActs(ids,replace).catch(()=>new Set());
+  if(ch.size&&cur)cur.msgs.forEach(m=>{if(ch.has(m.id)&&['poll','event','quiz','focus'].includes(m.t)){applyActs(m);if(shown==='pChat'&&gtab===0)refresh(m)}})};
+
+/* ---------- Senden ---------- */
+const ok=['text','card','deck','evs','photo','file','voice','poll','quiz','event','focus'];
+const _sendMine=sendMine;sendMine=function(m){if(!ok.includes(m.t)){toast('Kommt mit dem nächsten Update');return}
+  if(['photo','file','voice'].includes(m.t)&&RULES&&RULES.media===false){toast('Fotos und Dateien sind gerade vom Admin ausgeschaltet');return}
+  if(['text','card','deck','evs'].includes(m.t))return _sendMine(m);
+  sendTo(cur,m)};
+const _sendRow=sendRow;sendRow=async function(c,m){
+  if(['text','card','deck','evs'].includes(m.t))return _sendRow(c,m);
+  if(!(PEND[c.id]||(PEND[c.id]=[])).includes(m))PEND[c.id].push(m);m.failed=false;
+  const body={chat_id:c.id,sender:S.uid,kind:m.t,body:null,reply_to:m.reply&&!isTmp(m.reply)?m.reply:null,forwarded:!!m.fwd};
+  try{
+    if(m.t==='photo'||m.t==='file'||m.t==='voice'){
+      if(!m.path){const blob=m.blob&&m.blob.then?await m.blob:m.blob;if(!blob)throw new Error('Aufnahme fehlt');
+        m.blob=blob;const ext=m.t==='photo'?'jpg':m.t==='file'?'pdf':((blob.type||'').includes('mp4')?'m4a':(blob.type||'').includes('ogg')?'ogg':'webm');
+        m.path=await upload(c,blob,ext,m.t==='photo'?'image/jpeg':m.t==='file'?'application/pdf':(blob.type||'audio/webm').split(';')[0]);m.bytes=blob.size}
+      Object.assign(body,{file_path:m.path,file_name:m.t==='file'?String(m.text).slice(0,200):null,file_size:m.bytes||null,body:m.t==='photo'?(m.text||null):m.t==='file'?String(m.text).slice(0,200):null,
+        data:m.t==='voice'?{dur:m.dur,wave:m.wave.map(h=>Math.round(h*100)/100)}:m.t==='photo'?{w:m.w||null,h:m.h||null}:null})}
+    else if(m.t==='poll')Object.assign(body,{body:m.poll.q.slice(0,300),data:{q:m.poll.q.slice(0,300),multi:!!m.poll.multi,opts:m.poll.opts.map(o=>o.t.slice(0,120)).slice(0,8)}});
+    else if(m.t==='quiz')Object.assign(body,{body:m.quiz.title.slice(0,200),data:{title:m.quiz.title.slice(0,200),cards:m.quiz.cards.slice(0,50).map(i=>pack(CARDS[i]))}});
+    else if(m.t==='event')Object.assign(body,{body:m.ev.title.slice(0,200),data:{ev:{title:m.ev.title.slice(0,200),date:m.ev.date,time:m.ev.time||'',loc:(m.ev.loc||'').slice(0,200)}}});
+    else if(m.t==='focus')Object.assign(body,{body:m.focus.topic.slice(0,200),data:{topic:m.focus.topic.slice(0,200),min:m.focus.min}});
+    const rows=await api('messages',{method:'POST',prefer:'return=representation',body});
+    const row=rows[0];PEND[c.id]=PEND[c.id].filter(x=>x!==m);
+    const old=m.id;m.id=row.id;m.at=row.created_at;m.time=hm(row.created_at);m.r=1;
+    (RAW[c.id]||(RAW[c.id]=new Map())).set(row.id,row);
+    const el=document.querySelector('#cbody .m[data-id="'+old+'"]');if(el)el.dataset.id=row.id;
+    // eigene Stimme/Zusage, die schon vor dem Senden gesetzt war (Termin: „Dabei“), nachtragen
+    if(m.t==='event'&&m.ev.rsvp.yes.includes(0))act(m,'rsvp','yes');
+    if(m.path&&m.blob&&m.t==='photo'&&!m.src)wantSrc(m);
+    if(cur===c)refresh(m);markRead(c);if(shown==='pList')renderList(false)}
+  catch(e){m.failed=true;toast(e.offline?'Nicht gesendet – keine Verbindung. Wird nachgeholt.':'Nicht gesendet: '+e.message)}};
+
+/* Fotos: verkleinern, gleich zeigen, dann hochladen */
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);URL.revokeObjectURL(u);
+    cv.toBlob(b=>b?res({blob:b,w,h,src:cv.toDataURL('image/jpeg',.6)}):rej(new Error('Foto ging nicht')),'image/jpeg',.8)};
+  img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Das ist kein Foto'))};img.src=u})}
+function pick(accept,cam){return new Promise(r=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(cam)i.capture='environment';i.style.display='none';
+  document.body.appendChild(i);i.onchange=()=>{r(i.files&&i.files[0]);i.remove()};i.click()})}
+pickPhoto=async function(cam){closeSheet();const f=await pick('image/*',cam);if(!f)return;
+  try{const s=await shrink(f);sendMine({t:'photo',src:s.src,blob:s.blob,w:s.w,h:s.h,text:''})}catch(e){toast(e.message)}};
+async function pickFile(){closeSheet();const f=await pick('application/pdf,.pdf');if(!f)return;
+  if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast('Bitte eine PDF-Datei wählen');return}
+  if(f.size>maxMB()*1048576){toast('Zu groß – höchstens '+maxMB()+' MB');return}
+  sendMine({t:'file',text:f.name.slice(0,200),size:fmtSize(f.size),blob:f,bytes:f.size})}
+const _att=attachSheet;attachSheet=function(){_att();const b=$('aF');if(b)b.onclick=pickFile};
+$('clip').onclick=()=>attachSheet();   // chat.js hat die alte Fassung fest verbunden
+
+/* Dateien öffnen: App → Android-Ansicht (PDF-Programm), Browser → neuer Tab */
+function openFile(m){if(!m.path){toast('Wird noch hochgeladen …');return}toast('Datei wird geöffnet …');
+  signed(m.path).then(u=>{if(typeof Android!=='undefined'&&Android.openUrl)Android.openUrl(u,m.text||'Datei.pdf');else window.open(u,'_blank','noopener')}).catch(e=>toast('Öffnen ging nicht: '+e.message))}
+window.openChatFile=openFile;
+
+/* ---------- Sprachnachrichten: echtes Mikrofon ---------- */
+let MR=null;
+window.recHook={
+  start(rec){if(!navigator.mediaDevices||!window.MediaRecorder){rec.failed=true;toast('Aufnehmen geht auf diesem Gerät nicht');return}
+    const st={chunks:[],rec};MR=st;
+    // Klang (11.12.2026, „klingt abgehackt“): keine Rauschunterdrückung (schnitt leise Silben weg), 64 kbit/s statt 24,
+    // ohne Zeitscheiben aufnehmen (die Stückelung gab kleine Lücken, bei 1,5×/2× noch hörbarer)
+    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true,channelCount:1}}).then(stream=>{
+      if(MR!==st||!st.rec||st.done){stream.getTracks().forEach(t=>t.stop());return}
+      st.stream=stream;const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+      st.mr=new MediaRecorder(stream,type?{mimeType:type,audioBitsPerSecond:type.includes('mp4')?64000:40000}:{});st.mr.ondataavailable=e=>e.data&&e.data.size&&st.chunks.push(e.data);
+      st.mr.onstart=()=>rec.onGo&&rec.onGo();st.mr.start();
+      try{const AC=window.AudioContext||window.webkitAudioContext;st.ac=new AC();const an=st.ac.createAnalyser();an.fftSize=512;st.ac.createMediaStreamSource(stream).connect(an);
+        const buf=new Uint8Array(an.fftSize);rec.level=()=>{an.getByteTimeDomainData(buf);let s=0;for(const v of buf){const x=(v-128)/128;s+=x*x}return Math.sqrt(s/buf.length)*4}}catch(e){}
+      window.VMAX=MAXV;   // nach 5 Min sendet chat.js automatisch (zählt ohne Pausen)
+    }).catch(e=>{rec.failed=true;const no=e&&e.name==='NotAllowedError';
+      if(!no)toast('Mikrofon lässt sich gerade nicht starten – nutzt eine andere App es?');
+      else if(!window.Android)toast('Mikrofon ist nicht erlaubt – bitte im Browser erlauben');/* in der App sagt Android selbst Bescheid (Chooser.kt) */
+      if(window.recSend)recSend()})},   // Aufnahme-Zeile schließen (r.failed → nichts senden)
+  stop(){const st=MR;MR=null;if(!st)return Promise.resolve(null);st.done=true;clearTimeout(st.lim);
+    return new Promise(res=>{const fin=()=>{st.stream&&st.stream.getTracks().forEach(t=>t.stop());st.ac&&st.ac.close().catch(()=>{});
+        res(st.chunks.length?new Blob(st.chunks,{type:(st.mr&&st.mr.mimeType)||'audio/webm'}):null)};
+      if(st.mr&&st.mr.state!=='inactive'){st.mr.onstop=fin;st.mr.stop()}else fin()})},
+  pause(){const st=MR;try{st&&st.mr&&st.mr.state==='recording'&&st.mr.pause()}catch(e){}},
+  resume(){const st=MR;try{st&&st.mr&&st.mr.state==='paused'&&st.mr.resume()}catch(e){}},
+  cancel(){const st=MR;MR=null;if(!st)return;st.done=true;clearTimeout(st.lim);try{st.mr&&st.mr.state!=='inactive'&&st.mr.stop()}catch(e){}
+    st.stream&&st.stream.getTracks().forEach(t=>t.stop());st.ac&&st.ac.close().catch(()=>{})}};
+
+/* Abspielen: echte Tonspur (eigene noch nicht hochgeladene direkt aus dem Speicher des Geräts) */
+let AU=null;
+const _wv=wireVoice;wireVoice=function(w,m){if(!m.path&&!(m.blob&&!m.blob.then))return _wv(w,m);
+  const pb=w.querySelector('.play'),bars=[...w.querySelectorAll('.wv i')],vt=w.querySelector('.vt'),sp=w.querySelector('.spd');
+  const draw=p=>{const k=Math.floor(p*bars.length);bars.forEach((b,i)=>b.classList.toggle('on',i<k));vt.textContent=fmtDur(p>0?m.dur*(1-p):m.dur)};
+  if(AU&&AU.m===m){AU.draw=draw;pb.innerHTML=I.pause}
+  sp.textContent=(m.spd||1)+'×';
+  sp.onclick=e=>{e.stopPropagation();m.spd=m.spd===1.5?2:m.spd===2?1:1.5;sp.textContent=m.spd+'×';if(AU&&AU.m===m)AU.a.playbackRate=m.spd};
+  const stop=()=>{if(!AU)return;const o=AU;AU=null;o.a.pause();o.draw(0);const el=$('cbody').querySelector(`.m[data-id="${o.m.id}"] .play`);if(el)el.innerHTML=I.play};
+  pb.onclick=async e=>{e.stopPropagation();if(AU&&AU.m===m){stop();return}stop();if(typeof stopVoice==='function')stopVoice();
+    const a=new Audio();AU={m,a,draw};pb.innerHTML=I.pause;
+    try{a.src=m.path?await signed(m.path):URL.createObjectURL(m.blob)}catch(er){toast('Abspielen ging nicht');stop();return}
+    a.playbackRate=m.spd||1;a.ontimeupdate=()=>{if(AU&&AU.a===a)AU.draw(Math.min(1,a.currentTime/(isFinite(a.duration)&&a.duration?a.duration:m.dur)))};
+    a.onended=stop;a.onerror=()=>{toast('Abspielen ging nicht');stop()};a.play().catch(()=>{toast('Abspielen ging nicht');stop()})};
+  w.querySelector('.wv').onclick=e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect(),p=(e.clientX-r.left)/r.width;
+    if(!(AU&&AU.m===m)){pb.click();return}const d=isFinite(AU.a.duration)&&AU.a.duration?AU.a.duration:m.dur;AU.a.currentTime=Math.max(0,Math.min(.99,p))*d}};
+
+/* ---------- Knöpfe in Nachrichten mit dem Server verbinden ---------- */
+const _vote=vote;vote=function(m,i){_vote(m,i);const mine=m.poll.opts.map((o,k)=>o.v.includes(0)?k:-1).filter(k=>k>=0);act(m,'vote',mine.length?mine:null)};
+const _wire=wire;wire=function(w,m){_wire(w,m);if(m.del)return;
+  if(m.t==='file'){const f=w.querySelector('.file');if(f){f.style.cursor='pointer';f.onclick=e=>{e.stopPropagation();openFile(m)}}}
+  if(m.t==='photo'){const p=w.querySelector('.ph img');if(p&&m.path)p.onclick=e=>{e.stopPropagation();signed(m.path).then(u=>{if(typeof Android!=='undefined'&&Android.openUrl)Android.openUrl(u,'Foto.jpg');else window.open(u,'_blank','noopener')})}}
+  if(m.t==='event'){w.querySelectorAll('.rsvp button').forEach(b=>{const o=b.onclick;b.onclick=()=>{o();const r=m.ev.rsvp,k=['yes','maybe','no'].find(x=>r[x].includes(0));act(m,'rsvp',k||null)}});
+    const ev=w.querySelector('.evs');if(ev&&typeof Android!=='undefined'&&Android.calAdopt)ev.onclick=()=>{if(savedEv.has(m.id))return;
+      const n=Android.calAdopt(JSON.stringify([{ev:{title:m.ev.title,date:m.ev.date,time:m.ev.time||'',loc:m.ev.loc||'',type:'own'}}]));
+      if(n){savedEv.add(m.id);toast('„'+m.ev.title+'“ steht jetzt in deinem Kalender');refresh(m)}else toast('Übernehmen ging nicht')}}
+  if(m.t==='focus'){const b=w.querySelector('.fj');if(b){const o=b.onclick;b.onclick=()=>{o();act(m,'join',m.focus.who.includes(0)?true:false)}}}
+  if(m.t==='quiz'){const g=w.querySelector('.go');if(g){const o=g.onclick;g.onclick=()=>{const before=m.quiz.res[0];o();
+    const iv=setInterval(()=>{if(m.quiz.res[0]!==before&&m.quiz.res[0]!==undefined){clearInterval(iv);act(m,'score',m.quiz.res[0])}if(!$('sh').classList.contains('on'))clearInterval(iv)},400)}}}};
+
+/* „Medien“-Reiter: Dateien öffnen statt nur zum Chat springen */
+const _rm=renderMedia;renderMedia=function(B){_rm(B);B.querySelectorAll('.mlist [data-j]').forEach(b=>{const m=cur.msgs.find(x=>String(x.id)===b.dataset.j);
+  if(m&&m.t==='file')b.onclick=()=>openFile(m)});B.querySelectorAll('.mgrid [data-j]').forEach(b=>{const m=cur.msgs.find(x=>String(x.id)===b.dataset.j);if(m)wantSrc(m)})};
+})();

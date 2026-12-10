@@ -1,0 +1,112 @@
+/* Chat-Übersicht v3 – ruhiger, geordnet: Kopf, „Gerade da", Umschalter mit Linse, Gruppen-Karten, Direkt-Liste */
+#pList .head,#pList #meRow,#pList>.scroll>.search,#pList #lf{display:none}
+#pList #lBack{position:relative}
+
+.l3top{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.l3top .sp{flex:1}
+.l3top .ib3{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;position:relative;color:var(--text)}
+.l3top .ib3 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.l3top .meb{border-radius:50%;padding:0;width:40px;height:40px;display:grid;place-items:center}
+
+.l3title{display:flex;align-items:flex-end;gap:12px;margin:0 2px 14px}
+.l3title .tt{flex:1;min-width:0}
+.l3title h1{font-size:32px;font-weight:750;letter-spacing:-.02em;margin:0;line-height:1.05}
+.l3title p{margin:5px 0 0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l3title p b{color:var(--accent);font-weight:700}
+.l3title p .lv{color:#34c77b;font-weight:650}
+.l3new{width:46px;height:46px;border-radius:23px;display:grid;place-items:center;flex:none;background:var(--accent-grad);color:var(--on-accent);
+  box-shadow:0 8px 22px -8px rgba(var(--accent-rgb),.7),inset 0 1px 0 rgba(255,255,255,.35)}
+.l3new svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+
+.l3search{display:flex;align-items:center;gap:9px;height:42px;border-radius:14px;padding:0 13px;margin-bottom:16px}
+.l3search svg{width:17px;height:17px;fill:none;stroke:var(--faint);stroke-width:2;flex:none}
+.l3search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:14.5px}
+.l3search input::placeholder{color:var(--faint)}
+
+/* Gerade da */
+.l3cap{display:flex;align-items:baseline;gap:8px;margin:0 4px 9px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.l3cap span{flex:1}
+.l3cap em{font-style:normal;text-transform:none;letter-spacing:0;font-weight:600}
+.l3now{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 18px;padding:2px 16px 4px;scrollbar-width:none}
+.l3now::-webkit-scrollbar{display:none}
+.l3now button{flex:none;width:64px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600}
+/* Glasring: gleich für alle, Lichtkante oben links und unten rechts; Status zeigt der kleine Punkt */
+.l3now .ring{padding:3px;border-radius:50%;position:relative;
+  background:linear-gradient(135deg,rgba(var(--fg),.42),rgba(var(--fg),.08) 38%,rgba(var(--fg),.04) 62%,rgba(var(--fg),.3));
+  box-shadow:inset 0 0 0 .5px rgba(var(--fg),.25),0 8px 18px -10px rgba(0,0,0,.55)}
+.l3now .ring>.av{display:grid;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.l3now .ring>.av .sd{right:0;bottom:0}
+.l3now .nm{max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l3now .lr{font-size:10px;color:#a98bf2;margin-top:-4px}
+
+/* Umschalter mit gleitender Linse */
+.l3seg{position:relative;display:flex;padding:4px;border-radius:15px;margin-bottom:18px}
+.l3seg button{flex:1 1 auto;padding:0 8px;white-space:nowrap;height:34px;border-radius:11px;font-size:13px;font-weight:650;color:var(--muted);position:relative;z-index:1;transition:color .3s;display:flex;align-items:center;justify-content:center;gap:5px}
+.l3seg button.on{color:var(--text)}
+.l3seg button i{font-style:normal;min-width:17px;height:17px;padding:0 5px;border-radius:9px;font-size:10.5px;display:grid;place-items:center;background:var(--accent-grad);color:var(--on-accent)}
+.l3seg .lens{position:absolute;top:4px;bottom:4px;border-radius:11px;background:rgba(var(--fg),.1);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(var(--fg),.08),0 4px 14px -6px rgba(0,0,0,.4);
+  transition:left .55s cubic-bezier(.2,.9,.25,1.12),width .55s cubic-bezier(.2,.9,.25,1.12)}
+
+/* Gruppen-Karten */
+.l3grp{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+.gcard{display:block;width:100%;text-align:left;border-radius:22px;padding:14px 14px 12px;position:relative;transition:transform .55s var(--spring)}
+.gcard .r1{display:flex;align-items:center;gap:12px}
+.gcard .r1 .tx{flex:1;min-width:0}
+.gcard .r1 b{display:block;font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcard .r1 small{display:block;font-size:12px;color:var(--faint);margin-top:2px}
+.gcard .r1 time{font-size:12px;color:var(--faint);align-self:flex-start;margin-top:2px}
+.gcard .r1 time.u{color:var(--accent);font-weight:700}
+.gcard .msg{display:flex;align-items:center;gap:8px;margin-top:11px;padding:9px 11px;border-radius:13px;background:rgba(var(--fg),.05);font-size:13px;color:var(--muted)}
+.gcard .msg span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcard .msg em{font-style:normal;color:var(--text);font-weight:600}
+.gcard .msg svg.k{width:14px;height:14px;fill:none;stroke:var(--accent);stroke-width:2;vertical-align:-2px;margin-right:3px}
+.gcard .r3{display:flex;align-items:center;gap:8px;margin-top:10px}
+.gcard .stack{display:flex}
+.gcard .stack .av{margin-left:-7px;box-shadow:0 0 0 2px var(--bg)}
+.gcard .stack .av:first-child{margin-left:0}
+.gcard .stack .av .sd{display:none}
+.gcard .r3 .mc{font-size:12px;color:var(--faint);flex:1}
+.gcard .live{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:12px;font-size:11.5px;font-weight:650;color:#34c77b;background:rgba(52,199,123,.12)}
+.gcard .live i{width:7px;height:7px;border-radius:50%;background:#34c77b;position:relative}
+/* Puls nur mit transform/opacity auf eigener Ebene – kein Neumalen der Glasflächen (sonst flimmern die Ränder) */
+.gcard .live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:#34c77b;will-change:transform,opacity;animation:l3pulse 2.4s ease-out infinite}
+@keyframes l3pulse{0%{transform:scale(1);opacity:.5}70%,100%{transform:scale(2.6);opacity:0}}
+.n3{min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--accent-grad);color:var(--on-accent);font-size:12px;font-weight:700;display:grid;place-items:center;flex:none;font-style:normal}
+.n3.mut{background:rgba(var(--fg),.25);color:var(--bg)}
+.drow.unr::before{content:"";position:absolute;left:0;top:50%;width:3px;height:26px;margin-top:-13px;border-radius:0 3px 3px 0;background:var(--accent)}
+
+/* Direkt-Liste: eine Glasfläche mit feinen Trennlinien */
+.l3dm{border-radius:22px;padding:4px 0;margin-bottom:16px;overflow:hidden}
+.drow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 14px;position:relative;transition:background .25s}
+.drow:active{background:rgba(var(--fg),.05)}
+.drow+.drow::after{content:"";position:absolute;left:70px;right:14px;top:0;height:1px;background:rgba(var(--fg),.08)}
+.drow .tx{flex:1;min-width:0}
+.drow .l1{display:flex;align-items:baseline;gap:6px}
+.drow .l1 b{flex:1;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drow.unr .l1 b{font-weight:750}
+.drow .l1 time{font-size:12px;color:var(--faint);flex:none}
+.drow .l1 time.u{color:var(--accent);font-weight:700}
+.drow .l2{display:flex;align-items:center;gap:6px;margin-top:3px}
+.drow .l2 span{flex:1;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drow .l2 span.typ{color:#34c77b;font-weight:600}
+.drow .l2 em{font-style:normal;color:var(--text);font-weight:600}
+.drow .l2 mark{background:rgba(var(--accent-rgb),.22);color:inherit;border-radius:3px;padding:0 1px}
+.drow svg.k{width:14px;height:14px;fill:none;stroke:var(--accent);stroke-width:2;vertical-align:-2px;margin-right:2px}
+.drow .ico,.gcard .ico{width:15px;height:15px;fill:none;stroke:var(--faint);stroke-width:2;flex:none}
+.drow.held,.gcard.held{transform:scale(1.02)}
+
+.l3arch{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:40px;font-size:13px;font-weight:600;color:var(--faint)}
+.l3arch svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.l3empty{text-align:center;padding:40px 20px;color:var(--faint);font-size:14px}
+.l3empty b{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+
+/* gestaffeltes Hereingleiten */
+.l3in{animation:l3in .6s cubic-bezier(.2,.9,.25,1) backwards;animation-delay:calc(var(--i,0) * 40ms)}
+@keyframes l3in{from{opacity:0;transform:translateY(14px)}}
+#l3body.still .l3in{animation:none}
+/* Ausgeblendete Seiten laufen nicht im Hintergrund weiter */
+.pane.left *,.pane.right *{animation-play-state:paused!important}
+
+/* Filterwechsel: Weggefallenes blendet an alter Stelle aus */
+#l3body{position:relative}

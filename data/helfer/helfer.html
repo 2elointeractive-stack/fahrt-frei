@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fahrt frei – Helfer (Vorschau)</title>
+<link rel="stylesheet" href="noto.css">
+<link rel="stylesheet" href="glass.css">
+<script src="../../bridge.js"></script>
+<script>/* App-Modus (?app=1): nur der Chat, ganzer Bildschirm – so läuft der Helfer in der Android-App */
+const QS=new URLSearchParams(location.search),APP=QS.has('app')||typeof Android!=='undefined';
+const AP=k=>{try{return String(Android[k]())}catch(e){return QS.get(k)||''}};   /* Werte von der App (oder aus der Adresse) */
+function appTheme(t){document.documentElement.dataset.theme=t==='dark'?'dark':'';}
+if(APP){document.documentElement.classList.add('app');appTheme(AP('theme'));}</script>
+<style>
+html.app,html.app body{height:100%;overflow:hidden}
+html.app body{display:block;padding:0;min-height:0;background:var(--bg)}
+html.app .notes,html.app .statusbar,html.app #scHome{display:none}
+html.app .phone{width:100%;height:100%;border-radius:0;box-shadow:none}
+html.app .chat{visibility:visible}
+html.app .chead{padding-top:calc(var(--top,24px) + 8px)}
+html.app .inbar{margin-bottom:calc(var(--bot,0px) + 12px)}
+html.app .sheet{padding-bottom:var(--bot,0px)}
+html.app .sheet .open{display:none}
+/* Erst die Erklärung, darunter der Knopf zu den Auszügen */
+/* Lern-Woche als kleine Balken (Antwort auf „Wie viel hab ich gelernt?“) */
+.lbars{display:flex;gap:6px;align-items:flex-end;margin:10px 0 4px;padding:10px 10px 6px;border-radius:13px;background:rgba(var(--accent-rgb),.07);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.14)}
+.calrow{display:flex;gap:12px;align-items:flex-start;margin-top:6px;padding:10px 12px;border-radius:13px;background:rgba(var(--accent-rgb),.07);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.14);line-height:1.4;animation:calIn .55s cubic-bezier(.2,.9,.25,1) backwards}
+.calrow+.calrow{animation-delay:.06s}.calrow+.calrow+.calrow{animation-delay:.12s}.calrow+.calrow+.calrow+.calrow{animation-delay:.18s}
+@keyframes calIn{from{opacity:0;transform:translateY(8px)}}
+.calt{flex:0 0 auto;min-width:86px;font-size:12.5px;font-weight:650;color:var(--accent,#3d6ff5);font-variant-numeric:tabular-nums}
+.calrow small{color:var(--mut,#7a8599)}
+.lbar{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--mut,#7a8599)}
+.lbar i{display:block;width:100%;max-width:22px;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,rgba(var(--accent-rgb),.9),rgba(var(--accent-rgb),.45));transform-origin:bottom;animation:lbar .7s cubic-bezier(.2,.9,.25,1) both}
+.lbar:nth-child(2) i{animation-delay:.05s}.lbar:nth-child(3) i{animation-delay:.1s}.lbar:nth-child(4) i{animation-delay:.15s}.lbar:nth-child(5) i{animation-delay:.2s}.lbar:nth-child(6) i{animation-delay:.25s}.lbar:nth-child(7) i{animation-delay:.3s}
+.lbar b{font-size:11px;font-weight:650}
+@keyframes lbar{from{transform:scaleY(0)}}
+.srcbtn{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0 0;padding:10px 12px;border-radius:13px;font-size:13.5px;font-weight:650;color:var(--accent);background:rgba(var(--accent-rgb),.09);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.2);text-align:left;transition:background .3s}
+.srcbtn .ar{margin-left:auto;transition:transform .45s var(--spring)}
+.srcbtn.on .ar{transform:rotate(90deg)}
+.srcbtn.fb{color:var(--book);background:rgba(var(--book-rgb),.1);box-shadow:inset 0 0 0 1px rgba(var(--book-rgb),.22)}
+.srcbox{overflow:hidden;animation:srcIn .55s var(--ease-in)}
+@keyframes srcIn{from{opacity:0;transform:translateY(-6px)}}
+.srcbox .sh{font-size:12px;font-weight:700;color:var(--text);margin:12px 0 2px}
+.m .ex{margin:4px 0 8px;padding-left:18px}.m .ex li{margin:3px 0}
+.m .diff{background:rgba(var(--accent-rgb),.16);border-radius:4px;padding:0 2px}
+.m .note{font-size:12.5px;color:var(--muted);margin-top:6px}
+.pgmiss{padding:18px 6px;color:var(--muted);font-size:14px;line-height:1.5;text-align:center}
+:root{--ok:#119c66;--ok-rgb:17,156,102;--warn:#d99a0b;--bad:#e03e44}
+.notes .ask{display:block;width:100%;text-align:left;font-size:13px;padding:6px 10px;margin:3px 0;border-radius:9px;color:var(--notes);background:rgba(var(--fg),.06)}
+.notes .ask:hover{background:rgba(var(--accent-rgb),.14)}
+.notes .askg{max-height:46vh;overflow:auto;padding-right:4px}
+
+/* ---------- Avatar: flacher Glaskopf, Augen = Signallampen ---------- */
+.av{display:block;overflow:visible}
+/* Bewegung (Kopf neigen, Blick, Lider, Lächeln) macht das Skript „Leben“ unten – hier nur Farben und Kleinigkeiten */
+.av .lamp{fill:#3ddc97;transition:fill .45s,opacity .3s}
+.av .glow{fill:#3ddc97;opacity:.0;transition:fill .45s,opacity .45s}
+.av .shine{fill:rgba(255,255,255,.75)}
+.av .mouth{fill:none;stroke:#d8efe6;stroke-width:2.2;stroke-linecap:round;transform-box:fill-box;transform-origin:center;transition:opacity .25s}
+.av .mflat{opacity:0}
+.av .blush ellipse{fill:#ff7d96;opacity:0;transition:opacity .5s}
+.av[data-s="laugh"] .blush ellipse,.av[data-s="wink"] .blush ellipse{opacity:.5}
+.av[data-s="laugh"] .mouth{fill:rgba(216,239,230,.25)}
+.av .dots circle{fill:rgba(255,255,255,.9);opacity:0}
+.av .ring{fill:none;stroke:rgba(var(--accent-rgb),.55);stroke-width:1.5;opacity:0;transform-box:view-box;transform-origin:32px 28px}
+/* hört zu */
+.av[data-s="listen"] .glow{opacity:.35}
+.av[data-s="listen"] .ring{animation:ring 1.6s ease-out infinite}
+@keyframes ring{0%{opacity:.7;transform:scale(.8)}100%{opacity:0;transform:scale(1.35)}}
+/* denkt nach: Lampen gelb, Punkte */
+.av[data-s="think"] .lamp,.av[data-s="think"] .glow{fill:#f2c14e}
+.av[data-s="think"] .dots circle,.av.grueb .dots circle{animation:dot 1s ease-in-out infinite}
+.av.grueb .dots circle:nth-child(2){animation-delay:.16s}.av.grueb .dots circle:nth-child(3){animation-delay:.32s}
+.av[data-s="think"] .dots circle:nth-child(2){animation-delay:.16s}
+.av[data-s="think"] .dots circle:nth-child(3){animation-delay:.32s}
+@keyframes dot{0%,100%{opacity:.25;transform:translateY(0)}45%{opacity:1;transform:translateY(-2.5px)}}
+/* spricht */
+.av[data-s="speak"] .mouth{animation:talk .19s ease-in-out infinite alternate}
+@keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.5)}}
+.av[data-s="speak"] .glow{opacity:.25}
+/* unsicher: gelb, Mund gerade (Kopf schief macht das Skript) */
+.av[data-s="unsure"] .lamp,.av[data-s="unsure"] .glow{fill:#f2c14e}
+.av[data-s="unsure"] .mouth{opacity:0}
+.av[data-s="unsure"] .mflat{opacity:1;animation:wob 1.2s ease-in-out infinite}
+@keyframes wob{50%{transform:translateX(1px)}}
+/* zweifelt (Sticheleien): eine Braue hoch, Mund schief, Augen leicht zusammengekniffen – „ernsthaft?“ */
+.av .mskew,.av .brow{opacity:0}
+.av .brow{fill:none;stroke:#d8efe6;stroke-width:2;stroke-linecap:round;transform-box:fill-box;transform-origin:left bottom;transition:opacity .3s}
+.av[data-s="doubt"] .lamp,.av[data-s="doubt"] .glow{fill:#f2c14e}
+.av[data-s="doubt"] .mouth{opacity:0}
+.av[data-s="doubt"] .mouth.mskew{opacity:1;animation:smirk 2.4s ease-in-out infinite}
+.av[data-s="doubt"] .brow{opacity:1;animation:brow 2.4s cubic-bezier(.2,.9,.25,1) both}
+@keyframes brow{0%{transform:translateY(2px) rotate(8deg)}22%{transform:translateY(-1.6px) rotate(-7deg)}34%{transform:translateY(-.6px) rotate(-4deg)}100%{transform:translateY(-1px) rotate(-5deg)}}
+@keyframes smirk{0%,100%{transform:translateX(0)}50%{transform:translateX(.8px) scaleX(1.06)}}
+
+/* ---------- Home ---------- */
+.hello{font-size:30px;font-weight:700;letter-spacing:-.02em;margin:4px 2px 4px}
+.hcard{border-radius:28px;padding:16px;margin:14px 0 6px}
+.htop{display:flex;gap:12px;align-items:flex-start}
+.hbub{flex:1;font-size:15px;line-height:1.45;padding-top:4px;min-height:44px}
+.hbub b{font-weight:650}
+.hbub .rot{display:block;color:var(--muted);font-size:13.5px;margin-top:4px;transition:opacity .35s}
+.hin{display:flex;align-items:center;gap:8px;height:48px;padding:0 6px 0 14px;border-radius:16px;margin-top:14px;background:rgba(var(--fg),.06);box-shadow:inset 0 0 0 1px rgba(var(--fg),.08);color:var(--faint);font-size:15px;cursor:text;width:100%}
+.hin span{flex:1;text-align:left}
+.send{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:var(--accent-grad);color:var(--on-accent);flex:none;box-shadow:0 4px 14px rgba(var(--accent-rgb),.35)}
+.send svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.chip{height:34px;padding:0 12px;border-radius:12px;font-size:13px;font-weight:600;color:var(--accent);background:rgba(var(--accent-rgb),.1);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.16);white-space:nowrap}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border-radius:20px;padding:14px;text-align:left;min-height:84px;display:flex;flex-direction:column;justify-content:space-between}
+.tile i{font-style:normal;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--accent-grad);color:var(--on-accent);font-size:12px;font-weight:700}
+.tile b{font-size:14.5px;font-weight:650;margin-top:8px}
+.ph{font-size:12px;color:var(--faint);margin:10px 4px 0;text-align:center}
+
+/* ---------- Chat ---------- */
+.chat{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;visibility:hidden;background:var(--bg)}
+.chat.on{visibility:visible}
+.chat .phone-bg{z-index:0}
+.chat>*{position:relative;z-index:1}
+.chead{display:flex;align-items:center;gap:10px;padding:48px 14px 10px;flex:none}
+.chead .who{flex:1;min-width:0}
+.chead .who b{display:block;font-size:16px}
+.chead .who span{font-size:12.5px;color:var(--muted);transition:color .3s}
+.chead .who span.think{color:var(--warn)}
+.chead .who span.ok{color:var(--ok)}
+.iconbtn{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;flex:none;font-size:20px}
+.msgs{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 14px 14px;display:flex;flex-direction:column;gap:10px;scrollbar-width:none}
+.msgs::-webkit-scrollbar{display:none}
+.m{max-width:88%;font-size:14.5px;line-height:1.5;animation:pop .6s var(--spring) backwards;word-wrap:break-word}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.92)}}
+.m.me{align-self:flex-end;background:var(--accent-grad);color:var(--on-accent);border-radius:20px 20px 6px 20px;padding:9px 14px;transform-origin:100% 100%}
+.m.bot{align-self:flex-start;border-radius:20px 20px 20px 6px;padding:12px 14px;transform-origin:0 100%;width:88%}
+.m.bot.short{width:auto}
+.m h4{margin:0 0 4px;font-size:16px;letter-spacing:-.01em}
+.m p{margin:0 0 8px}
+.m p:last-child{margin-bottom:0}
+.m .lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 4px}
+.wl{font-size:13.5px;line-height:1.55;padding:9px 11px;border-radius:12px;background:rgba(var(--fg),.05);box-shadow:inset 3px 0 0 var(--accent);margin:4px 0 2px;white-space:pre-line}
+.wl.clip{max-height:9.5em;overflow:hidden;-webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent)}
+.wlmore{font-size:12.5px;font-weight:600;color:var(--accent);margin:4px 0 0}
+.fs{display:inline-flex;align-items:center;gap:5px;margin:6px 6px 0 0;font-size:11.5px;font-weight:650;color:var(--accent);background:rgba(var(--accent-rgb),.1);padding:4px 9px;border-radius:9px;text-align:left;line-height:1.3}
+.fs.book{color:var(--book);background:rgba(var(--book-rgb),.12)}
+.ent{color:var(--accent);font-weight:600;border-bottom:1.5px dotted rgba(var(--accent-rgb),.5);border-radius:0}
+.sigimg{display:flex;gap:8px;margin:8px 0 2px;flex-wrap:wrap}
+.sigimg figure{margin:0;background:#fff;border-radius:12px;padding:6px;text-align:center;font-size:11px;color:#4a5670;box-shadow:inset 0 0 0 1px rgba(21,33,58,.06)}
+.sigimg img{display:block;height:92px;width:auto;max-width:130px;object-fit:contain;margin:0 auto 3px}
+.rows{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.rw{display:block;width:100%;text-align:left;padding:9px 11px;border-radius:13px;background:rgba(var(--fg),.05);box-shadow:inset 0 0 0 1px rgba(var(--fg),.07);font-size:13px;line-height:1.4}
+.rw b{display:block;font-size:13px;font-weight:650}
+.rw span{color:var(--muted);font-size:12.5px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.cmp>div{padding:10px;border-radius:13px;background:rgba(var(--fg),.05);font-size:13px;line-height:1.45}
+.cmp b{display:block;font-size:14px;margin-bottom:4px}
+.opts{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.opt{text-align:left;padding:11px 13px;border-radius:14px;font-size:14px;line-height:1.35;background:rgba(var(--fg),.05);box-shadow:inset 0 0 0 1px rgba(var(--fg),.1);transition:background .3s,box-shadow .3s,transform .55s var(--spring)}
+.opt:active{transform:scale(1.03)}
+.opt.ok{background:rgba(var(--ok-rgb),.15);box-shadow:inset 0 0 0 2px var(--ok)}
+.opt.bad{background:rgba(224,62,68,.12);box-shadow:inset 0 0 0 2px var(--bad)}
+.opt[disabled]{cursor:default}
+.typing{display:flex;gap:5px;padding:14px 16px;width:auto}
+.typing i{width:7px;height:7px;border-radius:4px;background:var(--muted);animation:dot 1s ease-in-out infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.w{opacity:0;animation:wIn .35s var(--ease-in) forwards}
+@keyframes wIn{to{opacity:1}}
+.sugg{display:flex;gap:7px;overflow-x:auto;padding:8px 14px;flex:none;scrollbar-width:none}
+.sugg::-webkit-scrollbar{display:none}
+.sugg .chip{flex:none;animation:rise .5s var(--ease-in) backwards;animation-delay:calc(var(--i,0)*45ms)}
+.inbar{display:flex;align-items:center;gap:8px;margin:0 12px 24px;padding:5px 5px 5px 14px;border-radius:20px;flex:none}
+.inbar input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:15px;height:40px}
+.sheet .sbody img{display:block;width:100%;height:auto;background:#fff;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.1)}
+.sheet .open{display:block;margin:12px 0 0;text-align:center;font-weight:600;font-size:13.5px;color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="notes">
+  <h1>Helfer (neu)</h1>
+  <p>Arbeitet <b>ohne Internet und ohne bezahlte KI</b>. Er kennt deine Unterlagen (301, 408, 482.0009, 482.9009, 482.9021, 482.6201, Tasten-Tabelle, Arbeitsmittel) und antwortet immer mit <b>Wortlaut und Fundstelle</b>. Was nicht drinsteht, sagt er ehrlich.</p>
+  <p>Die Augen sind Signallampen: <b style="color:#119c66">grün</b> = sicher, <b style="color:#c98a00">gelb</b> = denkt nach oder ist unsicher.</p>
+  <h2>Zum Ausprobieren (anklicken)</h2>
+  <div class="askg" id="tests"></div>
+  <h2>Ansicht</h2>
+  <div class="ctl"><button id="themeBtn">Hell / Dunkel</button><button id="homeBtn">Zurück zu Home</button></div>
+</div>
+
+<div class="phone" id="phone">
+  <div class="phone-bg"></div>
+  <div class="statusbar"><span>9:41</span><span>●●● 100%</span></div>
+
+  <div class="screen" id="scHome">
+    <div class="sub st" id="hDate" style="margin:6px 2px 2px"></div>
+    <div class="hello st" style="--i:1" id="hHello">Hallo</div>
+    <div class="hcard glass st" style="--i:2" id="hcard">
+      <div class="htop">
+        <div id="hAv"></div>
+        <div class="hbub"><b id="hLine">Frag mich etwas – oder lass uns einfach quatschen.</b><span class="rot" id="hRot"></span></div>
+      </div>
+      <button class="hin press" id="hIn"><span>Frag mich etwas …</span><i class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></button>
+      <div class="chips" id="hChips"></div>
+    </div>
+    <div class="section st" style="--i:3">Lernen</div>
+    <div class="tiles">
+      <button class="tile glass press st" style="--i:4"><i>KK</i><b>Karteikarten</b></button>
+      <button class="tile glass press st" style="--i:5"><i>Q</i><b>Quiz</b></button>
+      <button class="tile glass press st" style="--i:6"><i>Hp</i><b>Signale</b></button>
+      <button class="tile glass press st" style="--i:7"><i>AM</i><b>Arbeitsmittel</b></button>
+    </div>
+    <div class="ph">Die Kacheln sind in dieser Vorschau nur Platzhalter.</div>
+  </div>
+
+  <div class="chat" id="chat">
+    <div class="phone-bg"></div>
+    <div class="chead">
+      <button class="iconbtn glass press" id="cBack" aria-label="Zurück">‹</button>
+      <div id="cAv"></div>
+      <div class="who"><b>Dein Helfer</b><span id="cState">bereit</span></div>
+      <button class="iconbtn glass press" id="cClear" aria-label="Neu anfangen" title="Neu anfangen" style="font-size:15px">↺</button>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="sugg" id="sugg"></div>
+    <form class="inbar glass" id="form" autocomplete="off">
+      <input id="inp" placeholder="Frag mich etwas …" enterkeyhint="send">
+      <button class="send press" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </form>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <div class="shead"><div class="tt"><b id="shT"></b><span id="shS"></span></div><button class="rbtn glass press" id="shX" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sbody" id="shB"></div>
+  </div>
+</div>
+
+<script>const ANL={};</script>
+<script src="kb.js"></script>
+<script src="r301.js"></script>
+<script src="sigdata.js"></script>
+<script src="amdata.js"></script>
+<script src="anl/tasten.js"></script>
+<script src="karten.js"></script>
+<script src="anl/fachbuch.js"></script>
+<script src="anl/kleinstadt.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const NAME=APP?AP('name'):'Selman';
+/* Bilder: in der App liegen sie im Asset-Ordner neben dem Helfer */
+const INAPP=typeof Android!=='undefined';
+const SIGP=INAPP?'../sig/':'gen/sig/',ANLP=INAPP?'../anl/':'gen/anl/',AMP=INAPP?'../am/':'gen/am/';
+/* Sicherheitsnetz: lädt ein Bild nicht, den anderen Ablageort versuchen (App-Assets ↔ Vorschau) – nie ein leeres Bild zeigen */
+document.addEventListener('error',e=>{const i=e.target;if(!(i instanceof HTMLImageElement)||i.dataset.alt)return;const s=i.getAttribute('src')||'';
+  const t=s.startsWith('../')?s.replace(/^\.\.\/(sig|anl|am)\//,'gen/$1/'):s.replace(/^gen\/(sig|anl|am)\//,'../$1/');
+  i.dataset.alt=1;if(t!==s)i.src=t;else i.closest('figure')?.remove();},true);
+
+/* ================= Avatar ================= */
+let avN=0;
+/* Kopf: Augen = Signallampen mit Lidern. Oberlid = blinzeln, müde, Stirnrunzeln (schräg); Unterlid = Lächeln mit den Augen.
+   Alles Bewegte (Neigen, Blick, Lider, Nicken) rechnet die Feder-Steuerung „Leben“ unten – nur billige SVG-Werte. */
+function eyeSvg(id,s,cx){return `<g class="eye" data-e="${s}"><circle class="glow" cx="${cx}" cy="27" r="9"/>
+<clipPath id="${id}${s}"><circle cx="${cx}" cy="27" r="6"/></clipPath>
+<g clip-path="url(#${id}${s})"><circle class="lamp" cx="${cx}" cy="27" r="5.5"/><circle class="shine" cx="${cx-1.8}" cy="25.2" r="1.3"/>
+<path class="ulid" fill="url(#${id})" d=""/><circle class="llid" fill="url(#${id})" cx="${cx}" cy="40" r="7.5"/></g></g>`;}
+function avatar(size){const id='hg'+(avN++);return `<svg class="av" data-s="idle" width="${size}" height="${size}" viewBox="0 0 64 64" style="flex:none">
+<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="48"><stop offset="0" stop-color="#4a6496"/><stop offset="1" stop-color="#1c2842"/></linearGradient></defs>
+<circle class="ring" cx="32" cy="28" r="26"/>
+<g class="body"><g class="head">
+<rect x="9" y="8" width="46" height="40" rx="15" fill="url(#${id})"/>
+<rect x="9.5" y="8.5" width="45" height="39" rx="14.5" fill="none" stroke="rgba(255,255,255,.5)"/>
+<path d="M17 12.5h30a9 9 0 0 1 6 3" stroke="rgba(255,255,255,.35)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<g class="eyes">${eyeSvg(id,'l',24)}${eyeSvg(id,'r',40)}<path class="brow" d="M35 18.6q5-2.6 10-.4"/></g>
+<path class="mouth" d="M26 38q6 4 12 0"/><path class="mouth mflat" d="M27 39.5h10"/><path class="mouth mskew" d="M27 40.6q5.5 .2 10-2.6"/>
+<g class="blush"><ellipse cx="15.5" cy="36" rx="3.6" ry="2"/><ellipse cx="48.5" cy="36" rx="3.6" ry="2"/></g>
+<g class="dots"><circle cx="47" cy="5" r="1.8"/><circle cx="52" cy="3" r="1.8"/><circle cx="57" cy="1" r="1.8"/></g>
+</g><rect x="29" y="48" width="6" height="9" rx="2" fill="#2a3a58"/></g></svg>`;}
+$('#hAv').innerHTML=avatar(58);$('#cAv').innerHTML=avatar(46);
+const AVS=()=>document.querySelectorAll('.av');
+let avTimer=0;
+const STLBL={idle:['bereit',''],listen:['hört zu …',''],think:['denkt nach …','think'],speak:['antwortet …','ok'],happy:['bereit','ok'],laugh:['lacht','ok'],wink:['grinst','ok'],unsure:['nicht ganz sicher','think'],doubt:['zweifelt …','think']};
+function setAv(s,ms){clearTimeout(avTimer);AVS().forEach(a=>a.dataset.s=s);Leben.mood(s);const l=STLBL[s]||STLBL.idle;const e=$('#cState');e.textContent=l[0];e.className=l[1];
+  if(ms)avTimer=setTimeout(()=>setAv($('#inp').value.trim()&&document.activeElement===$('#inp')?'listen':'idle'),ms);}
+
+/* ================= Leben: Kopf neigen, umschauen, nachdenken, mit den Augen lächeln =================
+   Jeder Wert läuft über eine Feder (schnell hin, weich auslaufen, leicht nachfedern). Zwischendurch macht er
+   von selbst kleine Dinge: Kopf schief legen, umschauen, kurz grübeln, lächeln, doppelt blinzeln, nicken. */
+const Leben=(()=>{
+  const RED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Werte: tilt (Grad), lx/ly (Blick), up (Oberlid 0 offen … 1 zu), sl (Oberlid schräg: + = grübeln/Stirn), sm (Lächeln 0…1),
+  // bob (hoch/runter), lean (Kopf vor, Skalierung), wink (ein Auge mehr zu: + rechts, - links), ms (Mund-Lächeln)
+  const K=['tilt','lx','ly','up','sl','sm','bob','lean','wink','ms'];
+  const S={};K.forEach(k=>S[k]={x:0,v:0,t:0});S.ms.x=S.ms.t=.5;
+  const STIFF={up:900,wink:700},DAMP={up:52,wink:40};
+  const base={idle:{},listen:{tilt:-5,lean:.04,ly:-.3,sm:.15},think:{tilt:4,lx:2.2,ly:-2.4,sl:.15,up:.16,wink:-.4,ms:.2},speak:{sm:.25,ms:.6},happy:{sm:.75,ms:1,bob:-1},laugh:{sm:1,ms:1.35,bob:-1.6,tilt:-4,lean:.03},wink:{up:.08,wink:1.75,sm:.55,ms:.85,tilt:-7,lx:1.2},unsure:{tilt:8,lx:-1.2,ly:1,sl:-.45,up:.18,wink:.35,ms:.1},
+    doubt:{tilt:-7,lx:2.4,ly:-.3,sl:.22,up:.3,wink:-.55,sm:0,ms:.1,lean:-.02}};
+  let mood='idle',act=null,actEnd=0,nextAct=performance.now()+1800,nextBlink=performance.now()+2500,blinkEnd=0,blinkMore=0,blinkDepth=1;
+  let ptr=null,ptrT=0,nodPh=0,moodT=0,poke=0;
+  const target=()=>{const b=Object.assign({},base[mood]||{}),a=act&&act.v||{};const o={};K.forEach(k=>o[k]=(k in a?a[k]:(b[k]??(k=='ms'?.5:0))));
+    // Finger/Maus: Blick folgt, Kopf dreht leicht mit (nur ruhig: bereit, hört zu)
+    if(ptr&&performance.now()-ptrT<2600&&(mood=='idle'||mood=='listen')&&!(act&&act.own)){o.lx=ptr.x*3.2;o.ly=ptr.y*2.6;o.tilt+=ptr.x*4;}
+    if(performance.now()<blinkEnd)o.up=Math.max(o.up,blinkDepth);return o;};
+  // kleine Dinge, die er von selbst macht (gewichtet)
+  const ACTS=[
+    [3,()=>{const d=Math.random()<.5?-1:1;return{v:{tilt:7*d,lx:1.6*d,ly:-.4,sm:.12},ms:1700+Math.random()*1200}}],          // Kopf schief, neugierig
+    [3,()=>{const d=Math.random()<.5?-1:1;return{v:{lx:3*d,ly:.4*(Math.random()-.5)},ms:900+Math.random()*700,own:true}}],     // umschauen
+    [2,()=>({v:{tilt:3,lx:2,ly:-2.6,sl:.12,up:.14,wink:-.38,ms:.25},ms:2200+Math.random()*1200,own:true,dots:true})],                         // kurz grübeln
+    [2,()=>({v:{sm:.7,ms:.95,bob:-.8,tilt:-2},ms:1600+Math.random()*900})],                                                  // lächeln mit den Augen
+    [1,()=>({v:{lean:.06,up:-.12,ly:-.3},ms:900,own:true})],                                                                 // große Augen
+    [1,()=>({v:{},ms:500,blink2:true})],                                                                                     // doppelt blinzeln
+    [1,()=>({v:{sm:.35,ms:.75},ms:1100,nod:true})]];                                                                         // nicken
+  const pickAct=()=>{let r=Math.random()*ACTS.reduce((s,a)=>s+a[0],0);for(const a of ACTS){if((r-=a[0])<=0)return a[1]();}return ACTS[0][1]();};
+  function mood_(m){if(m!==mood)moodT=performance.now();mood=m;act=null;nodPh=0;if(m=='happy'){act={v:{sm:.85,ms:1,bob:-2.2},nod:true};actEnd=performance.now()+700;}
+    if(m=='think'||m=='speak'||m=='unsure'||m=='doubt')nextAct=performance.now()+4000;}
+  document.addEventListener('pointermove',e=>{const r=$('#hAv').getBoundingClientRect().width?$('#hAv').getBoundingClientRect():$('#cAv').getBoundingClientRect();
+    const cx=r.left+r.width/2,cy=r.top+r.height/2;ptr={x:Math.max(-1,Math.min(1,(e.clientX-cx)/260)),y:Math.max(-1,Math.min(1,(e.clientY-cy)/220))};ptrT=performance.now();},{passive:true});
+  let last=performance.now();
+  function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;poke=Math.max(0,poke-dt*2.4);
+    // von selbst: nur, wenn er gerade nichts anderes zu tun hat
+    if(act&&now>actEnd){act=null;nextAct=now+2200+Math.random()*4200;}
+    if(!act&&now>nextAct&&!RED&&(mood=='idle'||mood=='listen'||mood=='happy')){act=pickAct();actEnd=now+act.ms;
+      if(act.blink2){blinkEnd=now+110;blinkMore=1;blinkDepth=1;}
+      AVS().forEach(a=>a.classList.toggle('grueb',!!act.dots));}
+    if(!act)AVS().forEach(a=>a.classList.remove('grueb'));
+    // blinzeln (manchmal doppelt)
+    // zufällige Blinzler wie bei Menschen: unregelmäßige Abstände, mal kurz, mal langsam, mal doppelt oder dreifach, ab und zu nur halb
+    if(now>nextBlink){const r=Math.random();
+      blinkDepth=1;blinkEnd=now+(r<.12?280:r<.2?70:110+Math.random()*50);      // langsam / ganz kurz / normal
+      if(r>.9)blinkDepth=.55;                                                   // halber Lidschlag
+      blinkMore=Math.random()<.16?1:Math.random()<.05?2:0;                      // doppelt / dreifach
+      const gap=-Math.log(1-Math.random())*2600;                                // meist kurz, manchmal lange nicht
+      nextBlink=now+Math.min(9000,(mood=='think'?900:1300)+gap);}
+    if(blinkMore&&now>blinkEnd+80&&now<blinkEnd+400){blinkEnd=now+90;blinkMore--;blinkDepth=1;}
+    const T=target();
+    // in kleinen Schritten rechnen, damit die schnellen Lid-Federn auch bei ruckeligem Takt stabil bleiben
+    const n=Math.ceil(dt/.004),h=dt/n;
+    K.forEach(k=>{const s=S[k],kk=STIFF[k]||170,dd=DAMP[k]||17;for(let i=0;i<n;i++){s.v+=((T[k]-s.x)*kk-s.v*dd)*h;s.x+=s.v*h;}});
+    // nicken (beim Antworten leicht mit, bei „nicken“ deutlich)
+    const nodding=(act&&act.nod)||mood=='speak';nodPh=nodding?nodPh+dt*(mood=='speak'?9:11):0;
+    const nod=nodding?Math.sin(nodPh)*(mood=='speak'?.9:1.6)*(act&&act.nod?Math.max(0,(actEnd-now)/(act.ms||700)):1):0;
+    const breathe=Math.sin(now/1000*1.5)*.8;
+    /* lachen: Kopf hüpft und wackelt wie beim echten Lachen, klingt nach gut 2 s weich aus; antippen: kurz schütteln */
+    const lg=mood=='laugh'?Math.max(0,1-(now-moodT)/2400):0;const shake=lg?Math.abs(Math.sin(now/1000*19))*-2.2*lg:0,wob=lg?Math.sin(now/1000*11)*2.6*lg:0;
+    /* zweifeln: langsames „hmm …“-Kopfwiegen, das ausläuft */
+    const dg=mood=='doubt'?Math.max(0,1-(now-moodT)/1800):0;const hmm=dg?Math.sin((now-moodT)/1000*5.2)*3.2*dg:0;
+    draw(S.tilt.x+wob+hmm+poke*Math.sin(now/1000*32)*7,S.lx.x,S.ly.x,S.up.x,S.sl.x,S.sm.x,S.bob.x+nod+breathe*.6+shake,S.lean.x,S.wink.x,S.ms.x,breathe);
+    requestAnimationFrame(frame);}
+  function draw(tilt,lx,ly,up,sl,sm,bob,lean,wink,ms,br){
+    AVS().forEach(a=>{const hd=a.querySelector('.head'),ey=a.querySelector('.eyes'),bd=a.querySelector('.body');
+      bd.setAttribute('transform',`translate(0 ${(br*.5).toFixed(2)})`);
+      hd.setAttribute('transform',`rotate(${tilt.toFixed(2)} 32 50) translate(0 ${bob.toFixed(2)}) translate(32 30) scale(${(1+lean).toFixed(3)}) translate(-32 -30)`);
+      ey.setAttribute('transform',`translate(${lx.toFixed(2)} ${ly.toFixed(2)})`);
+      a.querySelectorAll('.eye').forEach(e=>{const L=e.dataset.e=='l',cx=L?24:40,cy=27;
+        const u=Math.max(-.2,Math.min(1,up+(L?-wink:wink)*.5));
+        // Oberlid: Unterkante von oben bis zur Mitte; schräg = innen tiefer (grübeln) bzw. außen tiefer (unsicher)
+        const y=cy-6.5+u*13,s=sl*3.2,inner=L?1:-1;
+        const yl=y+(inner>0?-s*.3:s), yr=y+(inner>0?s:-s*.3);
+        e.querySelector('.ulid').setAttribute('d',`M${cx-8} ${cy-14}H${cx+8}V${yr.toFixed(2)}L${cx-8} ${yl.toFixed(2)}Z`);
+        // Unterlid: Kreis von unten → Lachfalte (Auge wird zur Mondsichel)
+        e.querySelector('.llid').setAttribute('cy',(cy+6.2+7.5-sm*8.2).toFixed(2));});
+      const m=a.querySelector('.mouth:not(.mflat)');m.setAttribute('d',`M${(26-ms*1.2).toFixed(2)} 38q${(6+ms*1.2).toFixed(2)} ${(1+ms*5.5).toFixed(2)} ${(12+ms*2.4).toFixed(2)} 0`);});}
+  requestAnimationFrame(frame);
+  /* antippen: er schüttelt sich kurz und kichert */
+  document.addEventListener('click',e=>{if(e.target.closest('.av')&&!busy){poke=1;setAv('laugh',1400);}});
+  return {mood:mood_};})();
+
+/* ================= Normalisieren und Suche ================= */
+const SIGRE=/\b(hp|vr|ks|zs|sh|ra|ne|lf|zp|so|ts|kl|el|fl|zg|fz|bu)\s?-?\s?(\d{1,2}v?)\b/g;
+function nz(s){return ' '+String(s).toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss').replace(/([aou])e(?=[a-z])/g,'$1')
+  .replace(/(\p{Ll})-\s+(?=\p{Ll})/gu,'$1').replace(SIGRE,'$1$2').replace(/[^a-z0-9]+/g,' ').trim()+' ';}
+const STOP=new Set(('der die das den dem des ein eine einer eines einem einen und oder ist sind war was wie wo wer wen wem wann warum wieso weshalb welche welcher welches welchen mit von vom zu zum zur im in ins am an auf fur bei es ich du mir mich dir dich man sich bitte mal kannst kann konnen konnte erklar erklare erklaren sag sage sagen bedeutet bedeutung heisst heissen steht stehen gibt geben nicht noch auch nur so da dann denn doch ja nein wenn als aus uber unter nach vor muss musst mussen darf darfst durfen soll sollen wird werden wurde hat habe hast haben mein meine dein deine ihr unser was ist genau eigentlich gerade jetzt immer bzw etc beim zwischen unterschied vs versus vergleich hallo hilfe info infos thema mehr mal sein seine kurz einfach erkla nochmal wieder alles').split(' '));
+function stem(t){return t.length>5?t.replace(/(en|er|es|em|n|s|e)$/,''):t;}
+function toks(q){return nz(q).trim().split(' ').filter(t=>t&&(t.length>1||/\d/.test(t))&&!STOP.has(t)).map(stem);}
+
+/* Änderungs-Sternchen aus den Richtlinien entfernen */
+BEGRIFFE.forEach(b=>{b.x=b.x.replace(/(^|\s)\*(?=\s|$)/g,'').trim();});ABS.forEach(a=>{a.x=a.x.replace(/(^|\s)\*(?=\s|$)/g,'').trim();});
+/* Dokumente aufbauen */
+const D=[];
+function addDoc(o){o.s=nz(o.title+' '+o.text+' '+(o.kw||''));o.ts=nz(o.title+' '+(o.kw||''));o.i=D.length;D.push(o);}
+ABS.forEach(a=>{if(/^(bleibt frei|entfällt)/i.test(a.t))return;const r408=/^408\./.test(a.m);const ril=r408?'Ril '+a.m:a.m;
+  addDoc({type:'abs',title:a.t,text:a.x,kw:a.k||'',ref:{r:ril,s:r408?'Abschnitt '+a.n:a.n,d:a.d,p:a.p},head:(r408?'Ril '+a.m+' · Abschnitt '+a.n:a.m+' · '+a.n)+' – '+a.t});});
+BEGRIFFE.forEach(b=>addDoc({type:'beg',title:b.t,text:b.x,ref:{r:b.r,s:'Begriff',d:b.d,p:b.p},head:b.t+' – Begriff ('+b.r+')'}));
+R301.forEach(r=>{if(/^0 /.test(r.t)||r.x.length<40)return;const t=r.t.replace(/^\d+\s*/,'');addDoc({type:'r301',title:t,text:r.x,ref:{r:'Ril '+r.m,s:t,d:'r301',p:r.p},head:'Ril '+r.m+' – '+t});});
+AM.forEach(a=>(a.teile||[]).forEach(tl=>tl.pts.forEach(p=>{if(!p.f)return;addDoc({type:'am',am:a.k,title:a.n+' – '+tl.h,text:p.t,ref:{r:p.f.r,s:p.f.s,d:p.f.d,p:p.f.p},head:a.n+' · '+tl.h});})));
+/* Tasten-Tabelle aus dem Unterricht */
+const TAS=[];
+(ANL.tasten?ANL.tasten.pages:[]).forEach((pg,pi)=>pg.split('\n').forEach(l=>{l=l.trim();let m;
+  if((m=l.match(/^([A-ZÄÖÜ][A-Za-zÄÖÜäöü0-9/]{0,7})\s+([A-ZÄÖÜ][a-zäöüß/-]*(?:taste|zählwerk|schalter)[a-zäöüß]*)\s*(.*)$/))){
+    const rest=m[3];const b=rest.match(/^((?:Ein|Zwei|Drei)tastenbedienung(?:\s+mit\s+(?:der\s+)?[A-ZÄÖÜ][\wäöüß-]*(?:\s+(?:oder|und)\s+[A-ZÄÖÜ][\wäöüß-]*)?)?|-)\s*(.*)$/);
+    TAS.push({a:m[1],n:m[2],bed:b?b[1].replace(/^-$/,''):'',was:b?b[2]:rest,p:pi+1,line:l});}
+  else if((m=l.match(/^(\S{1,8})\s+(Gelb|Rot|Grün|Weiß|Blau|Dunkel|gelb|rot|grün|weiß|blau|dunkel)\s+(Ruhelicht|Blinklicht)?\s*([A-ZÄÖÜ][\wäöüß/-]*melder)\s*-?\s*(.*)$/))){
+    TAS.push({a:m[1],n:m[4],melder:true,farbe:m[2]+(m[3]?' '+m[3]:''),was:m[5],p:pi+1,line:l});}}));
+TAS.forEach(t=>addDoc({type:'tas',title:t.a+' '+t.n,text:(t.farbe?t.farbe+' – ':'')+(t.bed?t.bed+' – ':'')+t.was,ref:{r:'Tasten-Tabelle',s:'Unterricht',d:'tasten',p:t.p},head:t.a+' – '+t.n+' (Tasten-Tabelle)'}));
+
+const DF=new Map();
+function df(t){if(DF.has(t))return DF.get(t);let n=0;for(const d of D)if(d.s.includes(t))n++;DF.set(t,n);return n;}
+function wIn(d,t){return d.s.includes(' '+t)?1:(t.length>=5&&d.s.includes(t)?.6:0);}
+/* Zusammengesetzte Wörter zerlegen, die so nirgends stehen: "vorsichtsbefehl" -> "vorsicht" + "befehl" */
+function splitComp(t){if(t.length<8||df(' '+t)>0||df(t)>0)return[t];let best=null;
+  for(let i=4;i<=t.length-4;i++){let a=t.slice(0,i);const b=t.slice(i);const a2=a.endsWith('s')&&a.length>4?a.slice(0,-1):a;
+    for(const x of [a,a2]){if(df(' '+x)>0&&df(' '+b)>0){const sc=Math.min(x.length,b.length);if(!best||sc>best.sc)best={sc,p:[x,stem(b)]};}}}
+  return best?best.p:[t];}
+function qToks(q){const out=[];toks(q).forEach(t=>splitComp(t).forEach(x=>out.push(x)));return [...new Set(out)];}
+/* ausgeschriebene Wörter finden auch die Abkürzung, die in den Richtlinien meist steht */
+const ALTW={fahrdienstleit:'fdl',fahrdienstleiter:'fdl',triebfahrzeugfuhr:'tf',triebfahrzeugfuhrer:'tf',weichenwart:'ww',weichenwarter:'ww',rangierbegleit:'rb',rangierbegleiter:'rb',zugfuhr:'zf',zugfuhrer:'zf',zugmeldebuch:'zmb'};
+function search(q,opt={}){const T=qToks(q);if(!T.length)return{hits:[],T,conf:0};
+  const N=D.length,idf=T.map(t=>Math.log(1+N/(1+df(t)))),maxS=idf.reduce((a,b)=>a+b,0)*2.2;const qp=nz(q).trim();
+  const hits=[];for(const d of D){if(opt.types&&!opt.types.includes(d.type))continue;if(opt.not&&opt.not.includes(d.type))continue;
+    let s=0,h=0;T.forEach((t,i)=>{const a=ALTW[t];let w=wIn(d,t),inT=d.ts.includes(t);if(a){const w2=wIn(d,a);if(w2>w){w=w2;inT=d.ts.includes(a);}}if(w){h++;s+=idf[i]*w*(inT?2.2:1);}});
+    if(!h)continue;const cov=h/T.length;s*=(.3+.7*cov*cov);if(qp.length>6&&d.s.includes(' '+qp))s+=maxS*.25;
+    s*=({beg:1.12,am:1.0,tas:1.05}[d.type]||1);if(opt.boost)s*=opt.boost(d);s/=(1+Math.max(0,d.text.length-900)/3000);hits.push({d,s,cov});}
+  hits.sort((a,b)=>b.s-a.s);const conf=hits.length?Math.min(1,hits[0].s/maxS):0;return{hits,T,conf};}
+
+/* Satz mit den meisten Treffern */
+function sentences(x){const P=x.replace(/\b(z|u|d|o|s|v|vgl|bzw|Nr|Abs|ggf|ca|evtl|usw|bspw|Ril|Bf|Bft|Fdl|Tf|Zf|Zub|ff|Ziff|lfd|max|min|km|einschl|ausschl)\.\s?/g,m=>m.replace(/\./,'§D§'));
+  return P.split(/(?<=[.!?:])\s+(?=[A-ZÄÖÜ(„-])/).map(s=>s.replace(/§D§/g,'.'));}
+function bestSnip(d,T,max=340){const S=sentences(d.text);let bi=0,bs=-1;S.forEach((s,i)=>{const n=nz(s);let k=0;T.forEach(t=>{if(n.includes(t))k++;});if(k>bs){bs=k;bi=i;}});
+  let out=S[bi];if(out.length<140&&S[bi+1])out+=' '+S[bi+1];if(bi>0&&out.length<90)out=S[bi-1]+' '+out;if(out.length>max)out=out.slice(0,max).replace(/\s\S*$/,'')+' …';return out;}
+function markT(html,T){if(!T.length)return html;/* markiert Wortanfänge der Suchwörter (auch mit Umlauten) */
+  const pats=T.filter(t=>t.length>2).map(t=>t.replace(/a/g,'(?:a|ä|ae)').replace(/o/g,'(?:o|ö|oe)').replace(/u/g,'(?:u|ü|ue)').replace(/ss/g,'(?:ss|ß)'));
+  if(!pats.length)return html;const re=new RegExp('(?<![\\p{L}])('+pats.join('|')+')[\\p{L}]*','giu');
+  return html.split(/(<[^>]+>)/).map(p=>p.startsWith('<')?p:p.replace(re,'<mark>$&</mark>')).join('');}
+
+/* ================= Erklären: erst in eigenen Worten, dann die Auszüge =================
+   Quellen der Erklärung (nichts dazuerfinden): 1. deine Lernkartei, 2. Begriffe/Signale/Arbeitsmittel/Tasten,
+   3. der Kernsatz des passenden Richtlinien-Absatzes – vereinfacht und als Liste. Fachbuch nur, wenn die Richtlinien nichts haben. */
+const KART=(typeof KARTEN!=='undefined'?KARTEN:[]).filter(k=>k.q&&k.a&&!/^Hier steht später/.test(k.a)).map(k=>({...k,nq:nz(k.q),T:[...new Set(toks(k.q.replace(/\b(was|wie|wer|wo|wann|welche[rsnm]?|wozu|wofür|wofur|sind|ist|gibt|es|kennen|sie|man|versteht|unter|einem?r?|bedeutet)\b/gi,' ')))]}));
+function kartFind(q,minCov=.75){const T=qToks(q.replace(/\b(was|wie|wer|wo|wann|welche[rsnm]?|wozu|erklär\w*|erklar\w*|mir|bitte|kurz|genau|nochmal|sind|ist|versteht man unter|bedeutet|heißt|heisst)\b/gi,' '));if(!T.length)return null;
+  let best=null;for(const k of KART){if(!k.T.length)continue;let h=0;T.forEach(t=>{if(k.T.some(x=>x===t||(t.length>=5&&(x.startsWith(t)||t.startsWith(x)))))h++;});
+    const covQ=h/T.length,covK=h/k.T.length;if(covQ<minCov||covK<.5)continue;const s=covQ*2+covK-(k.a.length>700?.3:0);if(!best||s>best.s)best={k,s};}
+  return best?best.k:null;}
+/* Karten-Antwort lesbar machen: [[rot markiert]] = fett, Zeilen = Liste */
+function kartHtml(k){let a=esc(k.a).replace(/\[\[(.+?)\]\]/g,'<b>$1</b>');const L=a.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  if(L.length<=1)return`<p>${linkify(L[0]||'',[],2)}</p>`;
+  const head=/:$/.test(L[0])||!/^[-–•]/.test(L[0])&&L.slice(1).every(l=>/^[-–•]/.test(l))?L.shift():'';
+  return(head?`<p>${head}</p>`:'')+`<ul class="ex">${L.map(l=>`<li>${l.replace(/^[-–•]\s*/,'')}</li>`).join('')}</ul>`;}
+/* Richtlinien-Text vereinfachen: Verweise raus, Aufzählungen als Liste, höchstens ein paar Sätze */
+function plain(s){return s.replace(/\s*\((?:siehe|s\.|vgl\.?|Ril|Modul|Abschnitt|Abs\.|§)[^)]*\)/gi,'').replace(/\s*\*\s*/g,' ').replace(/\s{2,}/g,' ').trim();}
+function simplify(d,T,maxS=2){const x=d.text;
+  /* Aufzählung a) b) c) oder 1. 2. 3. oder Spiegelstriche */
+  const lines=x.split(/\n+/).map(s=>s.trim()).filter(Boolean);const items=lines.filter(l=>/^([a-z]\)|\d{1,2}[.)]|[-–•])\s+/.test(l));
+  let intro=plain(bestSnip(d,T,260));
+  if(items.length>=2&&items.length<=8){const lead=lines.find(l=>!/^([a-z]\)|\d{1,2}[.)]|[-–•])\s+/.test(l)&&!/^\(\d+\)$/.test(l))||'';
+    const li=items.map(l=>plain(l.replace(/^([a-z]\)|\d{1,2}[.)]|[-–•])\s+/,''))).map(l=>l.length>170?l.slice(0,168).replace(/\s\S*$/,'')+' …':l);
+    return`<p>${linkify(esc(plain(lead.replace(/^\(\d+\)\s*/,''))||intro),[nz(d.title).trim()])}</p><ul class="ex">${li.map(l=>`<li>${linkify(esc(l),[],1)}</li>`).join('')}</ul>`;}
+  const S=sentences(intro.replace(/^\(\d+\)\s*/,'')).slice(0,maxS).map(plain);
+  return`<p>${linkify(markT(esc(S.join(' ')),T),[nz(d.title).trim()])}</p>`;}
+/* Knopf unter der Erklärung: öffnet die Auszüge (Wortlaut + Fundstelle) */
+function srcBtn(parts,label,fb){parts=parts.filter(Boolean);if(!parts.length)return'';
+  const l=label||(parts.length>1?parts.length+' Auszüge aus den Richtlinien':'Auszug aus der Richtlinie');
+  return`<button class="srcbtn${fb?' fb':''}" data-src data-l="${esc(l)}">📖 <span>${esc(l)} zeigen</span><i class="ar">›</i></button><div class="srcbox" hidden>${parts.join('')}</div>`;}
+function exPart(d,T,head){return(head?`<div class="sh">${esc(d.head)}</div>`:'')+`<div class="wl${d.text.length>420?' clip':''}">${markT(esc(d.text),T||[])}</div>${d.text.length>420?'<button class="wlmore">Ganzen Wortlaut zeigen</button>':''}<div>${fsChip(d.ref,T)}</div>`;}
+function isRil(ref){return ref&&/^(Ril|482|408|301)/.test(ref.r||'')&&ref.d!=='tasten'&&ref.d!=='fachbuch';}
+/* Fachbuch (Sp Dr 60) – nur als Hintergrund, wenn die Richtlinien nichts haben */
+const FB=[];(ANL.fachbuch?ANL.fachbuch.pages:[]).forEach((pg,pi)=>{if(pi<4)return;pg.split(/\n\s*\n|(?<=[.:])\n(?=[A-ZÄÖÜ(])/).forEach(par=>{const t=par.replace(/-\n(?=[a-zäöü])/g,'').replace(/\n/g,' ').replace(/\s{2,}/g,' ').trim();
+  if(t.length<80||(t.match(/[A-Za-zÄÖÜäöüß]{3,}/g)||[]).length<12)return;FB.push({type:'fb',title:'Fachbuch Sp Dr 60',text:t,s:nz(t),ts:'',ref:{r:'Fachbuch Sp Dr 60',s:'',d:'fachbuch',p:pi+1},head:'Fachbuch „Bedienen von Sp Dr 60-Stellwerken“ · S. '+(pi+1)});});});
+function fbSearch(q){const T=qToks(q);if(!T.length)return[];const out=[];for(const d of FB){let h=0;T.forEach(t=>{if(d.s.includes(' '+t))h++;});if(h/T.length>=.75)out.push({d,s:h+(d.s.includes(' '+nz(q).trim()+' ')?2:0)-d.text.length/4000});}
+  return out.sort((a,b)=>b.s-a.s).slice(0,3);}
+
+/* Eigene Anlagen (in der App hochgeladene PDFs, OwnDocs.kt): durchsuchen wie das Fachbuch, Quelle = Name der Datei */
+const OWNP=[];
+(function(){if(typeof Android==='undefined'||!Android.ownList)return;let L=[];try{L=JSON.parse(Android.ownList());}catch(e){}
+  L.filter(o=>o.text).forEach(o=>{const s=document.createElement('script');s.src='../own/'+o.id+'.js';
+    s.onload=()=>{const a=ANL[o.id];if(!a)return;a.pages.forEach((pg,pi)=>pg.split(/\n\s*\n|(?<=[.:])\n(?=[A-ZÄÖÜ(])/).forEach(par=>{
+      const t=par.replace(/-\n(?=[a-zäöü])/g,'').replace(/\n/g,' ').replace(/\s{2,}/g,' ').trim();
+      if(t.length<60||(t.match(/[A-Za-zÄÖÜäöüß]{3,}/g)||[]).length<8)return;
+      OWNP.push({type:'own',title:o.n,text:t,s:nz(t),ts:'',ref:{r:o.n,s:'',d:o.id,p:pi+1},head:o.n+' · S. '+(pi+1)});}));};
+    document.head.appendChild(s);});})();
+function ownSearch(q){const T=qToks(q);if(!T.length)return[];const out=[];for(const d of OWNP){let h=0;T.forEach(t=>{if(d.s.includes(' '+t))h++;});if(h/T.length>=.75)out.push({d,cov:h/T.length,s:h+(d.s.includes(' '+nz(q).trim()+' ')?2:0)-d.text.length/4000});}
+  return out.sort((a,b)=>b.s-a.s).slice(0,3);}
+function ownAns(ow,q){const d=ow[0].d;ctx.last={kind:'doc',d,ref:d.ref,name:d.title,x:d.text};
+  return botSay(`<p>In deiner eigenen Anlage <b>${esc(d.title)}</b> steht dazu:</p><p>${markT(esc(bestSnip(d,qToks(q),300)),qToks(q))}</p>`+
+    srcBtn(ow.map(o=>`<div class="sh">${esc(o.d.head)}</div><div class="wl" style="white-space:normal">${markT(esc(o.d.text.slice(0,900)),qToks(q))}${o.d.text.length>900?' …':''}</div><div>${fsChip(o.d.ref)}</div>`),ow.length>1?ow.length+' Stellen in eigenen Anlagen':'Stelle in deiner Anlage'),{mood:'unsure'});}
+/* ================= Erkennen ================= */
+const SIGK=new Map();SIGS.forEach(s=>SIGK.set(nz(s.n).trim().replace(/\s/g,''),s));
+const SIGNAME=[];
+function buildSigNames(){SIGS.forEach(s=>{if(s.ms)return;const r=R301.find(r=>(r.t||'').includes((s.sec||'Signal '+s.n).trim()+' – '));if(!r)return;
+  const nm=nz(r.t.split(' – ')[1]||'').trim();if(nm.length<6||/^(signal|signale)$/.test(nm))return;
+  if(SIGNAME.some(([re])=>re.source===' '+nm.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(e|en|s)? '))return;
+  SIGNAME.push([new RegExp(' '+nm.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(e|en|s)? '),s]);});}
+function findSigs(q){if(!SIGNAME.built){SIGNAME.built=1;buildSigNames();}const out=[];const n=nz(q);for(const m of n.matchAll(/\b([a-z]{2})(\d{1,2}v?)\b/g)){const s=SIGK.get(m[1]+m[2]);if(s&&!out.includes(s))out.push(s);}
+  /* Mastschilder haben keine Kurzbezeichnung – über ihre Farben/Formen erkennen */
+  const MS=[[/weiss\W*rot\W*weiss/,'ms_wrw'],[/weiss\W*gelb\W*weiss\W*gelb|gelb\W*weiss\W*gelb/,'ms_wgwgw'],[/(zwei )?schwarze\w* punkt/,'ms_punkte'],[/gelb\w* dreieck|dreieck\w* (mastschild|vorsignalfunktion)/,'ms_dreieck']];
+  for(const [re,k] of MS)if(re.test(n)){const s=SIGS.find(x=>x.k===k);if(s&&!out.includes(s))out.push(s);}
+  /* Signal über seinen Namen aus der 301 („Vorsichtsignal“ → Zs 7, „Geschwindigkeitsanzeiger“ → Zs 3) */
+  for(const [re,s] of SIGNAME)if(re.test(n)&&!out.includes(s))out.push(s);
+  if(/ersatzsignal/.test(n)&&!out.length)out.push(SIGK.get('zs1'));return out;}
+/* Signal-Gruppen („Wie sieht ein Vorsignal aus?“) – zeigt alle Signalbilder der Gruppe aus der 301 */
+const SIGGRP=[[/\bvorsignal(e|en)?\b/,['Vorsignale']],[/\bhauptsignal(e|en)?\b/,['Hauptsignale']],[/\bzusatzsignal(e|en)?\b/,['Zusatzsignale']],[/\bschutzsignal(e|en)?\b/,['Schutzsignale']],
+  [/\brangiersignal(e|en)?\b/,['Rangiersignale']],[/\bmastschild(er)?\b/,['Mastschilder']],[/\bnebensignal(e|en)?\b/,['Nebensignale (Ne)']],[/signale am zug|zugsignal(e)?\b/,['Signale am Zug']],[/weitere signale/,['Weitere Signale']]];
+function sigGroupOf(q){const n=nz(q);const fam=n.match(/\b(hp|ks|vr|zs|sh|ra|ne|zg)[ -]?signal/);if(fam)return 'fam:'+fam[1];
+  if(findSigs(q).length)return null;const g=SIGGRP.find(([re])=>re.test(n));if(g)return g[1][0];
+  if(/welche signale|alle signale|signalarten|arten von signalen|\bsignale gibt es/.test(n))return 'ALL';return null;}
+function sigGroupAnswer(g){
+  if(g==='ALL'){const G=[...new Set(SIGS.map(s=>s.g))];ctx.last=null;
+    return botSay(`<h4>Signale aus der Ril 301</h4><p>Ich kenne ${SIGS.length} Signale in ${G.length} Gruppen. Tipp auf eine Gruppe:</p><div class="rows">${G.map(x=>{const L=SIGS.filter(s=>s.g===x);return `<button class="rw" data-ask="Wie sehen die ${esc(x.replace(/\s*\(.*\)/,''))} aus?"><b>${esc(x)}</b><span>${esc(L.map(s=>s.n).join(', '))}</span></button>`;}).join('')}</div>`,{chips:['Frag mich Signale ab']});}
+  const L=g.startsWith('fam:')?SIGS.filter(s=>new RegExp('^'+g.slice(4)+' ?\\d').test(nz(s.n).trim())):SIGS.filter(s=>s.g===g);if(g.startsWith('fam:'))g=L.length?L[0].n.split(' ')[0]+'-Signale':g;
+  const meanOf=sigMean;
+  ctx.last={kind:'list',name:g,ref:null,x:L.map(s=>s.n+': '+meanOf(s)).join('\n')};
+  const h=`<h4>${esc(g)}</h4><p>Das sind die ${esc(g)} aus der Ril 301 – tipp auf ein Signal, dann erkläre ich es dir genau:</p>`+
+    `<div class="sigimg grp">${L.map(s=>`<figure data-q="Was bedeutet ${esc(s.n)}?"><img src="${SIGP}${sigVars(s)[0].d}.png" alt="${esc(s.n)}"><b>${esc(s.n)}</b>${meanOf(s)?'<br>'+esc(meanOf(s)):''}</figure>`).join('')}</div>`;
+  return botSay(h,{chips:L.length>1?['Unterschied '+L[0].n+' und '+L[1].n,'Frag mich Signale ab']:['Frag mich Signale ab']});}
+function r301For(s){if(!s||!s.sec)return null;const sec=(s.sec||s.n).trim();const R=R301.filter(r=>r.m!=='301.0000');/* 301.0000 = Verzeichnis der Aktualisierungen, keine Signalbeschreibung */
+  return R.find(r=>r.t.slice(r.t.indexOf(' ')+1).trim()===sec)||R.find(r=>new RegExp('(^|\\s)'+sec.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![0-9a-z])').test(r.t))||null;}
+const ABKALL=[...ABK.map(a=>({...a,src:a.r})),...TAS.map(t=>({a:t.a,t:t.n,r:'Tasten-Tabelle',d:'tasten',p:t.p}))];
+function findAbk(word,exactCase){const w=word.replace(/[„“"'?!.,]/g,'');if(!w)return[];
+  let r=ABKALL.filter(a=>a.a===w);if(!r.length&&!exactCase)r=ABKALL.filter(a=>a.a.toLowerCase()===w.toLowerCase());
+  const seen=new Set();return r.filter(a=>{const k=a.t.toLowerCase()+'|'+a.r;if(seen.has(k))return false;seen.add(k);return true;});}
+const BEGN=BEGRIFFE.map((b,i)=>({b,i,n:nz(b.t).trim()})).filter(x=>x.n.length>3);
+function begBase(s){return s.replace(/(en|er|es|e|n|s)$/,'');}
+function findBeg(q){const n=nz(q);let best=null,bl=0;
+  /* feste Zuordnung zuerst: „Zugfahrt“ ist unter „Züge“ erklärt, nicht „Zugfahrt mit besonderem Auftrag“ */
+  for(const w of toks(q)){const a=typeof BEGALIAS!=='undefined'&&BEGALIAS[w];if(a&&!/besonder|auftrag|sperrfahrt|rangier/.test(n)){const r=BEGRIFFE.filter(b=>b.t===a);if(r.length)return r;}}
+  for(const x of BEGN){
+    /* ganzes Wort, auch Ein-/Mehrzahl und Umlaut-Mehrzahl (Bahnhof/Bahnhöfe); "Bahnhöfe, Bahnhofsteile" = zwei Stichworte */
+    for(const alt of x.b.t.split(/\s*[,;]\s*/)){const an=nz(alt).trim();if(an.length<4)continue;
+      const re=new RegExp(' '+an.split(' ').map(begBase).map(b=>b.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(e|en|er|es|n|s)?').join(' ')+' ');
+      if(n.includes(' '+an+' ')||re.test(n)){if(!best||an.length>bl){best=x;bl=an.length;}}}}
+  if(best)return BEGRIFFE.filter(b=>nz(b.t).trim()===best.n);
+  /* einzelnes Wort, gebeugt */const T=toks(q);if(T.length===1){const t=T[0];const c=BEGN.filter(x=>x.n.startsWith(t)&&x.n.length<=t.length+3);if(c.length)return BEGRIFFE.filter(b=>nz(b.t).trim()===c[0].n);}
+  return[];}
+const AMALIAS={zmb:['zugmeldebuch','zugmeldebuc'],fsb:['fernsprechbuch'],bef:['befehl','befehle','befehlsvordruck'],anord:['anordnung','anordnungen uber den zugverkehr','la ','fahrplananordnung'],merk:['merkhinweis','sperre','sperren','hilfssperre'],fzm:['fahrplan fur zugmeldestellen','fahrplan'],sb:['streckenbuch'],ueb:['dienstubergabe','schichtubergabe','ubergabe','uhrzeitvergleich','schichtwechsel'],asb:['arbeits und storungsbuch','storungsbuch','arbeitsbuch','asb'],zw:['zahlwerk','zahlwerke','nachweis der zahlwerke']};
+let AMLEN=0;
+function findAm(q){const n=nz(q);let best=null,bl=0;for(const [k,al] of Object.entries(AMALIAS))for(const a of al){if(n.includes(' '+a)&&a.length>bl){best=k;bl=a.length;}}AMLEN=bl;return best?AM.find(a=>a.k===best):null;}
+function findTas(q,raw){const W=raw.replace(/[?!.,„“"]/g,' ').split(/\s+/).filter(Boolean);
+  for(const w of W){if(w.length<2||!/[A-ZÄÖÜ]/.test(w))continue;const r=TAS.filter(t=>t.a===w);if(r.length)return r;}
+  const n=nz(raw);const r=TAS.filter(t=>n.includes(' '+nz(t.n).trim()+' ')||n.includes(' '+nz(t.n).trim().replace(/e$/,'')));return r;}
+
+/* ================= Chat-Ausgabe ================= */
+const msgs=$('#msgs');
+function scrollEnd(){requestAnimationFrame(()=>msgs.scrollTo({top:msgs.scrollHeight,behavior:'smooth'}));}
+function addMe(t){const e=document.createElement('div');e.className='m me';e.textContent=t;msgs.appendChild(e);scrollEnd();}
+function fsChip(ref,T){if(!ref)return'';const lbl=(ref.r||'')+(ref.s&&ref.s!=='Begriff'?' · '+ref.s:'')+(ref.p?' · S. '+ref.p:'');
+  return `<button class="fs${ref.d==='tasten'?' book':''}" data-pg="${esc(ref.d)}|${ref.p}|${esc(ref.r)}|${esc((T||[]).join(' '))}">📄 ${esc(lbl)}</button>`;}
+function wlBox(x,ref,T,clip){const long=x.length>420&&clip!==false;return `<div class="lbl">Wortlaut</div><div class="wl${long?' clip':''}">${markT(esc(x),T||[])}</div>${long?'<button class="wlmore">Ganzen Wortlaut zeigen</button>':''}<div>${fsChip(ref,T)}</div>`;}
+/* Begriffe und Signale im Text antippbar machen */
+let LINKRE=null;const LINKMAP=new Map();
+function buildLinks(){const names=[];SIGS.forEach(s=>{names.push(s.n.replace(' ','\\s?'));LINKMAP.set(nz(s.n).trim().replace(/\s/g,''),'Was bedeutet '+s.n+'?');});
+  BEGRIFFE.forEach(b=>{if(b.t.length<7||b.t.length>32||/[,(]/.test(b.t))return;names.push(b.t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));LINKMAP.set(nz(b.t).trim(),'Was ist '+b.t+'?');});
+  names.sort((a,b)=>b.length-a.length);LINKRE=new RegExp('(?<![\\p{L}\\d])('+names.join('|')+')(?:e|n|en|s|es)?(?![\\p{L}\\d])','gu');}
+function linkify(html,skip,max=3){if(!LINKRE)buildLinks();let n=0;const used=new Set(skip||[]);
+  return html.split(/(<[^>]+>)/).map(p=>p.startsWith('<')?p:p.replace(LINKRE,(m,g)=>{const k1=nz(g).trim().replace(/\s/g,'');const k2=nz(g).trim();const ask=LINKMAP.get(k1)||LINKMAP.get(k2);
+    if(!ask||n>=max||used.has(k1)||used.has(k2))return m;used.add(k1);used.add(k2);n++;return `<button class="ent" data-ask="${esc(ask)}">${m}</button>`;})).join('');}
+
+let busy=false;
+function botSay(html,opt={}){/* Denkpause, dann Antwort mit Wort-für-Wort-Einblendung */
+  /* nach jeder Fach-Erklärung: „Einfacher erklärt“ und „Beispiel“ anbieten */
+  if(/class="srcbtn/.test(html)){const c=(opt.chips||[]).filter(x=>x!=='Mehr dazu'||true);if(!c.includes('Einfacher erklärt'))c.splice(0,0,'Einfacher erklärt');if(!c.includes('Gib mir ein Beispiel'))c.splice(1,0,'Gib mir ein Beispiel');opt={...opt,chips:c.slice(0,5)};}
+  return new Promise(res=>{busy=true;setAv('think');const ty=document.createElement('div');ty.className='m bot glass typing short';ty.innerHTML='<i></i><i></i><i></i>';msgs.appendChild(ty);scrollEnd();
+    const wait=Math.min(1100,380+html.length*.35);
+    setTimeout(()=>{ty.remove();const e=document.createElement('div');e.className='m bot glass'+(opt.short?' short':'');e.innerHTML=html;msgs.appendChild(e);
+      /* Wörter der ersten Absätze nacheinander einblenden */
+      let i=0;e.querySelectorAll('p,h4').forEach(p=>{p.innerHTML=p.innerHTML.split(/(<[^>]+>[^<]*<\/[^>]+>|\s+)/).map(w=>!w||/^\s+$/.test(w)?w:`<span class="w" style="animation-delay:${Math.min(i++*22,1100)}ms">${w}</span>`).join('');});
+      setAv('speak');scrollEnd();const dur=Math.min(1300,i*22+250);
+      setTimeout(()=>{busy=false;setAv(opt.mood||'happy',opt.mood==='doubt'?3400:opt.mood==='unsure'||opt.mood==='laugh'?2600:opt.mood==='wink'?2200:1500);sugg(opt.chips||[]);res(e);},dur);},wait);});}
+function sugg(list){const s=$('#sugg');s.innerHTML=list.map((c,i)=>`<button class="chip press" style="--i:${i}" data-ask="${esc(c)}">${esc(c)}</button>`).join('');}
+
+/* ================= Gedächtnis ================= */
+const ctx={last:null,quiz:null,offer:null,more:null,score:{ok:0,n:0}};
+
+/* ================= Antworten ================= */
+function msAnswer(s){const sec=(s.ab||'').split(' ')[0];const r=R301.find(r=>r.m===s.mod&&r.t.startsWith(sec+' '))||R301.find(r=>r.m===s.mod);
+  const ref={r:'Ril '+s.mod,s:'Abschnitt '+s.ab,d:'r301',p:r?r.p:1};const x=s.x.replace(/^[^\n]*:\n/,'');
+  const alts=(s.v[0].alt||[]).map(a=>`<figure><img src="${SIGP}${a.i}.png" alt="">${esc(a.c)}</figure>`).join('');
+  ctx.last={kind:'sig',s,ref,name:'Mastschild '+s.n,x};
+  const h=`<h4>Mastschild ${esc(s.n)}</h4><p><b>${esc(s.m)}</b></p><div class="sigimg"><figure><img src="${SIGP}${s.v[0].d}.png" alt="${esc(s.n)}">Mastschild</figure>${alts}</div>`+
+    srcBtn([`<div class="sh">Ril ${esc(s.mod)} · Abschnitt ${esc(s.ab)}</div>`+wlBox(x,ref,[],true).replace('<div class="lbl">Wortlaut</div>','')],'Auszug aus der Ril 301');
+  return botSay(h,{chips:['Wie sehen die Mastschilder aus?','Was bedeutet Zs 1?','Frag mich Signale ab']});}
+/* Bildreihenfolge: immer zuerst das Lichtsignal. Formsignal nur, wenn ausdrücklich danach gefragt wird –
+   oder wenn es das Signal gar nicht als Lichtsignal gibt (dann eben Form/Tafel). */
+let WANTFORM=false;
+const isLichtV=v=>/licht/.test(v.d)||/licht/i.test(v.l||'');
+function sigVars(s){const L=s.v.filter(isLichtV),F=s.v.filter(v=>!isLichtV(v));
+  if(WANTFORM)return F.length?[...F,...L]:L;return L.length?L:F;}
+function sigAnswer(s,T,ask){if(s.ms)return msAnswer(s);const r=r301For(s);const x=r?r.x:'';const mean=((x.match(/(?:^|\n)\(1\)\s*([^\n]+)/)||[])[1]||'').replace(new RegExp('^Signal '+s.n+':\\s*'),'').replace(/\s+Signal Ra 12 \(DV 301\):.*$/,'');
+  const imgs=sigVars(s).slice(0,3).map(v=>`<figure><img src="${SIGP}${v.d}.png" alt="${esc(s.n)} ${esc(v.l)}">${esc(v.l)}${v.nt?' (Tag)':''}</figure>`+(v.nt?`<figure><img src="${SIGP}${v.nt}.png" alt="">${esc(v.l)} (Nacht)</figure>`:'')).join('');
+  const ref=r?{r:'Ril '+r.m,s:(s.sec||s.n).trim(),d:'r301',p:r.p}:null;
+  const rel=related(s.n,['r301']);ctx.last={kind:'sig',s,ref,name:s.n,x};
+  /* So sieht es aus – aus der Signalbeschreibung der 301 */
+  const lk=(x.match(/Lichtsignal:\s*\n?([^\n]+)/)||[])[1],fm=(x.match(/Tageszeichen:\s*\n?([^\n]+)/)||[])[1],nt=(x.match(/Nachtzeichen:\s*\n?([^\n]+)/)||[])[1];
+  const showForm=WANTFORM||!lk;   /* Formsignal-Beschreibung nur auf Nachfrage oder wenn es kein Lichtsignal gibt */
+  const look=(WANTFORM?[fm&&`<li>Als <b>Formsignal</b> am Tag: ${esc(fm)}</li>`,fm&&nt&&`<li>… und bei Nacht: ${esc(nt)}</li>`,lk&&`<li>Als <b>Lichtsignal</b>: ${esc(lk)}</li>`]
+    :[lk&&`<li>Als <b>Lichtsignal</b>: ${esc(lk)}</li>`,showForm&&fm&&`<li>Als <b>Formsignal</b> am Tag: ${esc(fm)}</li>`,showForm&&fm&&nt&&`<li>… und bei Nacht: ${esc(nt)}</li>`]).filter(Boolean);
+  const formHint=!WANTFORM&&lk&&fm&&s.v.some(v=>!isLichtV(v));
+  const wo=(x.match(/\(\d\)\s*(Das Signal [^\n]*?wird gezeigt[^\n]*)/)||[])[1];
+  let h=`<h4>Signal ${esc(s.n)}</h4>`+(mean?`<p>${esc(s.n)} heißt: <b>„${esc(mean)}“</b></p>`:'')+(look.length?`<p>So sieht es aus:</p><ul class="ex">${look.join('')}</ul>`:'')+(wo?`<p>${linkify(esc(plain(wo)),[nz(s.n).trim()],2)}</p>`:'')+
+    `<div class="sigimg">${imgs}</div>`+srcBtn([`<div class="sh">Ril 301 – ${esc(s.n)}</div>`+wlBox(x,ref,[],true).replace('<div class="lbl">Wortlaut</div>','')],'Auszug aus der Ril 301');
+  if(rel.length)h+=`<div class="lbl">Hängt zusammen mit</div><div class="rows">${rel.map(rowHtml).join('')}</div>`;
+  return botSay(h,{chips:[formHint&&s.n+' als Formsignal','Wo kommt '+s.n+' in der 408 vor?','Unterschied '+s.n+' und '+(nextSig(s)||'Hp 0'),'Frag mich Signale ab'].filter(Boolean).slice(0,4)});}
+function nextSig(s){const g=SIGS.filter(x=>x.g===s.g&&x!==s);return g.length?g[0].n:null;}
+function related(name,not,n=3){const q=nz(name).trim();const res=[];for(const d of D){if(not.includes(d.type))continue;if(d.s.includes(' '+q.replace(/ /g,' ')+' ')||d.s.includes(' '+q+' '))res.push(d);}
+  /* 408 und 482 zuerst, dann Arbeitsmittel und Tasten */const ord={abs:0,am:1,tas:2,beg:3,r301:4};res.sort((a,b)=>(ord[a.type]-ord[b.type])||(a.text.length-b.text.length));
+  const seen=new Set();return res.filter(d=>{const k=d.head;if(seen.has(k))return false;seen.add(k);return true;}).slice(0,n).map(d=>({d,T:[q]}));}
+function rowHtml(o){const d=o.d;return `<button class="rw" data-doc="${d.i}" data-t="${esc((o.T||[]).join(' '))}"><b>${esc(d.head.length>90?d.head.slice(0,88)+' …':d.head)}</b><span>${markT(esc(bestSnip(d,o.T||[],150)),o.T||[])}</span></button>`;}
+
+function srcLabel(docs){const n=docs.length,ril=docs.every(d=>isRil(d.ref));return ril?(n>1?n+' Auszüge aus den Richtlinien':'Auszug aus der Richtlinie'):(n>1?n+' Auszüge aus deinen Unterlagen':'Auszug aus deinen Unterlagen');}
+/* Antwort zu einer Stelle: Überschrift, Erklärung (Lernkartei oder vereinfacht), darunter der Knopf mit allen Auszügen */
+/* Überblick über ein ganzes Richtlinien-Modul (z. B. 408.0241 Räumungsprüfung): je Abschnitt der Kernsatz – so wird aus
+   mehreren Absätzen eine zusammenhängende Erklärung, ohne etwas dazuzuerfinden */
+function sibsOf(d){if(d.type!=='abs')return[];const key=d.ref.r+'|'+(/^§/.test(d.ref.s||'')?(d.ref.s||'').replace(/\s*Abs\..*$/,''):'');
+  return D.filter(x=>x.type==='abs'&&x.ref.r+'|'+(/^§/.test(x.ref.s||'')?(x.ref.s||'').replace(/\s*Abs\..*$/,''):'')===key&&!/ergänzend|abweichend|bleibt frei|entfällt|geltungsbereich/i.test(x.title));}
+function overview(d,T){const S=sibsOf(d);if(S.length<2||S.length>9)return null;
+  const li=S.map(x=>{let t=x.text.replace(/\(\d+\)\s*/g,'').trim();const it=t.match(/\b[a-e]\)\s+[^]+?(?=\s+[a-e]\)\s|$)/g);let first=plain(sentences(t)[0]||'');
+    if(/:$/.test(first)&&it&&it.length>=2)first+=' '+it.slice(0,4).map(s=>{s=plain(s);return s.length>110?s.slice(0,108).replace(/\s\S*$/,'')+' …':s;}).join(' ');
+    if(first.length>260)first=first.slice(0,258).replace(/\s\S*$/,'')+' …';return`<li><b>${esc(x.title)}:</b> ${linkify(markT(esc(first),T),[],1)}</li>`;});
+  return{html:`<p>So läuft das laut <b>${esc(d.ref.r)}</b> – Schritt für Schritt:</p><ul class="ex">${li.join('')}</ul>`,docs:S};}
+function docAnswer(d,T,intro,others,q){ctx.last={kind:'doc',d,ref:d.ref,name:d.title,x:d.text};
+  /* Erklärung immer aus der Richtlinie selbst – die Lernkartei kommt erst dran, wenn die Richtlinien nichts haben */
+  const ov=q&&toks(q).length<=3?overview(d,T):null;
+  const ds=[d,...(ov?ov.docs:[]),...(others||[]).map(o=>o.d||o)].filter((x,i,a)=>a.findIndex(y=>y.head===x.head)===i).slice(0,8);
+  if(ov){ctx.last.x=ov.docs.map(x=>x.text).join('\n');ctx.last.ov=ov.docs.map(x=>plain(sentences(x.text.replace(/\(\d+\)\s*/g,'').trim())[0]||'')).filter(Boolean);ctx.last.name=d.title;}
+  return(intro?`<p>${intro}</p>`:'')+`<h4>${esc(d.title)}</h4>`+(ov?ov.html:simplify(d,T))+srcBtn(ds.map(x=>exPart(x,T,true)),srcLabel(ds));}
+
+function begAnswer(list,T){const b=list[0];const short=sentences(b.x)[0];const others=BEGRIFFE.filter(x=>x!==b&&nz(x.t).trim()===nz(b.t).trim());
+  const ref={r:b.r,s:'Begriff',d:b.d,p:b.p};ctx.last={kind:'beg',b,ref,name:b.t,x:b.x};
+  const see=b.x.match(/^siehe\s+(.+?)\.?$/i);const tg=see?BEGRIFFE.find(x=>nz(x.t).trim()===nz(see[1]).trim()):null;const main=tg||b;
+  /* Erklärung aus der Begriffsbestimmung selbst: Kernsatz, Aufzählungen als Liste */
+  let h=`<h4>${esc(b.t)}</h4>`+(tg?`<p>Das ist dasselbe wie <b>${esc(tg.t)}</b>.</p>`:'')+simplify({text:main.x,title:main.t},[],2);
+  const parts=[`<div class="sh">${esc(b.t)} – ${esc(b.r)}</div>`+wlBox(b.x,ref,[],true).replace('<div class="lbl">Wortlaut</div>','')];
+  if(tg)parts.push(`<div class="sh">${esc(tg.t)} – ${esc(tg.r)}</div><div class="wl">${esc(tg.x)}</div><div>${fsChip({r:tg.r,s:'Begriff',d:tg.d,p:tg.p})}</div>`);
+  others.forEach(o=>parts.push(`<div class="sh">So steht es in der ${esc(o.r)}</div><div class="wl">${esc(o.x)}</div><div>${fsChip({r:o.r,s:'Begriff',d:o.d,p:o.p})}</div>`));
+  h+=srcBtn(parts,parts.length>1?parts.length+' Auszüge aus den Richtlinien':'Begriffsbestimmung aus der '+b.r);
+  const rel=related(b.t,['beg']);if(rel.length)h+=`<div class="lbl">Kommt vor in</div><div class="rows">${rel.map(rowHtml).join('')}</div>`;
+  return botSay(h,{chips:['Wo steht '+b.t+'?','Frag mich Begriffe ab']});}
+
+function abkAnswer(w,list){const L=list.slice(0,6);ctx.last={kind:'abk',name:w,ref:{r:L[0].r,s:'Abkürzungen',d:L[0].d,p:L[0].p},x:''};
+  const uniq=new Set(L.map(a=>nz(a.t).trim())).size;
+  let h=`<h4>„${esc(w)}“</h4>`+(uniq===1?`<p>steht für <b>${esc(L[0].t)}</b>.</p><div>${L.map(a=>fsChip({r:a.r,s:a.r==='Tasten-Tabelle'?'Unterricht':'Abkürzungen',d:a.d,p:a.p})).join('')}</div>`:
+    `<p>Das kann je nach Unterlage Verschiedenes heißen:</p><div class="rows">${L.map(a=>`<div class="rw"><b>${esc(a.t)}</b><span>${esc(a.r)}</span> ${fsChip({r:a.r,s:'Abkürzungen',d:a.d,p:a.p})}</div>`).join('')}</div>`);
+  const t=L[0].t;const beg=findBeg(t);const ch=[];if(beg.length){h+=`<div class="lbl">Begriff</div><p>${esc(sentences(beg[0].x)[0])}</p>`;ch.push('Was ist '+beg[0].t+'?');}
+  const tas=TAS.find(x=>x.a===w);if(tas&&tas.was)h+=`<div class="lbl">Laut deiner Tasten-Tabelle</div><p>${esc((tas.bed?tas.bed+': ':'')+tas.was)}</p><div>${fsChip({r:'Tasten-Tabelle',s:'Unterricht',d:'tasten',p:tas.p})}</div>`;
+  const rel=related(t,['beg']);if(rel.length)h+=`<div class="lbl">Kommt vor in</div><div class="rows">${rel.map(rowHtml).join('')}</div>`;
+  ch.push('Frag mich Abkürzungen ab');return botSay(h,{chips:ch});}
+
+function tasAnswer(list){const t=list[0];ctx.last={kind:'tas',name:t.n,ref:{r:'Tasten-Tabelle',s:'Unterricht',d:'tasten',p:t.p},x:t.line};
+  let h=`<h4>${esc(t.a)} – ${esc(t.n)}</h4>`;
+  if(t.melder)h+=`<p>${list.map(x=>`<b>${esc(x.farbe)}</b>: ${esc(x.was||'–')}`).join('<br>')}</p>`;
+  else h+=(t.bed?`<p>Bedienung: <b>${esc(t.bed)}</b></p>`:'')+(t.was?`<p>${esc(t.was)}</p>`:'');
+  h+=`<div>${fsChip({r:'Tasten-Tabelle',s:'Unterricht',d:'tasten',p:t.p})}</div>`;
+  const rel=related(t.n,['tas','beg'],3);if(rel.length)h+=`<div class="lbl">In der 482 dazu</div><div class="rows">${rel.map(rowHtml).join('')}</div>`;
+  else h+=`<p style="margin-top:8px;color:var(--muted);font-size:13px">In der 482.9009, 482.9021 und 482.6201 finde ich die ${esc(t.n)} nicht wörtlich.</p>`;
+  return botSay(h,{chips:['Welche Tasten gibt es für Bahnübergänge?','Was ist ErsGT?']});}
+
+function amAnswer(a,q){const n=nz(q);let teile=a.teile||[];
+  const want=/eintrag|wann|wie (fuhr|schreib)/.test(n)?/eintrag|wann|wie/i:/ubernahm|ubergab|schicht/.test(n)?/schicht|übernahme|übergabe/i:/stor/.test(n)?/stör/i:null;
+  let pts=[];const tq=toks(q);const byH=teile.filter(t=>toks(t.h).some(x=>x.length>3&&tq.some(y=>y.length>3&&(x.startsWith(y)||y.startsWith(x)))));
+  if(byH.length)byH.forEach(t=>t.pts.forEach(p=>pts.push({...p,h:t.h})));
+  else if(want){teile.filter(t=>want.test(t.h)).forEach(t=>t.pts.forEach(p=>pts.push({...p,h:t.h})));}
+  if(!pts.length)teile.forEach(t=>{const w=t.pts.filter(p=>p.wichtig);(w.length?w:t.pts.slice(0,1)).forEach(p=>pts.push({...p,h:t.h}));});
+  pts=pts.slice(0,5);ctx.last={kind:'am',a,name:a.n,ref:pts[0]&&pts[0].f,x:''};
+  let h=`<h4>${esc(a.n)}</h4><p>${esc(a.kurz||'')}</p>`+(a.hinweis?`<p style="color:var(--book)">${esc(a.hinweis)}</p>`:'')+
+    `<div class="lbl">${want?'Dazu gilt':'Das Wichtigste'}</div><ul class="ex">`+pts.map(p=>{let s=plain(sentences(p.t)[0]||p.t);if(s.length>180)s=s.slice(0,178).replace(/\s\S*$/,'')+' …';return`<li>${linkify(esc(s),[],1)}</li>`;}).join('')+`</ul>`+
+    srcBtn(pts.map(p=>`<div class="sh">${esc(p.h)}</div><div class="wl" style="white-space:normal">${linkify(esc(p.t),[],1)}</div><div>${fsChip(p.f)}</div>`),pts.length>1?pts.length+' Auszüge aus den Richtlinien':'Auszug aus der Richtlinie')+
+    (APP?'':`<div><a class="fs" href="arbeitsmittel.html?k=${a.k}" target="_blank" style="text-decoration:none">↗ Ganze Seite „${esc(a.n)}“</a></div>`);
+  return botSay(h,{chips:['Wann trage ich ins '+a.n.split(' ')[0]+' ein?','Frag mich zum '+a.n.split(' ')[0]+' ab']});}
+
+/* Bedeutung eines Signals – Satz (1) aus der 301, ohne vorangestelltes „Signal Xx n:“ und ohne DV-301-Anhang */
+function sigMean(s){if(s.ms)return s.m||'';const r=r301For(s);if(!r)return'';return((r.x.match(/(?:^|\n)\(1\)\s*([^\n]+)/)||[])[1]||'').replace(new RegExp('^Signal '+s.n+':\\s*'),'').replace(/\s+Signal Ra 12 \(DV 301\):.*$/,'');}
+function cmpAnswer(A,B){const side=e=>{if(e.sig&&e.sig.ms)return {t:'Mastschild '+e.sig.n,x:e.sig.m,full:e.sig.x,img:`${SIGP}${e.sig.v[0].d}.png`,ref:null};
+    if(e.sig){const r=r301For(e.sig);const mean=sigMean(e.sig);const lk=r?(r.x.match(/Lichtsignal:\s*\n?([^\n]+)/)||[])[1]:'';
+      return {t:'Signal '+e.sig.n,x:(mean||'')+(lk?' Lichtsignal: '+lk:'')+(e.sig.g?' ('+e.sig.g+', Ril '+(r?r.m:'301')+')':''),full:r?r.x:'',img:`${SIGP}${sigVars(e.sig)[0].d}.png`,ref:r?{r:'Ril '+r.m,s:(e.sig.sec||e.sig.n).trim(),d:'r301',p:r.p}:null};}
+    if(e.tas)return{t:e.tas.a+' – '+e.tas.n,x:(e.tas.farbe?e.tas.farbe+': ':'')+(e.tas.bed?e.tas.bed+'. ':'')+(e.tas.was||''),full:e.tas.line,ref:{r:'Tasten-Tabelle',s:'Unterricht',d:'tasten',p:e.tas.p}};
+    if(e.am){const p=(e.am.teile||[]).flatMap(t=>t.pts).find(p=>p.f);return{t:e.am.n,x:e.am.kurz||'',full:p?p.t:e.am.kurz,ref:p?p.f:null};}
+    if(e.beg)return{t:e.beg.t,x:plain(sentences(e.beg.x)[0]),full:e.beg.x,ref:{r:e.beg.r,s:'Begriff',d:e.beg.d,p:e.beg.p}};
+    if(e.doc)return{t:e.doc.title,x:plain(bestSnip(e.doc,e.T,220)),full:e.doc.text,ref:e.doc.ref};return null;};
+  const a=side(A),b=side(B);if(!a||!b)return null;ctx.last={kind:'cmp',name:a.t+' / '+b.t,ref:a.ref,x:''};
+  /* Unterschied sichtbar machen: Wörter, die nur in einer der beiden Erklärungen stehen, werden markiert */
+  const W=s=>new Set(toks(s).filter(t=>t.length>3));const wa=W(a.x),wb=W(b.x);const ta=toks(a.t),tb=toks(b.t);
+  const mk=(s,own,other,skip)=>esc(s).replace(/[\p{L}\d-]{4,}/gu,w=>{const t=toks(w)[0];return t&&own.has(t)&&!other.has(t)&&!skip.includes(t)?`<span class="diff">${w}</span>`:w;});
+  const col=(s,own,other)=>`<div>${s.img?`<img src="${s.img}" alt="" style="display:block;height:70px;margin:0 auto 6px;background:#fff;border-radius:8px;padding:3px">`:''}<b>${esc(s.t)}</b>${mk(s.x,own,other,[...ta,...tb])}</div>`;
+  /* Stelle in den Richtlinien, an der beide zusammen vorkommen */
+  const na=nz(a.t.replace(/^Signal /,'')).trim(),nb=nz(b.t.replace(/^Signal /,'')).trim();let both=null;
+  for(const d of D){if(d.type==='tas')continue;if(d.s.includes(' '+na)&&d.s.includes(' '+nb)){const S=sentences(d.text).find(s=>{const n=nz(s);return n.includes(' '+na)&&n.includes(' '+nb);});if(S&&S.length<400){both={d,S};break;}}}
+  let h=`<h4>${esc(a.t)} oder ${esc(b.t)}?</h4><p>Kurz erklärt – <span class="diff">markiert</span> ist, was nur beim einen gilt:</p><div class="cmp">${col(a,wa,wb)}${col(b,wb,wa)}</div>`;
+  if(both)h+=`<div class="lbl">Beide zusammen</div><p>${linkify(esc(plain(both.S)),[],1)}</p>`;
+  const parts=[a,b].filter(s=>s.ref).map(s=>`<div class="sh">${esc(s.t)}</div><div class="wl">${esc((s.full||s.x).slice(0,1200))}</div><div>${fsChip(s.ref)}</div>`);
+  if(both)parts.push(exPart(both.d,[na,nb],true));
+  h+=srcBtn(parts,srcLabel([a,b].filter(s=>s.ref).map(s=>({ref:s.ref})).concat(both?[both.d]:[])));
+  return botSay(h,{chips:['Frag mich dazu ab','Wo steht das?']});}
+function entityOf(txt){txt=txt.replace(/^(dem|der|die|das|den|einem?r?|einen)\s+/i,'').replace(/[?!.]+$/,'').trim();
+  const s=findSigs(txt);if(s.length)return{sig:s[0]};
+  const w=txt.replace(/[„“"']/g,'');const ta=TAS.filter(t=>t.a===w||nz(t.n).trim()===nz(w).trim());if(ta.length)return{tas:ta[0]};
+  const ab=findAbk(w,true);if(ab.length&&w.length<=8){const b2=findBeg(ab[0].t);if(b2.length)return{beg:b2[0]};const r2=search(ab[0].t,{not:['tas']});if(r2.hits.length)return{doc:r2.hits[0].d,T:r2.T};}
+  /* Abschnitt, der genau so heißt (z. B. 301 „Vorsignale“), hat Vorrang vor Begriffen, in denen das Wort nur vorkommt */
+  const tn=nz(w).trim(),tb=begBase(tn.replace(/ /g,''));
+  const titleOf=d=>nz((d.head.split(' – ')[1]||d.title||'')).trim();
+  const exact=D.find(d=>{const t=titleOf(d);return t===tn||begBase(t.replace(/ /g,''))===tb;});
+  const bx=BEGRIFFE.filter(b=>b.t.split(/\s*[,;]\s*/).some(a=>{const an=nz(a).trim();return an===tn||begBase(an.replace(/ /g,''))===tb;}));
+  if(bx.length)return{beg:bx[0]};if(exact)return{doc:exact,T:toks(w)};
+  const b=findBeg(txt);if(b.length&&nz(b[0].t).split(/\s*[,;]\s*/).some(a=>a.trim().split(' ').length<=tn.split(' ').length+1))return{beg:b[0]};const am=findAm(' '+txt);if(am)return{am};
+  /* sonst nur ein Treffer, in dessen Überschrift das Wort wirklich steht – kein Zufallstreffer aus dem Fließtext */
+  const r=search(txt,{not:['tas']});const key=begBase(toks(w).sort((a,b)=>b.length-a.length)[0]||'');
+  const h=r.hits.find(x=>key.length>3&&titleOf(x.d).startsWith(key));
+  if(h&&r.conf>.3)return{doc:h.d,T:r.T};return null;}
+
+function fallback(q0){/* Füllwörter raus, die sonst falsche Treffer bringen ("kennen" -> "Kennung") */
+  const q=q0.replace(/\b(kennen|kennst|kenne|nennen|nenne|nenn|aufzählen|macht|mache|machen|tut|tun|passiert|eigentlich|genau|bitte|mal|sie|du|ich|man)\b/gi,' ').replace(/\s+/g,' ').trim()||q0;
+  const r=search(q,{boost:d=>d.ref&&d.ref.d==='r4829009'?1.15:1});ctx.more={r,pos:0};   /* Sp Dr 60 (Kleinstadt) leicht bevorzugt */
+  /* Reihenfolge: 1.–2. Richtlinien, 3. Lernkartei, 4. Fachbuch, 5. normal weiterreden */
+  if(r.conf<.3&&!r.hits.some(h=>h.cov>=.75)){const t=talkMatch(q0);if(t)return t;}
+  /* 1. eine Richtlinien-Stelle passt gut */
+  if(r.hits.length&&r.conf>=.42&&r.hits[0].cov>=.6){const d=r.hits[0].d;const others=r.hits.slice(1,4).filter(h=>h.s>r.hits[0].s*.55);ctx.more.pos=1+others.length;
+    return botSay(docAnswer(d,r.T,null,others,q),{chips:['Mehr dazu','Wo steht das?','Frag mich dazu ab']});}
+  /* 2. Richtlinien haben nur Ungefähres: das Nächstliegende erklären, ehrlich sagen, dass es nur ungefähr passt */
+  const k=kartFind(q);
+  /* eigene Anlage passt genau (alle Suchwörter), die Richtlinien nur ungefähr: erst die eigene Anlage */
+  const ow=ownSearch(q);if(ow.length&&ow[0].cov===1&&!(r.hits.length&&r.hits[0].cov===1))return ownAns(ow,q);
+  const onTopic=r.hits.length&&(r.conf>=.3||r.T.some(t=>t.length>3&&r.hits[0].d.ts.includes(t)));
+  if(r.hits.length&&r.hits[0].cov>=.5&&onTopic){const top=r.hits.slice(0,3);ctx.more.pos=3;const d=top[0].d;ctx.last={kind:'doc',d,ref:d.ref,name:d.title,x:d.text};
+    return botSay(`<p>Genau so steht das nirgends. Am nächsten dran ist <b>${esc(d.title)}</b>:</p>`+simplify(d,r.T)+srcBtn(top.map(o=>exPart(o.d,r.T,true)),srcLabel(top.map(o=>o.d))),{mood:'unsure',chips:['Mehr Treffer','Frag anders: Stichwort']});}
+  /* 3. Richtlinien haben nichts: deine Lernkartei (ausdrücklich so gekennzeichnet) */
+  if(k){ctx.last={kind:'kart',name:k.q,ref:null,x:k.a};
+    return botSay(`<p>In den Richtlinien finde ich dazu nichts Passendes. In deiner <b>Lernkartei</b> (${esc(k.d)}) steht:</p><h4>${esc(k.q.replace(/\?$/,''))}</h4>`+kartHtml(k),{mood:'unsure',chips:['Frag mich ab']});}
+  /* 4. auch dort nichts: deine eigenen Anlagen (hochgeladene PDFs) */
+  if(ow.length)return ownAns(ow,q);
+  /* 5. auch dort nichts: Fachbuch als Hintergrund */
+  const fb=fbSearch(q);if(fb.length){const d=fb[0].d;ctx.last={kind:'doc',d,ref:d.ref,name:'Fachbuch',x:d.text};
+    return botSay(`<p>In den Richtlinien finde ich dazu nichts. Im <b>Fachbuch</b> (Sp Dr 60, nur Hintergrund) steht:</p><p>${markT(esc(bestSnip(d,qToks(q),300)),qToks(q))}</p>`+
+      srcBtn(fb.map(o=>`<div class="sh">${esc(o.d.head)}</div><div class="wl" style="white-space:normal">${markT(esc(o.d.text.slice(0,900)),qToks(q))}${o.d.text.length>900?' …':''}</div><div>${fsChip(o.d.ref)}</div>`),fb.length>1?fb.length+' Stellen im Fachbuch':'Stelle im Fachbuch',true),{mood:'unsure'});}
+  /* 6. kein Fachthema erkannt: normal weiterreden */
+  ctx.last=null;return chat(q0);}
+
+/* ================= Quiz ================= */
+function mkQuiz(topic){const pool=[];const am=topic&&topic.am;
+  if(!topic||topic.k==='am'||am)AM.filter(a=>!am||a===am).forEach(a=>(a.fragen||[]).forEach(f=>pool.push({q:f.q,opts:f.a,r:f.r,ref:f.f,src:a.n})));
+  if(!topic||topic.k==='sig'){SIGS.forEach(s=>{const r=r301For(s);const m=!s.ms&&r&&sigMean(s);if(!m)return;
+    const wrong=shuffle(SIGS.filter(x=>x!==s&&!x.ms).map(sigMean).filter(x=>x&&x!==m)).filter((v,i,a)=>a.indexOf(v)===i).slice(0,3);
+    pool.push({q:'Was bedeutet das Signal '+s.n+'?',img:`${SIGP}${sigVars(s)[0].d}.png`,opts:[m,...wrong],r:0,ref:{r:'Ril '+r.m,s:(s.sec||s.n).trim(),d:'r301',p:r.p},src:'Signale'});});}
+  if(!topic||topic.k==='abk'){const A=ABK.filter(a=>a.r==='Ril 408.0054'&&a.a.length>1);shuffle(A).slice(0,25).forEach(a=>{const wrong=shuffle(A.filter(x=>x.t!==a.t)).slice(0,3).map(x=>x.t);
+    pool.push({q:'Wofür steht die Abkürzung „'+a.a+'“?',opts:[a.t,...wrong],r:0,ref:{r:a.r,s:'Abkürzungen',d:a.d,p:a.p},src:'Abkürzungen'});});}
+  if(!topic||topic.k==='beg'){const B=BEGRIFFE.filter(b=>b.t.length<35&&!/[,(]/.test(b.t));shuffle(B).slice(0,25).forEach(b=>{let s=sentences(b.x)[0];const re=new RegExp(b.t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');s=s.replace(re,'…');if(s.length>230)s=s.slice(0,228)+' …';
+    const wrong=shuffle(B.filter(x=>x.t!==b.t)).slice(0,3).map(x=>x.t);pool.push({q:'Welcher Begriff ist gemeint?\n„'+s+'“',opts:[b.t,...wrong],r:0,ref:{r:b.r,s:'Begriff',d:b.d,p:b.p},src:'Begriffe'});});}
+  return shuffle(pool);}
+function quizTopic(q){const n=nz(q);if(/signal/.test(n))return{k:'sig'};if(/abkurz/.test(n))return{k:'abk'};if(/begriff/.test(n))return{k:'beg'};const a=findAm(q);if(a)return{k:'am',am:a};if(/arbeitsmittel/.test(n))return{k:'am'};
+  if(ctx.last){if(ctx.last.kind==='sig')return{k:'sig'};if(ctx.last.kind==='am')return{k:'am',am:ctx.last.a};if(ctx.last.kind==='abk')return{k:'abk'};if(ctx.last.kind==='beg')return{k:'beg'};}return null;}
+function startQuiz(topic,intro){const pool=mkQuiz(topic);if(!pool.length)return botSay('<p>Dazu habe ich leider noch keine Fragen.</p>',{mood:'unsure'});
+  ctx.quiz={pool,i:0,ok:0,topic};return askQuiz(intro);}
+function askQuiz(intro){const Q=ctx.quiz;const f=Q.pool[Q.i%Q.pool.length];const order=shuffle(f.opts.map((t,i)=>({t,ok:i===f.r})));Q.cur={f,order};
+  const h=(intro?`<p>${intro}</p>`:'')+`<div class="lbl">Frage ${Q.i+1} · ${esc(f.src)}</div>`+`<p><b>${esc(f.q).replace(/\n/g,'<br>')}</b></p>`+(f.img?`<div class="sigimg"><figure><img src="${f.img}" alt=""></figure></div>`:'')+
+    `<div class="opts">${order.map((o,i)=>`<button class="opt" data-qi="${i}">${'ABCD'[i]}) ${esc(o.t)}</button>`).join('')}</div>`;
+  return botSay(h,{mood:'idle',chips:['Weiß ich nicht','Quiz beenden']});}
+function answerQuiz(idx,btnEl){const Q=ctx.quiz;if(!Q||!Q.cur||Q.cur.done)return;const {f,order}=Q.cur;Q.cur.done=true;
+  const box=btnEl?btnEl.closest('.opts'):[...msgs.querySelectorAll('.opts')].pop();
+  if(box){box.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(order[i].ok)b.classList.add('ok');else if(i===idx)b.classList.add('bad');});}
+  const right=idx>=0&&order[idx]&&order[idx].ok;Q.i++;if(right)Q.ok++;ctx.score.n++;if(right)ctx.score.ok++;
+  const sol=order.find(o=>o.ok).t;
+  const h=(right?`<p><b>Richtig!</b> ${pick(['Sauber.','Genau so.','Stark.','Passt.'])} (${Q.ok} von ${Q.i})</p>`:idx<0?`<p>Kein Problem. Richtig ist: <b>${esc(sol)}</b></p>`:`<p>Knapp daneben. Richtig ist: <b>${esc(sol)}</b> (${Q.ok} von ${Q.i})</p>`)+`<div>${fsChip(f.ref)}</div>`;
+  ctx.last={kind:'quiz',ref:f.ref,name:sol,x:''};
+  return botSay(h,{mood:right?'happy':'unsure',short:true,chips:['Nächste Frage','Quiz beenden','Wo steht das?']});}
+function typedQuizAnswer(q){const Q=ctx.quiz;if(!Q||!Q.cur||Q.cur.done)return false;const t=q.trim().toLowerCase();
+  let idx=['a','b','c','d'].indexOf(t.replace(/[).]/g,''));if(idx<0&&/^[1-4]$/.test(t))idx=+t-1;
+  if(idx<0){const n=nz(q).trim();Q.cur.order.forEach((o,i)=>{if(idx<0&&n.length>2&&nz(o.t).includes(' '+n))idx=i;});}
+  if(idx<0)return false;answerQuiz(idx,null);return true;}
+
+/* ================= Witze: nur Bahn, Zug, Fahrdienstleiter – gern frech ================= */
+const JOKES=[
+ 'Was haben die Bahn und ein schlechter Liebhaber gemeinsam? Beide kündigen groß an, kommen zu spät – und am Ende heißt es: „Grund dafür ist eine Störung im Betriebsablauf.“',
+ 'Was ist der Unterschied zwischen einem ICE und deinem Ex? Der ICE kommt wenigstens irgendwann. Mit Verspätung, aber er kommt.',
+ 'Warum gehen Fahrdienstleiter nie fremd? Wegen der Flankenschutzeinrichtungen.',
+ 'Was macht ein Fahrdienstleiter beim ersten Date? Räumungsprüfung. Erst wenn der Ex vollständig raus ist, wird die nächste Fahrt zugelassen.',
+ 'Warum mögen Fahrdienstleiter das Ersatzsignal so? Weil man da endlich mal ohne schriftliche Erlaubnis drüber darf.',
+ 'Die Frau des Fahrdienstleiters fragt: „Liebst du mich?“ Er: „Ich wiederhole: Ich liebe dich.“ Sie: „Richtig.“ Er trägt die Uhrzeit ein.',
+ 'Ein Befehl ist wie eine Ehe: Falsch ausgefüllt kannst du ihn nicht korrigieren. Nur durchkreuzen und neu anfangen.',
+ 'Warum ist das Stellwerk bei Singles so beliebt? Weil hier endlich mal einer festgelegt wird.',
+ 'Was sagt ein Hauptsignal beim Flirten? „Immer zeigst du mir nur Halt. Zeig mir doch mal Fahrt frei.“',
+ 'Was ist der Unterschied zwischen Hp 0 und deiner Ex? Hp 0 meint Halt wenigstens ernst.',
+ 'Treffen sich zwei Signale. Sagt das eine: „Halt!“ Sagt das andere: „Du hast mir gar nichts zu sagen, ich bin nur ein Vorsignal.“',
+ 'Wie nennt man einen Zug, der pünktlich ankommt? Den von gestern.',
+ 'Fahrgast: „Kommt der Zug pünktlich?“ Fahrdienstleiter: „Ja. Nur nicht heute.“',
+ 'Durchsage: „Wegen einer Verspätung aus vorheriger Fahrt verzögert sich die Abfahrt.“ Fahrgast: „Welche vorherige Fahrt?“ – „Die von 1998.“',
+ 'Wie viele Fahrdienstleiter braucht man, um eine Glühbirne zu wechseln? Einen. Aber erst nach Eintrag ins Arbeits- und Störungsbuch, Rückmeldung vom Signalmeister und Nachweis im Zählwerk.',
+ 'Der Chef fragt: „Warum steht im Zugmeldebuch ‚Kaffee 03:12‘?“ Fahrdienstleiter: „Was nicht eingetragen ist, ist nicht passiert.“',
+ 'Wie erkennt man einen Fahrdienstleiter im Urlaub? Er zeigt am Pool auf die Liege und sagt: „Gleismelder rot, besetzt.“',
+ 'Der Lokführer funkt: „Ich stehe vor dem roten Signal.“ Fahrdienstleiter: „Und ich sitze vor dem roten Melder. Wir sind ein schönes Paar.“',
+ 'Was ist bei der Bahn schneller als jeder ICE? Das Gerücht, dass er ausfällt.',
+ 'Warum tragen Fahrdienstleiter keine Uhr? Die Verspätung sagt ihnen sowieso, wie spät es ist.',
+ 'Was ist das Lieblingswort jedes Fahrdienstleiters nach der Nachtschicht? „Ablösung.“ Gleich danach kommt „Bett“, aber nur zum Schlafen. Wirklich.',
+ 'Warum hat die Bahn so viele Baustellen? Irgendwo muss sie ja pünktlich sein: Die Bauarbeiter kommen immer.',
+ 'Ein Azubi im Stellwerk: „Darf ich die Weiche mal umstellen?“ Fahrdienstleiter: „Erst wenn du weißt, wo sie liegt. Bei dir dauert das ja auch immer, bis du die richtige Stellung findest.“',
+ 'Was ist ein Fahrdienstleiter ohne Kaffee? Ein Stellwerk bei Netzausfall: Erst blinkt alles gelb, dann geht gar nichts mehr.',
+ 'Fahrdienstleiter beim Flirten: „Wird Zug 69 angenommen?“ – Sie: „Nein. Strecke dauerhaft besetzt.“',
+ 'Warum sind Fahrdienstleiter so gute Liebhaber? Sie fahren nie ein, bevor die Zustimmung da ist.',
+ 'Was haben ein ICE und manche Männer gemeinsam? Beide versprechen Hochgeschwindigkeit – und am Ende heißt es: „Wir bitten die Verzögerung zu entschuldigen.“',
+ 'Warum ist das Ersatzsignal das Lieblingssignal aller Fremdgeher? Man darf trotz Rot vorbeifahren – ganz ohne schriftlichen Befehl.',
+ 'Sagt sie zum Fahrdienstleiter: „Heute Nacht will ich mehr als Hp 2.“ Er: „Langsamfahrt hat noch keiner bereut.“',
+ 'Was ist der Unterschied zwischen einer Rangierfahrt und dem ersten Mal? Bei der Rangierfahrt weiß wenigstens einer, wo es hingeht.',
+ 'Warum haben Lokführer selten Affären? Wegen der PZB: Wer an Rot vorbeifährt, wird zwangsgebremst.',
+ 'Der Lokführer zu seiner Freundin: „Heute ohne Schutz?“ – „Klar. Du hast doch PZB.“',
+ 'Warum ist die Bahn wie Sex in einer langen Ehe? Früher regelmäßig und pünktlich. Heute wird’s angekündigt – und fällt dann aus.',
+ 'Was haben das Stellwerk und Dating-Apps gemeinsam? Erst heißt es „Fahrstraße festgelegt“ – und am Ende war’s doch nur eine Rangierfahrt.',
+ 'Wie erkennt man einen Fahrdienstleiter im Bett? Er sagt „Fahrt frei“, wartet auf die Rückmeldung – und schläft ein.',
+ 'Was ist das Romantischste, was ein Fahrdienstleiter sagen kann? „Für dich halte ich die ganze Nacht den Durchrutschweg frei.“',
+ 'Warum lieben Lokführer Bahnübergänge? Endlich mal eine Schranke, die runtergeht, wenn er kommt.',
+ 'Was ist bei der Bahn und bei manchen Männern gleich lang? Die Durchsage, dass gleich was kommt.',
+ 'Was macht der Fahrdienstleiter, wenn seine Freundin „Hp 0“ zeigt? Er hofft auf ein Ersatzsignal.',
+ 'Warum sind Stellwerker so treu? Bei denen läuft nichts ohne Verschluss.',
+ 'Was ist der Rangierbegleiter bei der Hochzeit? Der Trauzeuge – er schiebt, bis eingekuppelt ist.',
+ 'Warum mögen Fahrdienstleiter Gleissperren? Endlich mal jemand, der sagt: „Bis hierhin und nicht weiter“ – und das auch durchzieht.',
+ 'Was sagt die Zugbegleiterin, wenn’s im Abteil zu wild wird? „Die Fahrkarten bitte. Und die Hose wieder hoch.“',
+ 'Warum steht im Fahrplan „Flügelung in Hamm“? Weil die DB das einzige Unternehmen ist, das ihre Trennungen pünktlich hinkriegt.',
+ 'Was haben ein Doppelstockwagen und eine gute Nacht gemeinsam? Oben und unten ist was los – und keiner beschwert sich über Verspätung.',
+ 'Wie nennt man einen Fahrdienstleiter, der zweimal am Abend kann? Eine Zugfolgestelle.',
+ 'Was ist der Unterschied zwischen der Bahn und deinem Ex? Die Bahn entschuldigt sich wenigstens per Durchsage.',
+ 'Warum hat der Lokführer die Hochzeitsnacht verschlafen? Er hat auf die Abfahrbereitschaft gewartet – und die kam nie.',
+ 'Was flüstert der Fahrdienstleiter seiner Frau ins Ohr? „Ich bin heute Gegengleis – ich komm mal von der anderen Seite.“',
+ 'Warum dauert bei der Bahn alles so lange? Weil vor jeder Fahrt die Zustimmung eingeholt wird. Wär im echten Leben übrigens auch nicht verkehrt.',
+ 'Ein Azubi fragt: „Was ist eigentlich ein Schutzsignal?“ Der Fahrdienstleiter: „Das, was du gestern Nacht vergessen hast.“',
+ 'Was ist schlimmer als ein Zug ohne Zugschlussignal? Ein Date ohne Abschluss.',
+ 'Warum lieben Lokführer die Nachtschicht? Da sieht keiner, wie oft sie zurücksetzen müssen.',
+];
+let jokeBag=[];function joke(){if(!jokeBag.length)jokeBag=shuffle(JOKES);return jokeBag.pop();}
+/* ================= Smalltalk ================= */
+const SMALL=[
+ [/^(hallo|hi|hey|moin|servus|gruss gott|guten (morgen|tag|abend)|na)\b/,()=>[`<p>${pick(['Moin','Hallo','Hey'])}${NAME?' '+NAME:''}! Schön, dass du da bist. Willst du etwas wissen, oder soll ich dich ein bisschen abfragen?</p>`,['Frag mich ab','Was bedeutet Zs 1?','Was kannst du?']]],
+ [/wie geht ?s\b|wie geht es dir|wie lauft|alles klar bei dir|was geht/,()=>[`<p>Bei mir steht alles auf Fahrt frei. Und bei dir – wie läuft das Lernen?</p>`,['Gut!','Geht so','Bin müde']]],
+ [/^(gut|super|sehr gut|passt|lauft|bestens|top)\b/,()=>[`<p>Freut mich! Dann lass uns den Schwung nutzen. Kurze Runde Fragen?</p>`,['Ja, frag mich ab','Lieber was fragen']]],
+ [/geht so|schlecht|mude|gestresst|keine lust|angst|nervos|schaff.* nicht|uberfordert|zu viel/,()=>[`<p>Das ist völlig normal – der Stoff ist viel. Mach es in kleinen Stücken: <b>5 Fragen, dann Pause.</b> Was du richtig hast, festigt sich, und was falsch ist, zeige ich dir mit Fundstelle.</p>`,['Ja, 5 Fragen','Erst was fragen']]],
+ [/danke|dankeschon|vielen dank|thx|merci/,()=>[`<p>${pick(['Gerne!','Immer gern.','Dafür bin ich da.'])} Sag Bescheid, wenn noch was ist.</p>`,['Frag mich ab']]],
+ [/wer bist du|was bist du|wie heisst du|bist du (eine )?ki/,()=>[`<p>Ich bin dein Lernhelfer in <b>Fahrt frei</b>. Ich arbeite komplett auf deinem Handy, ohne Internet. Ich kenne deine Unterlagen: Ril 301, 408, 482.0009, 482.9009, 482.9021, 482.6201, deine Tasten-Tabelle und die Arbeitsmittel.</p><p>Ich zeige dir immer den Wortlaut und wo er steht.</p>`,['Was kannst du?']]],
+ [/was kannst du|hilfe|wie funktionierst|was weisst du|wobei hilfst/,()=>[`<p>Das kannst du mich fragen:</p><div class="rows">${[['Signale','Was bedeutet Hp 2?'],['Begriffe','Was ist eine Zugstraße?'],['Abkürzungen','Was heißt Befo?'],['Tasten','Was macht die HAT?'],['Arbeitsmittel','Wann trage ich ins Zugmeldebuch ein?'],['Vergleichen','Unterschied Hp 1 und Hp 2'],['Fundstellen','Wo steht Räumungsprüfung?'],['Kalender','Was steht morgen an?'],['Abfragen','Frag mich Signale ab']].map(([a,b])=>`<button class="rw" data-ask="${esc(b)}"><b>${a}</b><span>„${esc(b)}“</span></button>`).join('')}</div><p style="margin-top:8px">Nach einer Antwort kannst du nachhaken: „Wo steht das?“, „Mehr dazu“, „Warum?“ oder „Frag mich dazu ab“.</p>`,[]]],
+ [/tschuss|bis spater|ciao|gute nacht|bis morgen|ich geh/,()=>[`<p>Bis später${NAME?', '+NAME:''}! Gute Pause – das Gelernte setzt sich auch, wenn du nicht dran denkst.</p>`,[]]],
+ [/witz|lustig|erzahl was|bring mich zum lachen/,()=>jokeSay(true)],
+ [/^(ok|okay|alles klar|verstanden|aha|ah ok|cool|nice)\b/,()=>[`<p>👍 Was als Nächstes?</p>`,['Frag mich ab','Nächstes Thema']]],
+];
+/* Längere Gespräche: gilt für ganze Sätze, wenn kein Fachthema drinsteckt. Ruhig mal frech. */
+const TALK=[
+ [/ich liebe dich|heirate mich|willst du mit mir|bist (du )?(suss|sexy|hubsch|heiss)|ich steh auf dich/,()=>pick([
+   `<p>Langsam, langsam. Bei mir läuft nichts ohne Zugmeldung: erst anbieten, dann annehmen. 😏</p>`,
+   `<p>Süß von dir. Aber ich bin ein Stellwerk mit Gesicht – ich steh nur auf saubere Fahrstraßen.</p>`,
+   `<p>Ich fühl mich geehrt. Aber erst bestehst du die Prüfung, dann reden wir über Gefühle.</p>`]),['Erzähl einen Witz','Frag mich ab']],
+ [/(du bist|bist du) (so )?(dumm|blod|doof|nutzlos|scheisse|kacke|behindert|lahm|schlecht|unfahig)|halt die (klappe|fresse)|fick|scheiss (helfer|bot|app)|du nervst|verpiss/,()=>pick([
+   `<p>Autsch. Ich hab heute auch schon bessere Rückmeldungen bekommen. Sag mir lieber, was du suchst – mit einem Stichwort finde ich’s schneller, als du „Störung im Betriebsablauf“ sagen kannst.</p>`,
+   `<p>Mecker ruhig – ich trag’s ins Arbeits- und Störungsbuch ein. Und dann hilf mir: Welches Wort soll ich suchen?</p>`,
+   `<p>Ich bin nicht dumm, ich bin nur streng nach Richtlinie. Frag mich was Konkretes, dann zeig ich’s dir.</p>`]),['Was kannst du?','Räumungsprüfung','Erzähl einen Witz']],
+ [/wie alt bist du|wann bist du geboren/,()=>[`<p>Jung genug für Hochgeschwindigkeit, alt genug für Sp Dr 60. Gebaut wurde ich für diese App – von 2Elo Interactive.</p>`,[]]],
+ [/wer hat dich (gemacht|gebaut|programmiert|erfunden)|wer ist dein (chef|erfinder|entwickler)/,()=>[`<p>Gebaut von <b>2Elo Interactive</b> – extra für die Fahrdienstleiter-Prüfung. Ohne Werbung, ohne Internet, ohne Schnickschnack.</p>`,['Was kannst du?']]],
+ [/bist du (ein )?(mensch|echt|real|ki|roboter|chatgpt)|bist du echt/,()=>[`<p>Ich bin kein Mensch und keine Internet-KI. Ich laufe komplett auf deinem Handy und kenne deine Richtlinien, deine Lernkartei und die Arbeitsmittel. Dafür bin ich nie krank und mache keine Raucherpause.</p>`,['Was kannst du?']]],
+ [/was machst du|was treibst du|\blangweil/,()=>[pick([`<p>Ich sitze hier und warte, dass jemand „Fahrt frei“ sagt. Langweilig? Dann lass uns 5 Fragen machen – oder ich erzähl dir was Unanständiges über Lokführer.</p>`,`<p>Ich halte Wache wie ein Stellwerk um 3 Uhr nachts. Fragen, Witz oder Quiz?</p>`]),['Ja, 5 Fragen','Erzähl einen Witz']]],
+ [/\bhunger|\bessen\b|\bkaffee|\bpizza|\bdurst/,()=>[`<p>Ich lebe nur von Strom und Richtlinien. Du solltest aber was essen – mit leerem Magen merkt sich keiner den Wortlaut einer Zugmeldung.</p>`,['Danach 5 Fragen']]],
+ [/\bmude\b|\bschlafen\b|\bpenn|\bgahn|bin fertig|bin kaputt/,()=>[`<p>Dann gönn dir eine Pause. Schlaf ist Lernzeit: Was du heute geübt hast, sortiert dein Kopf nachts ein. Morgen frag ich dich ab.</p>`,['Nur noch 3 Fragen']]],
+ [/(prufung|test|lek|abschluss)\b.*(morgen|bald|nachste woche|heute|ubermorgen)|(morgen|bald|heute).*(prufung|test|lek)/,()=>[`<p>Dann machen wir jetzt das Wichtigste: kurz, gezielt, ohne Panik. Ich frag dich querbeet ab – was du nicht weißt, zeige ich dir mit Fundstelle.</p>`,['Ja, frag mich ab','Frag mich Signale ab','Frag mich Abkürzungen ab']]],
+ [/bestanden|geschafft|hab.* (eine )?1|bestnote/,()=>[`<p>🎉 Stark! Das ist Fahrt frei mit Höchstgeschwindigkeit. Heute wird gefeiert – aber nicht so, dass du morgen eine Räumungsprüfung für dich selbst brauchst.</p>`,[]]],
+ [/durchgefallen|nicht bestanden|verkackt|versaut|vergeigt/,()=>[`<p>Mist. Aber das ist keine Entgleisung, nur eine Verspätung. Wir schauen, wo’s gehakt hat, und üben genau das.</p>`,['Frag mich ab','Was kannst du?']]],
+ [/\bwetter\b|\bregnet|\bregen\b|\bsonne\b|\bschnee\b|\bkalt\b|warm draussen/,()=>[`<p>Ich sitz im Stellwerk ohne Fenster – fürs Wetter bin ich der Falsche. Bei Schnee weiß ich nur: Weichenheizung an und Daumen drücken.</p>`,[]]],
+ [/wie spat|uhrzeit|welcher tag|welches datum|welcher wochentag/,()=>{const d=new Date();return[`<p>Es ist ${d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr, ${d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}. Uhrzeitvergleich erledigt. 😉</p>`,[]];}],
+ [/motivier|keine motivation|kein bock|null bock|aufgeben/,()=>[pick([`<p>Komm schon. Jeder Fahrdienstleiter hat mal mit „Was ist ein Bahnhof?“ angefangen. 5 Fragen, dann darfst du dich wieder beschweren.</p>`,`<p>Kein Bock ist kein Störfall. 10 Minuten, dann Pause – Deal?</p>`]),['Deal, 5 Fragen','Erst ein Witz']]],
+ [/(bahn|db) (ist|sind) (scheisse|mist|kacke|zu spat|unpunktlich)|scheiss bahn|immer zu spat/,()=>[`<p>Pssst – ich bin hier quasi angestellt. Aber unter uns: Wenn du Fahrdienstleiter bist, liegt’s ab jetzt an dir, dass alles pünktlich läuft. Kein Druck.</p>`,['Erzähl einen Witz']]],
+ [/\bsingle\b|\bfreundin\b|\bfreund\b|\bbeziehung|\bdate\b|\btinder/,()=>[pick([`<p>Liebesberatung kann ich nur nach Ril 408: erst anbieten, dann annehmen, und nie ohne Rückmeldung abfahren.</p>`,`<p>Single? Dann hast du ja Zeit zum Lernen. Und Fahrdienstleiter kommen gut an – die wissen, wann eingefahren werden darf.</p>`]),['Erzähl einen Witz']]],
+ [/^(haha|hehe|lol|xd|lach|😂|🤣)/,()=>[pick([`<p>Freut mich, dass ich dich zum Lachen bringe. Noch einer?</p>`,`<p>Ich hab noch mehr davon – und die sind schlimmer.</p>`]),['Noch einer','Zurück zum Lernen']]],
+ [/^(nein|ne|nee|noe|nope)\b/,()=>[`<p>Okay, dann nicht. Sag einfach, wenn du was brauchst.</p>`,['Was kannst du?']]],
+ [/^(ja|jo|jup|klar)\b/,()=>[`<p>Gut! Womit fangen wir an?</p>`,['Frag mich ab','Erzähl einen Witz','Was kannst du?']]],
+ [/was ist (das )?(leben|sinn)|sinn des lebens/,()=>[`<p>42. Und Fahrt frei.</p>`,[]]],
+ [/(wie ?viel|was) (hab|habe) ich (heute |diese woche |schon )*gelernt|bin ich faul|lerne? ich (genug|zu wenig)|mein lernstand|wie lauft.s (mit dem|beim) lernen/,()=>learnReport()],
+ [/^ich bin ein genie|bin (halt|eben) schlau|ich kann das schon|brauch (ich )?nicht (zu )?lernen/,()=>[pick([
+   `<p>Ein Genie, soso. Dann beweis es: 5 Fragen, und wenn alle richtig sind, entschuldige ich mich. Schriftlich. Mit Wortlaut.</p>`,
+   `<p>Das sagen alle – kurz bevor der Prüfer nach dem Wortlaut der Rückmeldung fragt.</p>`]),['Na gut, 5 Fragen'],'doubt']],
+ [/ich (war|bin) (beschaftigt|busy|krank|arbeiten|im urlaub|im dienst)|hatte keine zeit|keine zeit/,()=>[pick([
+   `<p>Klar, klar. Ich glaub dir ja. Fast. Fangen wir klein an: 5 Fragen, dauert keine 3 Minuten.</p>`,
+   `<p>Keine Zeit ist wie eine Weichenstörung: passiert, aber man muss trotzdem weiterfahren. 5 Fragen?</p>`]),['Na gut, 5 Fragen','Erzähl einen Witz'],'wink']],
+ [/lass mich (in ruhe|doch)|hor auf (zu nerven|mich zu|damit)|nerv (nicht|mich nicht)|du bist nicht meine mutter|chill mal/,()=>[pick([
+   `<p>Schon gut, schon gut. Ich sag nichts mehr. Ich trag’s nur still ins Arbeits- und Störungsbuch ein. 📒</p>`,
+   `<p>Ich bin nicht deine Mutter. Deine Mutter würde dich nicht nach dem Wortlaut einer Zugmeldung fragen.</p>`,
+   `<p>Okay, Funkstille. Aber wenn der Prüfer fragt, warum du’s nicht weißt, sag nicht, ich hätte dich nicht gewarnt.</p>`]),['Na gut, frag mich ab','Erzähl einen Witz'],'wink']],
+];
+
+/* ================= Sticheleien: ab und zu ärgern, wenn man lange nicht gelernt hat oder spät dran ist =================
+   Daten kommen aus der App (Android.learn(): nur auf dem Handy gespeichert). In der Vorschau zum Ausprobieren:
+   helfer.html?lern=pause|wenig|viel|neu|pruefung&h=23  (h = Uhrzeit vortäuschen) */
+function learnData(){let j=null;try{j=JSON.parse(Android.learn());}catch(e){}
+  if(!j){const now=Date.now(),H=36e5,d=x=>new Date(now+x).toISOString().slice(0,10);
+    j={pause:{last:now-6*24*H,first:now-30*24*H,today:0,week:0,days:[0,0,0,0,0,0,0]},
+       wenig:{last:now-2*H,first:now-20*24*H,today:4,week:9,days:[4,0,2,0,3,0,0]},
+       viel:{last:now-6e4,first:now-20*24*H,today:84,week:310,days:[84,50,40,60,30,26,20]},
+       neu:{last:0,first:0,seen:now-3*24*H,today:0,week:0,days:[0,0,0,0,0,0,0]},
+       pruefung:{last:now-3*24*H,first:now-40*24*H,today:0,week:6,days:[0,0,0,6,0,0,0],exam:'Mündliche Prüfung',examDate:d(4*24*H)}}[QS.get('lern')]||null;}
+  return j;}
+const hourNow=()=>{const h=QS.get('h');return h!=null&&h!==''?+h:new Date().getHours();};
+const daysTo=iso=>Math.round((new Date(iso+'T00:00')-new Date(new Date().toDateString()))/864e5);
+/* Was gibt’s zu meckern? → [html, chips, mood] oder null */
+function teaseLine(){const L=learnData(),h=hourNow(),now=Date.now();
+  const late=h>=23||h<4,early=h>=4&&h<6;
+  const N=NAME?', '+NAME:'';
+  if(L){const pause=L.last?Math.floor((now-L.last)/864e5):-1;
+    if(L.exam){const dt=daysTo(L.examDate);
+      if(dt>=0&&dt<=10&&L.week<40)return[pick([
+        `<p>Kurze Frage${N}: Du weißt schon, dass in <b>${dt===0?'heute':dt===1?'einem Tag':dt+' Tagen'}</b> ${esc(L.exam)} ist? Diese Woche hast du <b>${L.week}</b> Fragen gemacht. Ich sag ja nur.</p>`,
+        `<p>${esc(L.exam)} in ${dt===1?'einem Tag':dt+' Tagen'}, und du hast diese Woche ${L.week} Fragen geschafft. Entweder du bist ein Genie – oder du hast einen sehr mutigen Plan.</p>`]),['Okay, frag mich ab','Ich bin ein Genie'],'doubt'];}
+    if(!L.last&&!L.first&&!L.pts&&L.seen&&now-L.seen>2*864e5)return[pick([   /* frisch installiert: erst mal in Ruhe lassen */
+      `<p>Moment mal. Du hast in dieser App noch <b>keine einzige Frage</b> beantwortet. Wolltest du die Prüfung durch Handauflegen bestehen?</p>`,
+      `<p>Null Fragen bisher. Null. Ich bin ja geduldig – aber der Prüfer ist es nicht.</p>`]),['Na gut, frag mich ab','Was kannst du?'],'doubt'];
+    if(pause>=7)return[pick([
+      `<p>${pause} Tage nichts gelernt${N}. Ich dachte schon, du bist auf einem Abstellgleis vergessen worden. Hast du nicht vor, die Prüfung zu bestehen?</p>`,
+      `<p>Lange nicht gesehen! ${pause} Tage, um genau zu sein. Dein Wissen hat inzwischen eine Langsamfahrstelle.</p>`]),['Okay, frag mich ab','Ich war beschäftigt'],'doubt'];
+    if(pause>=3)return[pick([
+      `<p>${pause} Tage Funkstille. Hast du nicht vor, die Prüfung zu bestehen? 🤨</p>`,
+      `<p>Na, auch mal wieder da? ${pause} Tage ohne eine einzige Frage. Der Zugmeldebuch-Wortlaut lernt sich nicht von allein.</p>`,
+      `<p>${pause} Tage Pause. Für eine Weiche wäre das schon eine Störung.</p>`]),['Okay, frag mich ab','Lass mich in Ruhe'],'doubt'];
+    if(L.today>=60&&!late)return[pick([
+      `<p>${L.today} Fragen heute? Okay … ich bin beeindruckt. Ein bisschen. Nicht übermütig werden.</p>`,
+      `<p>Schon ${L.today} Fragen heute. Wer bist du, und was hast du mit dem echten ${NAME||'Lerner'} gemacht? 😏</p>`]),['Weiter so – frag mich ab'],'wink'];
+    if(h>=19&&!late&&L.today>0&&L.today<10)return[pick([
+      `<p>Heute ${L.today===1?'eine Frage':L.today+' Fragen'}. Lernst du immer so wenig?</p>`,
+      `<p>${L.today} Fragen heute. Das ist kein Lernen, das ist ein Probeblinken.</p>`]),['Na gut, frag mich ab','Lass mich in Ruhe'],'doubt'];
+    if(L.first&&now-L.first>7*864e5&&L.week<15&&!late)return[pick([
+      `<p>Diese Woche ${L.week} Fragen. Lernst du immer so wenig, oder ist das eine geplante Sperrpause?</p>`,
+      `<p>${L.week} Fragen in 7 Tagen. Da fährt ja ein Rangierzug schneller.</p>`]),['Okay, frag mich ab','Lass mich in Ruhe'],'doubt'];}
+  if(late)return[pick([
+    `<p>Es ist ${h} Uhr${N}. Wie wär’s denn mit früher lernen und nachts wie ein normaler Mensch schlafen?</p>`,
+    `<p>Mitten in der Nacht lernen? Du bist doch noch kein Fahrdienstleiter im Nachtdienst. Noch nicht.</p>`,
+    `<p>Um diese Uhrzeit sind nur noch Güterzüge und du unterwegs. Und die Güterzüge haben wenigstens einen Fahrplan.</p>`,
+    `<p>Ich sag’s ungern: Was du jetzt lernst, merkt sich dein müdes Hirn ungefähr so gut wie ein Zug ohne Zugschlussignal. Kurz noch, dann ab ins Bett?</p>`]),['Nur noch 5 Fragen','Gute Nacht'],'doubt'];
+  if(early)return[pick([
+    `<p>Schon wach – oder <i>noch</i> wach? 🤨</p>`,
+    `<p>Um diese Zeit? Du bist ja motivierter als der erste Zug des Tages.</p>`]),['Frag mich ab'],'doubt'];
+  return null;}
+/* Nicht dauernd: höchstens alle 4 Stunden und auch dann nur manchmal. In der Vorschau mit ?lern / ?h immer. */
+function teaseDue(){if(QS.has('lern')||QS.has('h'))return true;
+  let t=0;try{t=+localStorage.getItem('teaseT')||0;}catch(e){}
+  return Date.now()-t>4*36e5&&Math.random()<.65;}
+function teaseMark(){try{localStorage.setItem('teaseT',String(Date.now()));}catch(e){}}
+/* Auf Nachfrage: „Wie viel hab ich gelernt?“ */
+function learnReport(){const L=learnData();
+  if(!L)return['<p>Das sehe ich nur in der App auf deinem Handy – dort merke ich mir, wann du wie viel lernst. Das bleibt auf deinem Handy.</p>',['Frag mich ab']];
+  const t=teaseLine(),wd=['So','Mo','Di','Mi','Do','Fr','Sa'],max=Math.max(1,...L.days);
+  const bars=L.days.slice().reverse().map((v,i)=>{const d=new Date(Date.now()-(6-i)*864e5);return`<div class="lbar"><i style="height:${Math.round(4+v/max*40)}px"></i><span>${wd[d.getDay()]}</span><b>${v}</b></div>`;}).join('');
+  return[`<p>Heute: <b>${L.today}</b> ${L.today===1?'Frage':'Fragen'}, diese Woche: <b>${L.week}</b>.</p><div class="lbars">${bars}</div>`+(t?t[0]:'<p>Passt. Weiter so.</p>'),t?t[1]:['Frag mich ab'],t?t[2]:'happy'];}
+/* Witze: ab dem vierten in Folge fragt er nach, ob du auch mal lernst */
+function jokeSay(fromTalk){ctx.jk=(ctx.jk||0)+1;
+  if(ctx.jk>=4&&ctx.jk%4===0)return botSay(`<p>${esc(joke())}</p><p>So. Das war Witz Nummer ${ctx.jk}. Lernst du eigentlich auch irgendwann, oder bist du nur wegen mir hier?</p>`,{mood:'doubt',chips:['Okay, frag mich ab','Noch einer']});
+  return botSay(`<p>${esc(joke())}</p>`,{short:true,mood:'laugh',chips:['Noch einer','Zurück zum Lernen']});}
+function talkMatch(q,onlyTalk){const n=nz(q).trim();for(const [re,f,ch] of (onlyTalk?TALK:[...TALK,...SMALL])){if(re.test(n)){let r=f(q);if(r&&typeof r.then==='function')return r;if(typeof r==='string')r=[r,ch||[]];const [h,c,m]=r;
+  const mood=m||/witz|lach|haha/.test(re.source)?'laugh':/😏|frech|Autsch|Mecker|Pssst|steh nur|Langsam, langsam|Liebesberatung|Single\?/.test(h)?'wink':/🎉|Stark/.test(h)?'laugh':'happy';return botSay(h,{short:h.length<260,chips:c,mood});}}return null;}
+/* Kein Fachthema und kein bekanntes Gespräch: trotzdem antworten, nicht abblocken */
+function chat(q){const t=talkMatch(q);if(t)return t;const n=nz(q).trim();
+  const isQ=/\?\s*$/.test(q)||/^(was|wie|wer|wo|wann|warum|wieso|weshalb|welche\w*|kann|darf|muss|gibt|ist|sind|hast|bist|kannst|soll)\b/.test(n);
+  if(isQ)return botSay(pick([
+    `<p>Gute Frage – aber dazu steht nichts in deinen Richtlinien, und bei Bahnsachen rate ich nicht. Versuch’s mit einem Fachwort, zum Beispiel „Zugmeldung“, „Weiche gestört“ oder „Zs 1“.</p>`,
+    `<p>Da muss ich passen. Ich bin Helfer, kein Orakel. Frag mich was aus der 301, 408 oder 482 – da bin ich richtig gut.</p>`,
+    `<p>Hm, dazu hab ich nichts. Wenn’s um die Bahn geht: Sag mir das Stichwort anders, dann suche ich noch mal. Wenn nicht: Ich kann dir auch einfach einen Witz erzählen.</p>`]),{mood:'unsure',chips:['Was kannst du?','Erzähl einen Witz','Frag mich ab']});
+  return botSay(pick([
+    `<p>Verstehe. Und was machen wir draus – lernen, quatschen oder ein schmutziger Bahnwitz?</p>`,
+    `<p>Notiert. Nicht im Zugmeldebuch, keine Sorge. Was brauchst du?</p>`,
+    `<p>Mhm. Erzähl ruhig weiter – oder soll ich dich ablenken? Mit einem Witz oder mit 5 Fragen.</p>`]),{short:true,mood:'listen',chips:['Erzähl einen Witz','Frag mich ab','Was kannst du?']});}
+
+/* ================= Haupt-Logik ================= */
+/* Umgangssprache und trennbare Verben vereinheitlichen: "löse ich die Fahrstraße auf" -> "auflösen Fahrstraße" */
+function prep(q){q=fuzzyFix(q);return q
+  .replace(/\b(kaputt|defekt|funktioniert nicht|geht kaputt)\b/gi,'gestört').replace(/(^|[\s(„"])(BÜ|bü|Bü)(?=[\s?!.,)“"]|$)/g,'$1Bahnübergang')
+  .replace(/^(.{3,}?)\bfdl\b/i,(m,a)=>a+'Fahrdienstleiter').replace(/\bals fdl\b/i,'als Fahrdienstleiter')
+  .replace(/\b(Arbeitsbeginn|Dienstbeginn|Schichtbeginn)\b/gi,'Arbeitsaufnahme').replace(/\b(Arbeitsende|Dienstende|Schichtende|Feierabend)\b/gi,'Arbeitsschluss')
+  .replace(/\bhilfsweise\s+(auf)?(lösen|löse|loesen|aufzulösen)\b/gi,'Hilfsauflösung')
+  .replace(/\b(lös|löse|lösen|loese)\b(.*?)\b(hilfsweise\s+)?auf\b/gi,(m,a,b,c)=>(c?'Hilfsauflösung ':'auflösen ')+b)
+  .replace(/\b(stell|stelle|stellt)\b(.*?)\bum\b/gi,'umstellen $2').replace(/\b(nimm|nehme|nehmen)\b(.*?)\bzurück\b/gi,'zurücknehmen $2')
+  .replace(/\b(läuft|laeuft|lauft)\b(.*?)\bnicht\s+um\b/gi,'läuft nicht um $2').replace(/\s+/g,' ').trim();}
+const SYN={hauptsignal:['signal'],vorsignal:['signal'],lichtsignal:['signal'],ausfahrsignal:['signal','ausfahr'],einfahrsignal:['signal','einfahr'],umlauf:['umstell','endlag'],umlaufen:['umstell','endlag'],umlauft:['umstell','endlag'],umstell:['stellungsmeld','umlauf'],zs1:['ersatzsignal'],zs7:['vorsichtsignal'],zs8:['gegengleisfahrt']};
+/* ================= Themen: erst verstehen, worum es geht – dann die richtige Stelle =================
+   Für Kernthemen der Prüfung steht hier fest, WO die Antwort steht (Abschnitte) und eine kurze Erklärung,
+   die nur zusammenfasst, was in genau diesen Abschnitten steht. So kommt keine Stelle, in der das Wort nur nebenbei vorkommt. */
+const THEMEN=[
+ {id:'zugmeld',re:/^ ?(nein warten|jetzt zug)\b|\bzugmeldung(en)?\b|zugmeldeverfahren|lautet (die )?(annahme|abmeldung|ruckmeldung)|\bannahme (eines|des) zug|\bmeld\w* (ich |man )?(einen |den )?zug\w* (\w+ )?(zuruck|ab)\b|\b(biet|nehm)\w* (ich |man )?(einen |den )?zug\w* (\w+ )?an\b|\b(anbiet|angebot\w*|annehm|angenomm|abmeld|abgemeld|ruckmeld|zuruckmeld)\w*/,not:/zugmeldebuch|zugmeldestelle(n)? (ist|sind)|was (ist|sind) (eine )?zugmeldestelle/,
+  t:'Zugmeldungen',src:'Ril 408.0221',
+  sub:[[/ruckmeld|meld\w* .*zuruck/,3],[/abmeld|abgemeld|meld\w* .*\bab\b/,2],[/anbiet|angebot|annehm|annahme|angenomm|ablehn|nein warten|biet\w* .*\ban\b|nehm\w* .*\ban\b/,1]],
+  erk:['Es gibt drei Arten: <b>Anbieten und Annehmen</b>, <b>Abmelden</b> und <b>Rückmelden</b>.',
+   'Jede Zugmeldung beginnt mit dem Wort <b>„Zugmeldung“</b>. Bei der ersten Zugmeldung nach Arbeitsübernahme nennst du auch deinen Namen.',
+   'Anbieten: <b>„Wird Zug … (Nummer) angenommen?“</b> – Annehmen: <b>„Zug … (Nummer) ja“</b>. Steht der Fahrt ein Hindernis entgegen: <b>„Nein warten“</b>, später <b>„Jetzt Zug … (Nummer) ja“</b>.',
+   'Anbieten musst du auf eingleisigen Strecken immer, auf zweigleisigen nur, wenn es angeordnet ist – frühestens 5 Minuten vor der Ab- oder Durchfahrtszeit.',
+   'Abmelden: in der Regel bis zu 5 Minuten vorher mit der voraussichtlichen Ab- oder Durchfahrtszeit.',
+   'Rückmelden ist die mündliche Bestätigung der Räumungsprüfung: <b>„Zug … (Nummer) in … (Name der Räumungsprüfstelle)“</b>.'],
+  heads:['Ril 408.0221 · Abschnitt 1','Ril 408.0221 · Abschnitt 2','Ril 408.0221 · Abschnitt 3','Ril 408.0221 · Abschnitt 4'],
+  chips:['Frag mich Zugmeldungen ab','Was ist eine Räumungsprüfung?']},
+ {id:'hilfsaufl',re:/hilfsauflos\w*|hilfsweise auf|fahrstrasse (lost|loest) (sich )?nicht auf|zugstrasse (lost|loest) (sich )?nicht auf|fahrstrassenhilfstaste|\bfht\b.*(bedien|wie|sekunde|zeit)|(sekunde|zeit)\w* .*\bfht\b/,
+  t:'Hilfsauflösung einer Zugstraße (Sp Dr 60)',src:'Ril 482.9009 § 7',
+  erk:['Normal löst sich die Zugstraße <b>selbsttätig hinter dem Zug</b> abschnittsweise auf. Hilfsweise auflösen musst du sie nur, wenn das nicht geht.',
+   '<b>Vorher das Hauptsignal auf Halt stellen.</b>',
+   'Dann die <b>Fahrstraßenhilfstaste (FHT)</b> und innerhalb von 5 Sekunden die <b>Zugstraßentasten am Start und am Ziel</b> bedienen.',
+   'Einzelne Weichen und Gleisabschnitte: <b>FHT + Weichen- bzw. Gleistaste</b>.',
+   'Den <b>D-Weg</b> gesondert: <b>Durchrutschweghilfstaste (DHT) + Zugstraßentaste am Ziel</b> – wenn er sich nicht normal zurücknehmen lässt.',
+   'Bei eingestellter Durchfahrt die Ausfahrzugstraße erst, wenn die Einfahrzugstraße aufgelöst ist.',
+   'Ein <b>Annäherungsverschluss</b> verhindert die Gesamthilfsauflösung, solange der Abschnitt davor besetzt ist – einzeln hilfsauflösen geht weiter.',
+   'Am Stelltisch Kleinstadt gibt es dafür die Zählwerke <b>GAZ</b> (Gesamtauflösung) und <b>EAZ</b> (Einzelauflösung).'],
+  heads:['Ril 482.9009 · § 7 Abs. 12','Ril 482.9009 · § 7 Abs. 13','Ril 482.9009 · § 7 Abs. 10'],
+  chips:['Was macht die FHT?','Was macht die DHT?','Was ist ein Annäherungsverschluss?']},
+ {id:'blockstoer',re:/blockstorung|(streckenblock|selbstblock|blockeinricht\w*|\bblock\b|rueckblock\w*|ruckblock\w*|blockabschnitt\w*|zugfolgeabschnitt).*(stor\w*|gestort|defekt|nicht ordnungsgemass|wirkt nicht|ausgefallen|bleibt besetzt|zeigt besetzt)|(stor\w*|gestort).*(streckenblock|selbstblock|\bblock\b)|ruckblockung (geht|kommt) (zu )?(fruh|vorzeitig)/,
+  t:'Streckenblock gestört',src:'Ril 408.0622',
+  sub:[[/vorzeitig|zu fruh|unerwartet fruh/,1],[/relaisblock|weiterhin (als )?besetzt|bleibt besetzt/,2]],
+  erk:['In Kleinstadt gibt es Richtung Dortheim und Cellburg <b>Selbstblock Sb 60</b>, Richtung Erle <b>Zentralblock Zb 65</b> – beides sind Bauformen des <b>selbsttätigen Streckenblocks</b> (482.9021). Dafür gilt die Ril 408.0622.',
+   'Merkhinweis <b>„RP“</b> (408.0402 Nr. 2) und eine <b>Sperre</b> anbringen: an einer Blockstelle der freien Strecke nach Nr. 9, an einem Ausfahrsignal nach Nr. 8 (408.0403).',
+   '<b>Selbststellbetrieb</b> darf nicht eingeschaltet und Fahrstraßen dürfen nicht eingespeichert sein (Sperre nach Nr. 7).',
+   'Dann entweder eine <b>Einzelräumungsprüfung</b> für den zuletzt gefahrenen Zug – oder feststellen, dass er auf der Räumungsprüfstelle angekommen ist, und dem Tf des ersten Zuges danach <b>Befehl 6 mit Grund Nr. 10</b> erteilen. Diesen Befehl darfst du <b>nicht durch Zs 7</b> ersetzen.',
+   'Geht die <b>Rückblockung zu früh</b> ein: Signal zunächst nicht auf Fahrt, prüfen, ob der Zug angekommen ist – sonst <b>Rückmelden einführen</b>.'],
+  heads:['Ril 408.0622 · Abschnitt 1','Ril 408.0622 · Abschnitt 2','Ril 408.0622 · Abschnitt 5'],
+  chips:['Was ist eine Räumungsprüfung?','Befehl 6','Bahnhofsblock gestört']},
+ {id:'bfblock',re:/bahnhofsblock\w*.*(stor\w*|gestort)|(stor\w*|gestort).*bahnhofsblock|nichtselbsttatig\w* streckenblock.*(stor|gestort)|hilfseinrichtung.*block/,
+  t:'Bahnhofsblock / nichtselbsttätiger Block gestört',src:'Ril 408.0621',
+  erk:['Bei Störungen des Bahnhofsblocks ordnet der Fdl an, dass jedes Bedienen der betroffenen Blockeinrichtungen der beteiligten Stelle <b>angekündigt</b> wird.',
+   'Ein <b>Überwachungssiegel</b> darf der Bediener nur auf Weisung des Fdl lösen.',
+   'Können Blockfelder nicht ge- oder entblockt werden, darf der Bediener im Einzelfall auf Anordnung des Fdl die <b>Hilfseinrichtungen</b> benutzen.'],
+  heads:['Ril 408.0621 · Abschnitt 1','Ril 408.0621 · Abschnitt 2','Ril 408.0621 · Abschnitt 3'],
+  chips:['Streckenblock gestört']},
+ {id:'fsteinst',re:/((fahrstrasse|zugstrasse|einfahrt|ausfahrt|durchfahrt)\w* .*\b(einstell\w*|ein ?stellen|stell\w* .*\bein\b)|\b(einstell\w*|stell\w*) .*(fahrstrasse|zugstrasse|einfahrt|ausfahrt|durchfahrt))/,not:/auflos|gestort|stor|nicht|hilfs|zughilfs|umfahr|mittelweiche/,
+  t:'Zugstraße einstellen (Sp Dr 60)',src:'Ril 482.9009 § 7',
+  erk:['Du bedienst die <b>Zugstraßentaste am Start</b> (am Startsignal) und die <b>Zugstraßentaste am Ziel</b>.',
+   'Ziel einer Einfahrt ist die Zugstraßentaste am <b>Ausfahrsignal</b> – gibt es keins, die eines Sperrsignals am Ende des Einfahrgleises oder die Gleistaste eines Stumpfgleises. Der <b>D-Weg läuft mit ein</b>.',
+   'Gibt es Zwischen- oder Wiederholungstasten, stellst du die Zugstraße in zwei Bedienungen ein.',
+   'Die Zugstraße wird <b>selbsttätig festgelegt</b>, wenn alle Weichen und Flankenschutzeinrichtungen richtig verschlossen sind und die Gleismelder gelb leuchten. Das zeigt der gelbe quadratische <b>Festlegemelder</b> neben der Starttaste.',
+   'Bei selbsttätigem Streckenblock und noch besetztem Ausfahrblockabschnitt kommt das Ausfahrsignal erst auf Fahrt, wenn der Abschnitt geräumt ist (<b>Nachlaufen des Ausfahrsignals</b>).'],
+  heads:['Ril 482.9009 · § 7 Abs. 2','Ril 482.9009 · § 7 Abs. 3','Ril 482.9009 · § 7 Abs. 8','Ril 482.9009 · § 7 Abs. 9'],
+  chips:['Wie mache ich eine Hilfsauflösung?','Was ist ein Durchrutschweg?','Was ist Flankenschutz?']},
+ {id:'ersbed',re:/(ersatzsignal|\bzs ?1\b|\bzs ?7\b|vorsichtsignal|\bersgt\b)\w* .*(bedien|stell|geb|einschalt|beacht|zulass)|(bedien|stell|geb|zulass)\w* .*(ersatzsignal|\bzs ?1\b|\bzs ?7\b|vorsichtsignal)|ohne befehl .*(hp ?0|halt zeigend)|(hp ?0|halt zeigend)\w* .*ohne befehl/,not:/unterschied|gestort|stor|erlischt nicht/,
+  t:'Ersatzsignal (Zs 1) und Vorsichtsignal (Zs 7)',src:'Ril 408.0455 und Ril 482.9009 §§ 6, 13',
+  erk:['Mit Zs 1, Zs 7 (oder Zs 8) lässt der Fdl eine <b>Zugfahrt mit besonderem Auftrag</b> zu – nach der Übersicht in der 408.0455.',
+   'Fahrten, die sich nach den Verschlussunterlagen ausschließen, darfst du damit <b>nicht gleichzeitig</b> zulassen.',
+   'Der <b>erste Zug</b> nach einer Unregelmäßigkeit an der Signalanlage bekommt zusätzlich <b>Befehl 6 mit Grund Nr. 10</b> (im betroffenen Abschnitt auf Sicht fahren).',
+   'Bedienen am Sp Dr 60: zuerst die <b>Weichenlaufkette sperren</b>, dann <b>Ersatzsignalgruppentaste (ErsGT) + Zugstraßentaste</b>. Das Aufleuchten des Ersatzsignalmelders beobachten.',
+   'Am Einfahrsignal einer Strecke mit selbsttätiger Gleisfreimeldeanlage wirkt das Ersatzsignal nur, wenn der <b>Blockabschnitt vor dem Einfahrsignal besetzt</b> ist.',
+   'Es erlischt nach etwa <b>90 Sekunden</b> oder durch den Zug; löschen kannst du es mit <b>Signalhaltgruppentaste + Zugstraßentaste</b>.',
+   'Leuchtet der Melder nicht auf, ist trotzdem anzunehmen, dass das Signal Zs 1 zeigt. Blinkt der Störmelder rot und ertönt die Hupe: löschen – dieses Ersatzsignal darf nicht mehr gestellt werden.',
+   'Für denselben Zug mehrmals bedienen nur, wenn du dich vorher vergewissert hast, dass es derselbe Zug ist.'],
+  heads:['Ril 408.0455 · Abschnitt 1','Ril 408.0455 · Abschnitt 3','Ril 408.0455 · Abschnitt 8','Ril 482.9009 · § 6 Abs. 5','Ril 482.9009 · § 6 Abs. 6','Ril 482.9009 · § 13 Abs. 4','Ril 482.9009 · § 13 Abs. 5','Ril 408.0455 · Abschnitt 4'],
+  chips:['Was bedeutet Zs 1?','Was macht die ErsGT?','Befehl 6']},
+ {id:'gfmstoer',re:/(gleis|weiche|abschnitt)\w* .*(rot|besetzt)\w* .*(obwohl|ohne dass|aber) .*(frei|nicht besetzt)|gleisfreimelde?\w* .*(gestort|stor|defekt)|achszahl\w* .*(gestort|stor|defekt)|(gestort|stor)\w* .*(gleisfreimeld|achszahl)|achszahlgrundstell/,
+  t:'Gleisfreimeldeanlage gestört (Sp Dr 60)',src:'Ril 482.9009 § 12',
+  erk:['Leuchtet der Stellungsmelder einer Weiche oder der Gleismelder <b>rot, ohne dass der Abschnitt besetzt ist</b>, ist die Gleisfreimeldeanlage gestört.',
+   'Gestört ist sie auch, wenn die Melder beim Befahren mit Regelfahrzeugen oder Schwerkleinwagen <b>nicht rot</b> werden – dann löst eine eingestellte Fahrstraße <b>nicht selbsttätig</b> auf.',
+   'Achszähler kannst du mit der <b>Achszählgrundstellungstaste + Weichen- bzw. Gleistaste</b> in Grundstellung bringen (braune Tasten mit weißem Punkt).',
+   'Eine als besetzt angezeigte Weiche stellst du nur mit <b>Weichenhilfstaste (WHT) + Weichentaste</b> um.'],
+  heads:['Ril 482.9009 · § 12 Abs. 1','Ril 482.9009 · § 12 Abs. 2','Ril 482.9009 · § 12 Abs. 3'],
+  chips:['Was macht die WHT?','Wie mache ich eine Hilfsauflösung?','Was ist eine Räumungsprüfung?']},
+ {id:'weicheum',re:/weiche\w* .*(umstell\w*|umleg\w*|um ?stellen|um ?legen)|(stell|leg)\w* .*weiche\w* .*\bum\b|weiche\w* einzeln/,not:/gestort|stor|besetzt|nicht|geht nicht|kaputt/,
+  t:'Weiche umstellen (Sp Dr 60)',src:'Ril 482.9009 § 4',
+  erk:['Einzeln umstellen: <b>Weichengruppentaste (WGT) + Weichentaste (WT)</b>. Beim Einstellen einer Fahrstraße laufen die Weichen fahrstraßenweise mit (<b>Weichenlaufkette</b>).',
+   'Während die Weiche umläuft, <b>blinkt ihr Stellungsmelder gelb</b> für die gewünschte Stellung. Ruhelicht heißt: Stellung stimmt mit der Anzeige überein.',
+   'Die Weichenlaufkette sperrst du mit <b>Weichensperrtaste + Bahnhofstaste</b>, entsperrst mit Weichenentsperrtaste + Bahnhofstaste.',
+   'Eine einzelne Weiche sperrst du mit <b>Weichensperrtaste + Weichentaste</b> (Weichensperrmelder rot).',
+   'Eine als <b>besetzt</b> angezeigte Weiche nur mit <b>Weichenhilfstaste + Weichentaste</b> (482.9009 § 12 Abs. 3).'],
+  heads:['Ril 482.9009 · § 4 Abs. 2','Ril 482.9009 · § 4 Abs. 1','Ril 482.9009 · § 4 Abs. 5','Ril 482.9009 · § 4 Abs. 8','Ril 482.9009 · § 12 Abs. 3'],
+  chips:['Weiche gestört','Was macht die WHT?','Was ist eine Weiche?']},
+ {id:'sigstoer',re:/signal\w* .*(erlisch\w*|erloschen|kein licht|dunkel|lasst sich nicht|kommt nicht auf fahrt|geht nicht auf fahrt|nicht auf fahrt)|signal\w* (ist )?(gestort|defekt|ausgefallen)|signalstor\w*|(gestort|stor\w*) .*\bsignal\b|signalmelder .*(blink|dunkel)/,not:/ersatzsignal|zs ?1|zs ?7|unterschied/,
+  t:'Signal gestört oder erloschen (Sp Dr 60)',src:'Ril 482.9009 § 13 und Ril 408.0455',
+  erk:['<b>Fehler</b>: Der Signalmelder blinkt – das Signal kann <b>weiterhin gestellt</b> werden (z. B. Hauptfaden zerstört, aber Nebenfaden eingeschaltet).',
+   '<b>Störung</b>: Der Signalstörmelder blinkt rot und die <b>Hupe</b> ertönt, der Signalmelder blinkt oder ist dunkel – das Signal kann <b>nicht gestellt</b> werden.',
+   'Ist der Signalmelder <b>dunkel</b>, ertönt die Hupe und blinkt der Signalstörmelder rot, gilt das Signal als <b>erloschen</b>.',
+   'Kannst du eine Fahrt wegen einer Unregelmäßigkeit an der Signalanlage nur mit <b>besonderem Auftrag</b> zulassen (z. B. Zs 1, Zs 7, Befehl), bekommt der erste Zug zusätzlich <b>Befehl 6 mit Grund Nr. 10</b>.'],
+  heads:['Ril 482.9009 · § 13 Abs. 1','Ril 482.9009 · § 13 Abs. 2','Ril 482.9009 · § 13 Abs. 3','Ril 408.0455 · Abschnitt 8'],
+  chips:['Wie bediene ich das Ersatzsignal?','Was bedeutet Zs 1?','Befehl 6']},
+ {id:'strom',re:/strom ?ausfall|netzausfall|stromversorgung|kein strom|umformer|dauerladung|netzmelder|notstrom|netzersatz/,
+  t:'Störungen der Stromversorgung (Sp Dr 60)',src:'Ril 482.9009 § 15',
+  erk:['Blinkt der <b>Dauerladungsmelder</b> bei leuchtendem Netzmelder und ertönt der Summer, ist die Dauerladung gestört oder die Batterie nach einem Netzausfall noch nicht wieder voll geladen – meist zeigt der Melder nach kurzer Zeit wieder gelbes Ruhelicht.',
+   'Bei <b>Netzausfall</b> leuchtet der Netzmelder rot, der Dauerladungsmelder blinkt gelb und der Summer ertönt. Bis das Netzersatzaggregat übernimmt, laufen die <b>Umformer</b> an (UG Gleisstromkreise, US Signale, UW Weichen). Dabei erlöschen kurz die Stelltischausleuchtung und die Signale.',
+   'Im <b>Umformerbetrieb</b> laufen Fahrstraßen langsamer ein, weil nur eine bestimmte Anzahl Weichen gleichzeitig umlaufen kann. Leuchtet der Weichenlaufmelder für Umformerbetrieb (WLU) rot, kann keine weitere Weiche umgestellt werden – WGT, WHT und Weichenauffahrtaste sind dann wirkungslos.'],
+  heads:['Ril 482.9009 · § 15 Abs. 1','Ril 482.9009 · § 15 Abs. 2','Ril 482.9009 · § 15 Abs. 3'],
+  chips:['Stellwerk ausgefallen','Signal gestört','Weiche gestört']},
+ {id:'weichesperr',re:/(sperr\w*|entsperr\w*) .*weiche|weiche\w* .*(sperr|entsperr)|weichenlaufkette .*(sperr|entsperr)/,not:/gleissperre (ist|sind)|unterschied|merkhinweis|was ist/,
+  t:'Weiche sperren und entsperren (Sp Dr 60)',src:'Ril 482.9009 § 4',
+  erk:['Einzelne Weiche sperren: <b>Weichensperrtaste (WSpT) + Weichentaste</b>. Danach leuchtet der Weichensperrmelder rot und der Stellungsmelder gelb.',
+   'Entsperren: <b>Weichenentsperrtaste + Weichentaste</b> – Weichensperrmelder und Stellungsmelder erlöschen.',
+   'Die ganze <b>Weichenlaufkette</b> sperrst du mit <b>Weichensperrtaste + Bahnhofstaste</b> (Weichenlaufkettensperrmelder gelb), entsperrst mit Weichenentsperrtaste + Bahnhofstaste.',
+   'Welche <b>Hilfssperre</b> du als Fdl zusätzlich anbringen musst, regelt die Ril 408.0403.'],
+  heads:['Ril 482.9009 · § 4 Abs. 8','Ril 482.9009 · § 4 Abs. 5','Ril 408.0403 · Abschnitt 13'],
+  chips:['Was ist eine Hilfssperre?','Wie lege ich eine Weiche um?','Was macht die Weichensperrtaste?']},
+ {id:'gleissperr',re:/(sperr\w*) .*\bgleis(e|es)?\b|\bgleis(e|es)? .*\b(sperr\w*)|gleissperrung|gesperrte[sn]? gleis/,not:/gleissperre (ist|sind)|was ist eine gleissperre|unterschied|weiche/,
+  t:'Gleis sperren',src:'Ril 408.0471',
+  erk:['Der Fdl <b>muss</b> ein Gleis sperren, z. B. wenn es <b>unbefahrbar</b> ist, wenn wegen Arbeiten die Sperrung <b>beantragt</b> wird, wenn ein Zug <b>liegengeblieben</b> ist, für Kleinwagen- oder Schneeräumfahrten oder um <b>Personen zu sichern</b>.',
+   'Freie Strecke: in der Regel von <b>Zugmeldestelle zu Zugmeldestelle</b>. Voraussetzung: Der letzte Zug hat das Gleis verlassen, und die Sperrung ist mit der anderen Zugmeldestelle vereinbart.',
+   'Vorher <b>Merkhinweise und Sperren</b> anbringen. Selbststellbetrieb darf nicht eingeschaltet, Fahrstraßen dürfen nicht eingespeichert sein (Sperre nach 408.0403 Nr. 7).',
+   'Wortlaut: <b>„Gleis von … nach … gesperrt“</b> mit dem Zusatz <b>„Sicherungsmaßnahmen durchgeführt“</b>. Der Nachbar-Fdl trifft seine Maßnahmen und wiederholt die Meldung – <b>erst dann</b> gilt das Gleis als gesperrt.',
+   'Im Bahnhof legst du die <b>Grenzen</b> der Sperrung fest (z. B. Grenzzeichen, Signale) und sorgst für das <b>Abriegeln</b>: Zugangsweichen abweisend, Gleissperren aufgelegt bzw. Signale in Haltstellung – sonst Wärterhaltscheiben.',
+   'In einem Gleis, das zur <b>Sicherung von Personen</b> gesperrt ist, dürfen keine Schienenfahrzeuge bewegt werden.'],
+  heads:['Ril 408.0471 · Abschnitt 1','Ril 408.0471 · Abschnitt 2','Ril 408.0471 · Abschnitt 4','Ril 408.0471 · Abschnitt 3'],
+  chips:['Was ist ein Baugleis?','Was ist eine Hilfssperre?','Was ist ein Merkhinweis?']},
+ {id:'zugschluss',re:/\bzugschluss\b|zugschluss (erkenn|feststell)|\bschluss (des|eines) zug/,not:/zugschlussmeld|zugschlussstell/,
+  t:'Zugschluss',honest:'<p>Der Begriff <b>Zugschluss</b> wird in deinen Unterlagen nicht eigens erklärt.</p><p>Gekennzeichnet wird der Zugschluss mit dem <b>Signal Zg 2</b> (Ril 301: „Kennzeichnung des Zugschlusses“). Bei der <b>Räumungsprüfung</b> stellst du u. a. fest, dass der Zug an der Signal-Zugschlussstelle vorbeigefahren ist (Ril 408.0241).</p>',
+  chips:['Was bedeutet Zg 2?','Was ist eine Räumungsprüfung?','Was ist eine Zugschlussstelle?']},
+ {id:'kleinstadt',re:/kleinstadt|lageplan|stelltisch ?plan|^ ?(was ist |wo ist |wofur ist )?gleis ?[1-5](\.[12])? ?$|richtung (erle|dortheim|cellburg)|\b(nach|von|aus) (erle|dortheim|cellburg)\b|\bfks\b|(unser|mein\w*|der|den) bahnhof .*(gleis|nachbar|stellwerk|strecke|block)|nachbarbahnh\w*|welche gleise (hat|gibt)|welches stellwerk/,not:/unterschied|wie (bediene|mache|stelle)|gestort|stor\w*|hilfsauflos/,
+  t:'Bahnhof Kleinstadt (FKS)',src:'deinem Stelltisch-Plan und Lageplan Kleinstadt (Modul 4 Anlage 1)',kl:1,
+  erk:['<b>Nachbarbahnhöfe</b>: Erle (FER) und Dortheim (FDO) über zweigleisige Strecken, Cellburg (FCB) über eine eingleisige Strecke.',
+   '<b>Gleise</b>: Gleis 1 durchgehendes Hauptgleis Dortheim → Erle, Gleis 2 durchgehendes Hauptgleis Erle → Dortheim, Gleis 3 durchgehendes Hauptgleis Kleinstadt – Cellburg, Gleis 4 Hauptgleis, Gleis 4.1 und 4.2 Stumpfgleise. Im Lageplan ist außerdem Gleis 5 eingezeichnet.',
+   '<b>Durchfahrten</b>: Dortheim → Erle nur über Gleis 1, Erle → Dortheim nur über Gleis 2.',
+   '<b>Stellwerk</b>: Gleisbildstellwerk mit Stelltisch und Gruppentasten (Bedienung nach Ril 482.9009, Sp Dr 60).',
+   '<b>Streckenblock</b>: Richtung Erle Zentralblock Zb 65 mit Achszählern (Gleiswechselbetrieb eingerichtet), Richtung Dortheim Selbstblock Sb 60 mit Gleisstromkreisen (Gegengleis mit Zs 8), Richtung Cellburg Selbstblock Sb 60.',
+   '<b>Bahnübergang</b> km 32,900 (EBÜT 80) auf der Strecke nach Erle. In Gleis 2 gibt es die Zugdeckungssignale II.1 und II.2.'],
+  chips:['Streckenblock gestört','Wie stelle ich eine Fahrstraße ein?','Was ist Selbstblock?']},
+ {id:'nothalt',re:/nothalt\w*|mayday|notruf\w*|\bgefahr\b.*(zug|zuge|anhalten)|alle fahrten (sofort )?anhalten/,not:/unterschied/,
+  t:'Nothaltauftrag',src:'Ril 408.0581',
+  erk:['Wenn eine Gefahr droht, muss in eigener Verantwortung umsichtig und entschlossen alles getan werden, um sie abzuwenden oder zu mindern.',
+   'Bei Gefahr sind <b>Züge anzuhalten</b>, sofern das die Gefahr nicht vergrößert – und die Gefahr ist auch für die <b>Nachbargleise</b> anzunehmen, solange nicht feststeht, dass sie befahren werden können.',
+   'Zusätzlich <b>sofort Nothaltauftrag</b> geben. Auf der Streckenfernsprechverbindung: <b>„Mayday, mayday, mayday, alle Fahrten sofort anhalten! Ich wiederhole: Mayday, mayday, mayday, alle Fahrten sofort anhalten! Hier (Tätigkeit/Arbeitsplatz und Name)“</b>.',
+   'Auf anderen Fernsprechverbindungen: <b>„Mayday, mayday, mayday, alle Fahrten zwischen (Zugmeldestelle) und (Zugmeldestelle) / im Bahnhof (Name) sofort anhalten!“</b> – ebenfalls wiederholen.',
+   'Danach den Nothaltauftrag, soweit nötig, <b>begründen</b> und die Notrufverbindung beenden – erst dann Rückfragen. Den Empfang eines Nothaltauftrags musst du dem Abgebenden <b>bestätigen</b>.'],
+  heads:['Ril 408.0581 · Abschnitt 3','Ril 408.0581 · Abschnitt 2','Ril 408.0581 · Abschnitt 1','Ril 408.0581 · Abschnitt 4'],
+  chips:['Was mache ich bei einem Unfall?','Was ist ein Befehl?','Frag mich ab']},
+ {id:'fsrueck',re:/(fahrstrasse|zugstrasse|rangierstrasse|d ?weg|durchrutschweg)\w* .*(zuruck ?nehm\w*|zurucknahme|zurucknimm|rucknahme)|(zuruck ?nehm\w*|rucknahme) .*(fahrstrasse|zugstrasse|rangierstrasse|d ?weg|durchrutschweg)/,not:/unterschied/,
+  t:'Fahrstraße zurücknehmen (Sp Dr 60)',src:'Ril 482.9009 § 7',
+  erk:['<b>Zugstraßen</b> lösen sich normal selbsttätig hinter dem Zug auf. Eine Zugstraße, die sich nicht so auflöst, löst du <b>hilfsweise</b> auf: Hauptsignal auf Halt, dann <b>FHT + Zugstraßentasten am Start und Ziel</b> (zählpflichtig).',
+   '<b>D-Weg</b> zurücknehmen, wenn der Zug am gewöhnlichen Halteplatz hält: <b>Durchrutschwegrücknahmegruppentaste (DRGT)</b> und innerhalb von 5 Sekunden <b>Fahrstraßenrücknahmetaste (FRT) + Zugstraßentaste am Ziel</b>. Das geht nicht, wenn schon eine Ausfahrzugstraße eingestellt ist oder der D-Weg automatisch auflöst.',
+   '<b>Mittelweichen</b> nach einer Einfahrt: nach Rücknahme des D-Weges besetzte Mittelweichen mit <b>FRT + Weichentaste</b>, noch nicht befahrene mit <b>FHT + Weichentaste</b> – immer vom Ziel zum Start.',
+   '<b>Rangierstraße</b>: Startsignal auf Halt, dann <b>FRT</b> und innerhalb von 5 Sekunden die Rangierstraßentasten am Start und Ziel. Einzelne Weichen und Gleisabschnitte mit FRT + Weichen- bzw. Gleistaste.',
+   'Nach Ende einer Rangierfahrt den noch verschlossenen Rest einzeln mit <b>FRT + Weichen- bzw. Gleistaste</b> auflösen.'],
+  heads:['Ril 482.9009 · § 7 Abs. 10','Ril 482.9009 · § 7 Abs. 11','Ril 482.9009 · § 7 Abs. 21','Ril 482.9009 · § 7 Abs. 22','Ril 482.9009 · § 7 Abs. 12'],
+  chips:['Wie mache ich eine Hilfsauflösung?','Was macht die FRT?','Was macht die DRGT?']},
+ {id:'akustik',re:/\bhupe\b|\bwecker\b|\bsummer\b|blockungswecker|akustisch\w*|was (piept|klingelt|summt|hupt)/,
+  t:'Akustische Meldungen am Stelltisch Kleinstadt',src:'deinem Stelltisch-Plan Kleinstadt',kl:1,klref:[{r:'Stelltisch Kleinstadt',s:'Plan',d:'kleinstadt',p:1}],
+  erk:['<b>Summer</b>: Störungen an der Stromversorgung.','<b>Wecker</b>: Störungen an Weichen, Fahrstraßen sowie Tastenstörungen.','<b>Hupe</b>: zeigt das Erlöschen des Haltbegriffs an einem Signal an.','<b>Blockungswecker</b>: zeigt – ausgelöst durch den Zug – die Belegung eines Zugfolgeabschnittes an.'],
+  chips:['Signal gestört','Störungen der Stromversorgung','Weiche gestört']},
+ {id:'zugvorsig',re:/zug (steht|halt|wartet) (vor|am) (dem |einem )?(halt zeigenden )?(haupt|einfahr|ausfahr|block)?signal/,
+  t:'Zug steht vor einem Signal',honest:'<p>Damit ich dir die richtige Stelle zeige: <b>Warum</b> steht der Zug?</p><ul class="ex"><li>Das Signal lässt sich <b>nicht auf Fahrt stellen</b> (Störung) – dann geht es um Ersatzsignal oder Befehl.</li><li>Der Zug soll am Halt zeigenden Signal <b>vorbeifahren</b> – dann geht es um Zs 1 / Zs 7 oder einen Befehl.</li></ul><p>Tipp unten auf das Passende.</p>',
+  chips:['Signal lässt sich nicht auf Fahrt stellen','Was bedeutet Zs 1?','Was bedeutet Zs 7?','Wann brauche ich einen Befehl?']},
+ {id:'zugleit',re:/zugleit(er|betrieb|strecke)\w*/,
+  t:'Zugleiter',honest:'<p>Den <b>Zugleiter</b> gibt es im <b>Zugleitbetrieb</b>. Der ist in deinen Unterlagen nicht geregelt – dafür gibt es eine eigene Richtlinie, die nicht in deinen Anlagen ist. Deshalb erkläre ich ihn nicht, sonst müsste ich raten.</p><p>In deinen Richtlinien kommt das Wort nur am Rand vor, zum Beispiel bei der Trapeztafel (Ne 1) und bei Ne 13.</p>',
+  chips:['Was macht der Fahrdienstleiter?','Was ist eine Zugmeldestelle?']},
+];
+function themaOf(q){const n=nz(q);return THEMEN.find(t=>t.re.test(n)&&!(t.not&&t.not.test(n))&&!(t.kl&&(findSigs(q).length||/taste|befehl|melder|signal\b/.test(n))));}
+function themaAnswer(th,q){const n=nz(q);
+  if(th.kl){const refs=th.klref||[{r:'Lageplan Bf Kleinstadt',s:'Modul 4 Anlage 1',d:'m4a1',p:1},{r:'Stelltisch Kleinstadt',s:'Plan',d:'kleinstadt',p:1}];
+    ctx.last={kind:'list',name:th.t,ref:refs[0],x:th.erk.map(e=>e.replace(/<[^>]+>/g,'')).join('\n')};ctx.more=null;
+    return botSay(`<h4>${esc(th.t)}</h4><p>Aus ${esc(th.src)}:</p><ul class="ex">${th.erk.map(e=>`<li>${e}</li>`).join('')}</ul><div>${refs.map(r=>fsChip(r)).join(' ')}</div>`,{mood:'happy',chips:th.chips});}
+  if(th.honest){ctx.last={kind:'list',name:th.t,ref:null,x:''};return botSay(`<h4>${esc(th.t)}</h4>`+th.honest,{mood:'unsure',short:true,chips:th.chips||[]});}
+  const docs=th.heads.map(h=>D.find(d=>d.head.startsWith(h))).filter(Boolean);
+  /* fragt jemand nach einem Teil (z. B. nur Rückmelden), kommt dieser Teil zuerst */
+  let first=0;(th.sub||[]).some(([re,i])=>re.test(n)&&(first=i,true));
+  const order=[docs[first],...docs.filter((_,i)=>i!==first)].filter(Boolean);
+  const erk=th.erk;
+  ctx.last={kind:'doc',thema:th.id,d:order[0],ref:order[0].ref,name:th.t,x:order.map(d=>d.text).join('\n'),ov:th.erk.map(e=>e.replace(/<[^>]+>/g,''))};ctx.more=null;
+  const h=`<h4>${esc(th.t)}</h4><p>So steht es in der <b>${esc(th.src)}</b>:</p><ul class="ex">${erk.map(e=>`<li>${e}</li>`).join('')}</ul>`+
+    srcBtn(order.map(d=>exPart(d,qToks(q),true)),srcLabel(order));
+  return botSay(h,{mood:'happy',chips:['Wo steht das?',...(th.chips||[])].slice(0,4)});}
+/* Begriffe, die unter anderem Stichwort stehen (408.0055 erklärt „Zugfahrt“ unter „Züge“) */
+const BEGALIAS={zugfahrt:'Züge',zugfahrten:'Züge',gleisfreimeldung:'Gleisfreimeldeanlage',gleisfreimeldeanlagen:'Gleisfreimeldeanlage'};
+/* ================= Kalender: der Helfer kennt deine Termine =================
+   In der App kommen sie von Android.cal() (alles, was du im Kalender hast, auch geänderte und eigene Einträge).
+   In der Vorschau: der Startstand aus termine.js. */
+let CALD=null;
+async function calData(){
+  if(INAPP){try{return JSON.parse(Android.cal());}catch(e){return [];}}
+  if(CALD)return CALD;
+  if(typeof IMPORT_CAL==='undefined')await new Promise(ok=>{const s=document.createElement('script');s.src='termine.js';s.onload=s.onerror=ok;document.head.appendChild(s);});
+  const raw=typeof IMPORT_CAL!=='undefined'?IMPORT_CAL:[];
+  CALD=raw.map(r=>({date:r[0],time:r[1],end:r[2],title:r[6]==='lek'?r[3].replace(/^LEK\s*(\d+)/,'LEK $1'):r[3],loc:r[4],note:r[5],type:r[6],n:r[6]==='lek'?(+r[7]||0):0,sub:r[6]==='ex'?r[7]:''}));
+  return CALD;}
+const WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],WDS=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const isoOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dayAt=k=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+k);return d;};
+const dOf=iso=>new Date(iso+'T00:00');
+function relDay(iso){const k=daysTo(iso);return k===0?'heute':k===1?'morgen':k===2?'übermorgen':k===-1?'gestern':k>0?`in ${k} Tagen`:`vor ${-k} Tagen`;}
+function dayName(iso){const d=dOf(iso);return `${WDS[d.getDay()]}, ${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.`;}
+function evHead(e){return e.type==='lek'&&e.n?`LEK ${e.n}`:e.title;}
+function evTopic(e){if(e.type!=='lek')return '';return e.title.replace(/^LEK\s*\d+\s*/i,'').replace(/^[+·:–-]\s*/,'').replace(/^Modul\s*\d+$/i,'').trim();}
+function evTime(e){return e.time?(e.end?`${e.time}–${e.end} Uhr`:`${e.time} Uhr`):'ganztägig';}
+function evLine(e,withDay){const tp=evTopic(e);
+  return `<div class="calrow"><span class="calt">${withDay?esc(dayName(e.date))+'<br>':''}${esc(evTime(e))}</span><span><b>${esc(evHead(e))}</b>${tp?'<br>'+esc(tp):''}${e.loc?`<br><small>📍 ${esc(e.loc)}</small>`:''}${e.note?`<br><small>${esc(e.note)}</small>`:''}${e.res?`<br><small>${e.res.ok?'✅ Bestanden':'❌ Nicht bestanden'}${e.res.pts?' · '+esc(e.res.pts)+(e.res.max?' von '+esc(e.res.max):'')+' Punkte':''}</small>`:''}</span></div>`;}
+const bySort=(a,b)=>(a.date+(a.time||'00:00')).localeCompare(b.date+(b.time||'00:00'));
+async function calAnswer(q,n){
+  const lekN=(n.match(/ lek (\d{1,2}) /)||[])[1];
+  const DAYW=/ (heute|morgen|ubermorgen|gestern|diese woche|dieser woche|nachste woche|nachsten woche|wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag) /;
+  const date=q.match(/\b(\d{1,2})\.\s?(\d{1,2})\.?(?:\s?(\d{2,4}))?/);
+  const ASK=/ (was|wann|wo|wie lange|wie viele tage|welche|hab|habe|haben|steht|stehen|gibt|findet|ist|sind|muss|bin|termin|termine|plan) /;
+  const explicit=/ (kalender|termin|termine|terminen|stundenplan|countdown) /.test(n)||/ (nachste|nachsten|kommende|letzte|letzten) (lek|prufung|termin|termine) /.test(n)||/ wann (ist|sind|war|habe ich|hab ich|schreibe|schreib) /.test(n)&&/ (lek|prufung|prufungen) /.test(n);
+  const all=(await calData()).slice().sort(bySort);if(!all.length)return null;
+  /* Termin-Titel im Text? („Wann ist Rangieren?“) */
+  /* nur wenn die Frage sonst nichts Fachliches enthält („Wann ist Rangieren?“, nicht „Wann ist Rangieren erlaubt?“) */
+  const FILL=/^(wann|wo|wie|lange|viele|tage|tag|bis|ist|sind|war|der|die|das|den|dem|ein|eine|mein|meine|nachste|nachstes|nachsten|wieder|noch|mal|ich|habe|hab|haben|wir|findet|finden|statt|zum|zur|am|im|termin|denn|bitte|uhr|um)$/;
+  const qw=n.trim().split(' ').filter(Boolean);
+  const titleHit=/ (wann|wo|wie lange|wie viele tage) /.test(n)?all.filter(e=>{const tw=nz(evHead(e)).trim().split(' ');
+    const hit=qw.filter(w=>w.length>=5&&tw.some(t=>t.length>=5&&(t.startsWith(w)||w.startsWith(t))));
+    return hit.length&&qw.every(w=>hit.includes(w)||FILL.test(w));}):[];
+  n=n.replace(/ guten morgen /,' ');
+  const dayAsk=(DAYW.test(n)||date)&&(ASK.test(n)||toks(q).length<=3)&&!/ (signal|zs|hp|ks|taste|frag mich|abfrag|quiz)/.test(n);
+  if(!(explicit||dayAsk||titleHit.length||(lekN&&/ (wann|wo|ergebnis|punkte|bestanden|datum|uhr) /.test(n))))return null;
+  const today=isoOf(dayAt(0));const fut=all.filter(e=>e.date>=today);
+  const show=(html,chips)=>botSay(html,{short:true,mood:'happy',chips:chips||['Was steht morgen an?','Diese Woche','Nächste LEK']});
+  /* LEK n */
+  if(lekN){const e=all.find(x=>x.type==='lek'&&+x.n===+lekN);
+    if(!e)return show(`<p>Eine <b>LEK ${lekN}</b> steht nicht in deinem Kalender.</p>`);
+    const k=daysTo(e.date);
+    return show(`<p><b>LEK ${lekN}</b> ${k<0?'war':'ist'} <b>${relDay(e.date)}</b> (${esc(dayName(e.date))}).</p>${evLine(e,true)}`,k>=0?['Frag mich ab','Diese Woche','Nächste LEK']:undefined);}
+  /* nächste / letzte LEK oder Prüfung */
+  const wantEx=/ (prufung|prufungen|abschlussprufung) /.test(n),wantLek=/ lek /.test(n);
+  if((wantLek||wantEx)&&!dayAsk){const past=/ (letzte|letzten|war|vorbei) /.test(n);
+    const pool=all.filter(e=>wantLek&&e.type==='lek'||wantEx&&e.type==='ex');
+    const list=past?pool.filter(e=>e.date<today).reverse():pool.filter(e=>e.date>=today);
+    if(!list.length)return show(`<p>${past?'Bisher war noch':'Es steht keine'} ${wantEx?'Prüfung':'LEK'} ${past?'keine.':'mehr in deinem Kalender.'}</p>`);
+    const e=list[0],more=list.slice(1,4);
+    return show(`<p>${past?'Zuletzt':'Als Nächstes'}: <b>${esc(evHead(e))}</b> – <b>${relDay(e.date)}</b>.</p>${evLine(e,true)}`+(more.length&&!past?`<p style="margin-top:8px">Danach:</p>`+more.map(x=>evLine(x,true)).join(''):''),
+      !past&&e.type==='lek'&&e.n?['Frag mich ab','Was steht morgen an?','Diese Woche']:undefined);}
+  /* bestimmter Tag oder Woche */
+  let from=null,to=null,label='';
+  if(date){const y=date[3]?(date[3].length===2?2000+ +date[3]:+date[3]):null;let d=new Date(y||new Date().getFullYear(),+date[2]-1,+date[1]);if(!y&&d<dayAt(-60))d.setFullYear(d.getFullYear()+1);from=to=isoOf(d);label=`Am ${dayName(from)}`;}
+  else{const m=n.match(DAYW);const w=m?m[1]:'';
+    if(w==='heute'){from=to=today;label='Heute';}
+    else if(w==='morgen'){from=to=isoOf(dayAt(1));label='Morgen';}
+    else if(w==='ubermorgen'){from=to=isoOf(dayAt(2));label='Übermorgen';}
+    else if(w==='gestern'){from=to=isoOf(dayAt(-1));label='Gestern';}
+    else if(/woche/.test(w)){const d=dayAt(0),wd=(d.getDay()+6)%7;const s=/nachste|nachsten/.test(w)?7-wd:-wd;from=isoOf(dayAt(s));to=isoOf(dayAt(s+6));label=/nachste|nachsten/.test(w)?'Nächste Woche':'Diese Woche';}
+    else if(w==='wochenende'){const d=dayAt(0),k=(6-d.getDay()+7)%7;from=isoOf(dayAt(k));to=isoOf(dayAt(k+1));label='Am Wochenende';}
+    else if(w){const i=WDL.findIndex(x=>nz(x).trim()===w);const k=(i-dayAt(0).getDay()+7)%7;from=to=isoOf(dayAt(k));label=`Am ${WDL[i]} (${dayName(from)})`;}}
+  if(from){const L=all.filter(e=>e.date>=from&&e.date<=to);const one=from===to;
+    if(!L.length)return show(`<p>${label} steht nichts in deinem Kalender${one&&daysTo(from)>=0?' – frei! Oder Zeit für ein paar Fragen?':'.'}</p>`,one?['Frag mich ab','Diese Woche','Nächste LEK']:undefined);
+    return show(`<p>${label}${one?'':` (${esc(dayName(from))} – ${esc(dayName(to))})`}:</p>`+L.map(e=>evLine(e,!one)).join(''));}
+  /* „Wann ist Rangieren?“ */
+  if(titleHit.length){const up=titleHit.filter(e=>e.date>=today),L=(up.length?up:titleHit.slice(-1)).slice(0,4);
+    return show(`<p>${up.length?(up.length===1?'Der nächste Termin':'Die nächsten Termine'):'Das war zuletzt'}:</p>`+L.map(e=>`<p style="margin:6px 0 0"><b>${relDay(e.date)}</b></p>`+evLine(e,true)).join(''));}
+  /* allgemein: die nächsten Termine */
+  const L=fut.slice(0,5);
+  if(!L.length)return show('<p>In deinem Kalender steht nichts mehr an.</p>');
+  return show(`<p>Das steht als Nächstes in deinem Kalender:</p>`+L.map(e=>`<p style="margin:6px 0 0"><b>${relDay(e.date)}</b></p>`+evLine(e,true)).join(''));}
+
+async function handle(raw){const q=prep(raw.trim());if(!q)return;const n=nz(q);
+  WANTFORM=/formsignal|formvorsignal|formhauptsignal|signalflugel|\bflugel|als form\b|\bform\b/.test(n);
+  if(!/versteh|unklar|einfacher|simpler|anders|kapier|beispiel|^ ?ha/.test(n))ctx.lvl=0;
+  /* laufendes Quiz */
+  if(ctx.quiz&&ctx.quiz.cur&&!ctx.quiz.cur.done){if(/weiss (ich )?nicht|keine ahnung|losung|aufloesen|auflos/.test(n))return answerQuiz(-1,null);if(typedQuizAnswer(q))return;}
+  if(ctx.quiz&&/quiz beenden|stopp?\b|aufhoren|genug|beenden/.test(n)){const Q=ctx.quiz;ctx.quiz=null;return botSay(`<p>Okay, Quiz beendet: <b>${Q.ok} von ${Q.i}</b> richtig. ${Q.i&&Q.ok/Q.i>=.8?'Richtig stark!':Q.i?'Dranbleiben lohnt sich.':''}</p>`,{short:true,chips:['Was kannst du?','Frag mich Signale ab']});}
+  if(ctx.quiz&&/nachste|weiter|noch eine|nochmal|ja\b/.test(n)&&ctx.quiz.cur&&ctx.quiz.cur.done)return askQuiz();
+  /* Angebot beantworten */
+  if(/^ ?(ja|ja bitte|gern|gerne|ok los|los|klar|ja 5 fragen|ja frag mich ab|ja, 5 fragen) ?$/.test(n)||/^ ja 5 fragen $/.test(n))return startQuiz(null,'Los geht’s! Tipp auf eine Antwort – oder schreib A, B, C oder D.');
+  /* Nachfragen mit Bezug */
+  if(ctx.last&&/^ ?(wo steht (das|es|dies)|quelle|fundstelle|wo finde ich das|beleg)/.test(n)){const r=ctx.last.ref;return botSay(`<p>Das steht hier – tipp drauf, dann zeige ich dir die Originalseite:</p><div>${fsChip(r)}</div>`,{short:true});}
+  if(ctx.last&&/^ ?(warum|wieso|weshalb|wozu)\b/.test(n)&&toks(q).length<=2)return whyAnswer();
+  /* nicht verstanden -> anders erklären; Beispiel gewünscht */
+  if(/versteh\w* (ich |das )?(nicht|kein)|nicht verstanden|nicht kapiert|kapier\w* (ich )?nicht|check (ich |das )?nicht|einfacher|simpler|leichter erklar|erklar\w* (das |es )?(nochmal|anders|einfach)|anders erklar|noch unklar|immer noch unklar|^ ?(ha|hae|hä|haeh|hm+|hä\?)\s*\?* ?$|wie meinst du das|was heisst das|in einfach/.test(n)&&toks(q).length<=6)return simplerAnswer();
+  if(/\bbeispiel|\bzum beispiel\b|\bz b\b|praxis|gib mir ein/.test(n)&&toks(q).length<=5&&ctx.last)return exampleAnswer();
+  if(/^ ?(mehr|mehr dazu|genauer|ausfuhrlicher|mehr treffer|weitere|weiter)\b/.test(n)&&ctx.more)return moreAnswer();
+  if(ctx.last&&/^ ?(und )?(nachts|bei nacht|in der nacht)\b/.test(n)&&ctx.last.kind==='sig'){const s=ctx.last.s;const v=s.v.find(v=>v.nt);
+    return botSay(v?`<h4>${esc(s.n)} bei Nacht</h4><div class="sigimg"><figure><img src="${SIGP}${v.nt}.png" alt="">Nachtzeichen</figure></div><p>${esc((ctx.last.x.match(/Nachtzeichen:\s*\n?([^\n]+)/)||[])[1]||'')}</p><div>${fsChip(ctx.last.ref)}</div>`:`<p>${s.v.every(v=>v.licht)?esc(s.n)+' ist ein Lichtsignal – es sieht bei Tag und Nacht gleich aus.':'Für '+esc(s.n)+' gibt es in der 301 kein eigenes Nachtzeichen-Bild.'}</p><div>${fsChip(ctx.last.ref)}</div>`,{short:true});}
+  /* Kalender: Termine, LEKs, Prüfungen */
+  {const k=await calAnswer(q,n);if(k)return k;}
+  /* Abfragen */
+  if(/frag mich|abfragen|abfrage|quiz|teste mich|test mich|prufe mich|prufung uben|uben wir|5 fragen|lern mit mir/.test(n))return startQuiz(quizTopic(q),'Gern! Tipp auf eine Antwort – oder schreib A, B, C oder D.');
+  if(/noch einer|noch ein witz|nochmal einer|mehr witze/.test(n))return jokeSay();
+  /* Kernthemen vor dem Smalltalk – „nein warten“ ist Zugmeldungs-Wortlaut, kein Smalltalk */
+  if(!/unterschied|unterscheid|vergleich|gegenuber/.test(n)){const th=themaOf(q);if(th)return themaAnswer(th,q);}
+  /* Smalltalk (nur bei kurzen Sätzen ohne Fachwort) */
+  const sigs=findSigs(q);
+  if(!sigs.length){const t=talkMatch(q,true);if(t)return t;}
+  if(!sigs.length&&toks(q).length<=4){const t=talkMatch(q,false);if(t)return t;}
+  if(/zuruck zum lernen|nachstes thema|lieber was fragen|erst was fragen/.test(n))return botSay('<p>Gern. Frag mich, was du wissen willst – ein Signal, einen Begriff, eine Taste oder ein Arbeitsmittel.</p>',{short:true,chips:['Was bedeutet Zs 1?','Was ist ein Befehl?','Was macht die ErsGT?']});
+  /* Vergleich */
+  const cm=q.match(/unterschied\w*\s+(?:gibt es\s+)?(?:zwischen\s+)?(?:einem\s+|einer\s+|dem\s+|der\s+)?(.+?)\s+(?:und|zu|vs\.?|oder)\s+(.+?)\s*(?:\?|$)/i)||
+    q.match(/unterscheid\w*\s+sich\s+(?:ein\w*\s+|de[rnm]\s+|die\s+|das\s+)?(.+?)\s+(?:und|von|mit|zu|gegenüber)\s+(?:ein\w*\s+|de[rnm]\s+|die\s+|das\s+)?(.+?)\s*(?:\?|$)/i)||
+    q.match(/(?:vergleich\w*|gegenüberstell\w*)\s+(?:mal\s+)?(.+?)\s+(?:und|mit)\s+(.+?)\s*(?:\?|$)/i)||
+    q.match(/^(.+?)\s+(?:und|oder)\s+(.+?)\s*[:,\-–]?\s*(?:was ist der )?unterschied\w*\??$/i)||
+    (toks(q).length<=4?q.match(/^(?:was ist )?(.+?)\s+(?:vs\.?|versus)\s+(.+?)\??$/i):null);
+  if(sigs.length>=2&&/unterschied|unterscheid|vergleich|gegenuber/.test(n)){const p=cmpAnswer({sig:sigs[0]},{sig:sigs[1]});if(p)return p;}
+  if(cm){const A=entityOf(cm[1]),B=entityOf(cm[2]);if(A&&B){const p=cmpAnswer(A,B);if(p)return p;}
+    /* eine Seite unbekannt: ehrlich sagen statt einen Zufallstreffer zu vergleichen */
+    const kA=A||themaOf(cm[1]),kB=B||themaOf(cm[2]);
+    if(!(kA&&kB)){const cl=s=>s.replace(/[?!.]+$/,'').trim();const miss=[!kA&&cm[1],!kB&&cm[2]].filter(Boolean).map(cl);const known=kA?cl(cm[1]):kB?cl(cm[2]):null;
+      ctx.last=null;return botSay(`<p>Den Vergleich kann ich dir nicht sauber geben: <b>${miss.map(esc).join('</b> und <b>')}</b> ${miss.length>1?'werden':'wird'} in deinen Unterlagen nicht eigens erklärt – ${miss.length>1?'sie kommen':'es kommt'} nur nebenbei vor. Ich will dir nichts Falsches beibringen.</p>`+(known?`<p>Zu <b>${esc(known)}</b> kann ich dir genau sagen, was drinsteht.</p>`:''),
+        {mood:'unsure',short:true,chips:[known&&'Was ist '+known+'?','Wo kommt '+miss[0]+' vor?'].filter(Boolean)});}}
+  /* Kernthemen: feste, geprüfte Zuordnung Frage → Abschnitt */
+  {const th=themaOf(q);if(th)return themaAnswer(th,q);}
+  /* "wo steht" */
+  if(/^ ?(wo steht|wo finde ich|wo kommt|in welcher|welche richtlinie|welcher abschnitt)/.test(n)){const qq=q.replace(/^(wo steht|wo finde ich|wo kommt|in welcher|welche richtlinie|welcher abschnitt)\s*(etwas\s+)?(uber|über|zu|zum|zur|der|die|das|was)?\s*/i,'').replace(/\s*(vor|in der 408|in der 482)?\s*\??$/i,'').trim();
+    const s=findSigs(qq);let r=search(s.length?s[0].n:qq,s.length?{not:['r301']}:{});
+    if(r.hits.length){const top=r.hits.slice(0,4);ctx.more={r,pos:4};ctx.last={kind:'doc',d:top[0].d,ref:top[0].d.ref,name:qq,x:top[0].d.text};
+      return botSay(`<p>„${esc(qq)}“ findest du hier${r.hits.length>4?' (die besten '+top.length+' von '+r.hits.length+' Stellen)':''}:</p><div class="rows">${top.map(o=>rowHtml({d:o.d,T:r.T})).join('')}</div>`,{mood:r.conf>.3?'happy':'unsure',chips:r.hits.length>4?['Mehr Treffer']:[]});}
+    return fallback(qq);}
+  /* Befehl mit Nummer */
+  const bn=n.match(/\bbefehl\w*\s*(?:nr\s*|nummer\s*)?(\d{1,2})\b/);if(bn)return befAnswer(+bn[1]);
+  /* Schichtübernahme: quer durch alle Arbeitsmittel */
+  if(/schichtubernahm|dienstubernahm|schichtbeginn|bei der ubernahme|schicht ubernehm/.test(n))return schichtAnswer();
+  /* Störung: was tun, wenn etwas gestört ist -> Störungs-Abschnitte der 408 und 482 */
+  if(/(stor(ung|ungen|fall|falle)?\b|gestort|defekt|ausgefallen|ausfall|versagt|unregelmassig|funktioniert nicht|geht nicht|klappt nicht|zeigt nicht|lauft nicht|nicht umlauf|bleibt (rot|besetzt|stehen|gesperrt|dunkel)|erlischt nicht|leuchtet nicht|kommt nicht|nicht auf fahrt|nicht in (die )?endlage|keine endlage|blinkt)/.test(n))return storAnswer(q,sigs);
+  /* Wie bediene ich …? / Wann darf ich …? -> 482 und 408 */
+  if(/^(wie (stell|bedien|schalt|geb|mach|los|nehm|sperr|entsperr|fuhr|prufe|meld|raum|ruck|lass|hol|setz|bring)\w*|wie wird|wie werden|wie geht|wie lauft|was muss ich|was mache ich|was tue ich|was ist zu tun|wann (darf|muss|kann|soll|ist|wird|werden|durfen|mussen)|darf ich|muss ich|wer (darf|muss)|ablauf|vorgehen)/.test(n.trim())||
+     /\b(bedien\w*|auflos\w*|hilfsauflos\w*|zurucknehm\w*|umstell\w*|entsperr\w*|einstell\w*|zurucklegen|freigeben|zustimm\w*)\b/.test(n)){if(!findAm(q))return howAnswer(q,sigs);}
+  /* Signal */
+  if(!sigs.length&&(/(wie )?(sieht|sehen|aussehen|zeig|bild|welche|gibt es|arten|erklar|was sind|liste|uberblick|alle)/.test(n)||toks(q).length<=2)){const g=sigGroupOf(q);if(g)return sigGroupAnswer(g);}
+  if(sigs.length&&!/taste|melder|zahlwerk/.test(n)){if(sigs.length>1&&/und|oder|unterschied/.test(n)){const p=cmpAnswer({sig:sigs[0]},{sig:sigs[1]});if(p)return p;}return sigAnswer(sigs[0],toks(q),q);}
+  /* „Was ist ein Hauptsignal / Zentralblock?“ – ein Begriff oder ein Abschnitt, der genau so heißt, geht vor Tasten und Teilwort-Treffern */
+  {const dm=q.match(/^(?:was (?:ist|sind|bedeutet|heißt|heisst|versteht man unter)|erklär\w*(?: mir)?|wie (?:funktioniert|funktionieren|arbeitet|wirkt))\s+(?:ein\w*\s+|de[rnms]\s+|die\s+|das\s+)?(.+?)\s*\??$/i);
+   /* kurzes Einzelwort ohne Begriffserklärung, aber in der Abkürzungsliste (Betra, La, Lü …) → Abkürzung */
+   if(dm){const w1=dm[1].replace(/[?!.„“"]/g,'').trim();if(/^[A-Za-zÄÖÜäöü]{2,6}$/.test(w1)&&!BEGRIFFE.some(b=>nz(b.t).trim()===nz(w1).trim())){const a=findAbk(w1,false);if(a.length&&a.some(x=>x.a.toLowerCase()===w1.toLowerCase()))return abkAnswer(w1,a);}}
+   if(dm&&!/[A-ZÄÖÜ]{2}/.test(dm[1])&&toks(dm[1]).length<=3){const e=entityOf(dm[1]);
+     if(e&&e.beg)return begAnswer([e.beg],toks(q));
+     if(e&&e.doc&&!findAm(q)){const t=nz((e.doc.head.split(' – ')[1]||e.doc.title||'')).trim();if(t.startsWith(begBase(nz(dm[1]).trim().split(' ')[0])))return botSay(docAnswer(e.doc,e.T,null,null,null),{mood:'happy',chips:['Wo steht das?','Frag mich ab']});}
+     /* Begriff wird nirgends erklärt, kommt aber im Text vor: ehrlich sagen und zeigen, wo – statt eine Nebenstelle als Erklärung auszugeben */
+     const term=dm[1].replace(/[?!.]+$/,'').trim();
+     if(!e&&!findSigs(q).length&&!findAm(q)&&!findTas(q,term).length&&!themaOf(q)&&!unknownTerms(q).length&&/[A-ZÄÖÜ]/.test(term)&&toks(term).length<=2){
+       const key=begBase(nz(term).trim().split(' ').pop());const where=D.filter(d=>nz(d.text).includes(key)).slice(0,4);
+       const kl=inKleinstadt(term);
+       if(!where.length&&kl){ctx.last=null;ctx.more=null;return botSay(`<p><b>${esc(term)}</b> wird in deinen Richtlinien nicht erklärt. Es steht aber auf deinem <b>Stelltisch-Plan Kleinstadt</b> – tipp drauf, dann siehst du die Stelle:</p><div>${fsChip({r:'Stelltisch Kleinstadt',s:'Plan',d:'kleinstadt',p:kl.p})}</div>`,{mood:'unsure',short:true});}
+       if(where.length){ctx.last=null;ctx.more=null;return botSay(`<p><b>${esc(term)}</b> wird in deinen Unterlagen <b>nicht eigens erklärt</b> – das Wort kommt nur nebenbei vor. Eine Erklärung erfinde ich nicht.</p><div class="lbl">Hier kommt es vor</div><div class="rows">${where.map(d=>rowHtml({d,T:[key]})).join('')}</div>`,{mood:'unsure',short:true});}}}}
+  /* Abkürzung (ausdrücklich gefragt oder einzelnes Wort) */
+  const am1=q.match(/(?:wofür steht|wofur steht|was heißt|was heisst|was bedeutet|was ist|was ist die|was ist der|was ist das|abkürzung|abkurzung)\s+(?:die |der |das |eine |ein )?(?:abkürzung |abkurzung )?[„"']?([A-Za-zÄÖÜäöü0-9/.-]{1,9})[“"']?\s*\??$/i);
+  const single=q.match(/^[„"']?([A-Za-zÄÖÜäöü0-9/.-]{1,9})[“"']?\??$/);
+  const w=(am1&&am1[1])||(single&&single[1]);
+  if(w&&(/[A-ZÄÖÜ]/.test(w.slice(1))||w.length<=4||am1&&/abk/i.test(q))){const t=findTas(q,w);const tasOnly=t.length&&!findAbk(w,true).some(a=>a.r!=='Tasten-Tabelle');
+    if(tasOnly)return tasAnswer(t);const a=findAbk(w,/[A-ZÄÖÜ]/.test(w));if(a.length)return abkAnswer(w,a);}
+  /* Taste / Melder */
+  if(/taste|melder|zahlwerk|knopf/.test(n)||/^(was macht|wofur ist|wozu ist|wie bediene)/.test(n.trim())){const t=findTas(q,q);if(t.length)return tasAnswer(t);}
+  if(/tasten.*bahnubergang|bu tasten|bahnubergang.*tasten/.test(n)){const t=TAS.filter(x=>x.p===2&&!x.melder).slice(0,10);
+    return botSay(`<h4>Tasten für Bahnübergänge</h4><p>Aus deiner Tasten-Tabelle:</p><div class="rows">${t.map(x=>`<button class="rw" data-ask="Was macht die ${esc(x.a)}?"><b>${esc(x.a)} – ${esc(x.n)}</b><span>${esc(x.was)}</span></button>`).join('')}</div><div>${fsChip({r:'Tasten-Tabelle',s:'Unterricht',d:'tasten',p:2})}</div>`,{chips:['Was ist ein Bahnübergang?']});}
+  /* Begriff zuerst, wenn ausdrücklich gefragt */
+  if(/^arbeitsmittel /.test(n.trim())){const a=findAm(q.replace(/^arbeitsmittel\s*/i,''));if(a)return amAnswer(a,'');}
+  const am0=findAm(q),amLen=AMLEN;const beg0=findBeg(q);if(am0&&beg0.length&&amLen>nz(beg0[0].t).trim().length)return amAnswer(am0,q);
+  if(beg0.length&&/was ist|was sind|was versteht|erklar|definition|was bedeutet|was heisst/.test(n))return begAnswer(beg0,toks(q));
+  /* Arbeitsmittel */
+  const am=findAm(q);if(am&&(toks(q).length<=4||/eintrag|wann|wie|schicht|ubergab|ubernahm|was ist|wozu|was gehort/.test(n)))return amAnswer(am,q);
+  /* Begriff */
+  /* Begriff nur, wenn die Frage wirklich nur nach dem Begriff fragt ("Was macht der Fdl bei einer Zugmeldung" ist keine Begriffsfrage) */
+  const beg=findBeg(q);const begOnly=beg.length&&toks(q).filter(t=>!nz(beg[0].t).includes(t.slice(0,5))&&!/^(mach|mein|gibt|heis|bede|geme|erkl|defi|genau|eigent)/.test(t)).length===0;
+  if(beg.length&&begOnly&&(toks(q).length<=4||/was ist|was sind|was versteht|erklar|definition|bedeutet/.test(n)))return begAnswer(beg,toks(q));
+  /* Abkürzung als ganzes Wort im Satz (z. B. "was macht ein Fdl") */
+  const ab=q.split(/\s+/).map(x=>x.replace(/[?!.,„“"]/g,'')).find(x=>x.length>=2&&/^[A-ZÄÖÜ][A-Za-zäöü]*[A-ZÄÖÜ]/.test(x)&&findAbk(x,true).length);
+  if(ab&&toks(q).length<=3&&!/\b(wie|warum|wieso|wann|funktion\w*|arbeitet|wirkt)\b/.test(n))return abkAnswer(ab,findAbk(ab,true));
+  /* Fachwort, das in keiner Unterlage vorkommt (z. B. „Fahrstraßenverschluss“): ehrlich sagen statt Ähnliches zu raten */
+  {const miss=unknownTerms(q);if(miss.length){ctx.last=null;ctx.more=null;
+    return botSay(`<p>Das Wort <b>„${esc(miss[0])}“</b> kommt in deinen Unterlagen nicht vor – weder in den Richtlinien noch in deinen Anlagen. Deshalb erkläre ich es dir nicht, sonst müsste ich raten.</p><p>Vielleicht ist es dort unter einem anderen Namen beschrieben. Frag mich gern mit einem anderen Wort.</p>`,{mood:'unsure',short:true,chips:['Was kannst du?','Was ist eine Fahrstraße?']});}}
+  /* Volltext */
+  return fallback(q);}
+let ALLTXT=null;
+/* Tippfehler verzeihen: unbekannte längere Wörter auf das ähnlichste Wort aus den Unterlagen abbilden
+   („ersatzsiganl“ → „Ersatzsignal“, „zugmeldng“ → „Zugmeldung“). Nur bei klar ähnlichen Wörtern. */
+let VOC=null;
+function buildVoc(){VOC=new Map();const add=(t,w)=>{for(const m of t.matchAll(/[A-Za-zÄÖÜäöüß]{5,}/g)){const k=nz(m[0]).trim();if(k.length<5||k.includes(' '))continue;const o=VOC.get(k);if(o)o.c+=w;else VOC.set(k,{w:m[0],c:w});}};
+  D.forEach(d=>add(d.head+' '+d.text,1));BEGRIFFE.forEach(b=>add(b.t+' '+b.x,3));TAS.forEach(t=>add(t.n,3));
+  THEMEN.forEach(t=>add(t.t,5));SIGS.forEach(s=>add((s.m||'')+' '+s.n,2));add('Ersatzsignal Zugmeldung Zugmeldungen Hilfsauflösung Streckenblock Bahnübergang Fahrstraße Räumungsprüfung Rückmelden Abmelden Anbieten Befehl Merkhinweis',20);}
+function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];let mn=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<mn)mn=c[j];}if(mn>max)return max+1;p=c;}return p[b.length];}
+const FUZZ_KEEP=/^(hallo|danke|tschuss|selman|bitte|super|witzig|lustig|genau|nochmal|einfacher|beispiel|erklar\w*|warum|wieso|weshalb|kannst|wissen|frage\w*|fragen|antwort\w*|lernen|prufung\w*|abfragen|machen|einen|einer|eines|welche\w*|unterschied\w*|zwischen|gestort|stort|wieder)$/;
+function fuzzyFix(q){if(!VOC){try{buildVoc();}catch(e){return q;}}
+  return q.replace(/[A-Za-zÄÖÜäöüß]{5,}/g,w=>{const k=nz(w).trim();if(VOC.has(k)||FUZZ_KEEP.test(k)||k.length<6)return w;
+    /* gebeugte Formen (…en, …es, …er) gelten als bekannt */
+    if([k.replace(/(en|es|er|e|n|s)$/,''),k+'e',k+'en',k+'n',k+'s'].some(x=>VOC.has(x)))return w;
+    const max=k.length>=8?2:1;let best=null,bd=max+1;
+    for(const [v,o] of VOC){if(v[0]!==k[0]||Math.abs(v.length-k.length)>max)continue;const d=lev(k,v,max);if(d<bd||(d===bd&&best&&o.c>best.c)){bd=d;best=o;}}
+    return best&&bd<=max?best.w:w;});}
+/* Kleinstadt-Stelltischplan (Text der Anlage) – zählt als „kommt in deinen Unterlagen vor“ */
+const KLTXT=(typeof ANL!=='undefined'&&ANL.kleinstadt?ANL.kleinstadt.pages:[]).map((t,i)=>({p:i+1,n:nz(t)}));
+function inKleinstadt(term){const k=begBase(nz(term).trim());return k.length>=4?KLTXT.find(x=>x.n.includes(k)):null;}
+function unknownTerms(q){if(!ALLTXT)ALLTXT=nz([...D.map(d=>d.head+' '+d.text),...KLTXT.map(x=>x.n),...BEGRIFFE.map(b=>b.t+' '+b.x),...TAS.map(t=>t.a+' '+t.n+' '+(t.was||'')+' '+(t.line||'')),...SIGS.map(s=>s.n+' '+(s.m||''))].join(' ')).replace(/\s+/g,' ');
+  const words=q.replace(/[?!.,„“"]/g,' ').split(/\s+/).filter(w=>w.length>=9&&/^[A-ZÄÖÜ]/.test(w));
+  return words.filter(w=>{const b=begBase(nz(w).trim());return b.length>=8&&!ALLTXT.includes(b.slice(0,Math.max(8,b.length-1)));});}
+
+function befAnswer(nr){const b=AM.find(a=>a.k==='bef');const mu=b.muster.find(m=>new RegExp('^Befehl '+nr+'(\\D|$)').test(m.cap));
+  const all=b.muster.map(m=>(m.cap.match(/^Befehl (\d+)/)||[])[1]).filter(Boolean);
+  if(!mu){ctx.last={kind:'am',a:b,name:'Befehl',ref:b.muster[2].f,x:''};
+    return botSay(`<p>Einen <b>Befehl ${nr}</b> gibt es in der aktuellen Ril 408.0411 nicht.</p><p>Es gibt die Befehle <b>1–9</b>, <b>21–34</b> und <b>95</b> (zusätzliche Anweisungen). So steht es in der Ausfüllanleitung 408.0411A01.</p><div>${fsChip(b.muster[2].f)}</div>`,{mood:'unsure',short:true,chips:['Befehl 2','Befehl 21','Wie widerrufe ich einen Befehl?']});}
+  ctx.last={kind:'bef',a:b,name:mu.cap,ref:mu.f,x:''};
+  const rel=search('Befehl '+nr,{types:['abs','am']}).hits.filter(h=>h.d.s.includes(' befehl '+nr+' ')).slice(0,3);
+  return botSay(`<h4>${esc(mu.cap)}</h4><p>So sieht das Beispiel in der Ausfüllanleitung aus (Original aus der 408, antippen zum Vergrößern):</p><button class="ex" data-pg="${esc(mu.f.d)}|${mu.f.p}|${esc(mu.f.r)}|" style="display:block;width:100%;background:#fff;border-radius:12px;padding:6px;margin:6px 0"><img src="${AMP}${mu.img}" alt="${esc(mu.cap)}" style="display:block;width:100%;height:auto"></button><div>${fsChip(mu.f)}</div>`+
+    (rel.length?`<div class="lbl">Kommt auch vor in</div><div class="rows">${rel.map(h=>rowHtml({d:h.d,T:['befehl',String(nr)]})).join('')}</div>`:''),{chips:['Wie widerrufe ich einen Befehl?','Frag mich zu Befehlen ab']});}
+function schichtAnswer(){const parts=[];AM.forEach(a=>(a.teile||[]).forEach(t=>{if(/schicht|übernahme|übergabe/i.test(t.h))t.pts.forEach(p=>parts.push({a,p}));}));
+  ctx.last={kind:'list',name:'Schichtübernahme',ref:parts[0]&&parts[0].p.f,x:''};
+  const by=new Map();parts.forEach(x=>{if(!by.has(x.a))by.set(x.a,[]);by.get(x.a).push(x.p);});
+  let h=`<h4>Bei Schichtübernahme</h4><p>Das hängt an mehreren Arbeitsmitteln. Hier alles, was deine Unterlagen dazu sagen – nach Arbeitsmittel sortiert:</p>`;
+  by.forEach((ps,a)=>{h+=`<div class="lbl">${esc(a.n)}</div>`+ps.slice(0,3).map(p=>`<div class="wl" style="white-space:normal">${esc(p.t)}</div><div>${fsChip(p.f)}</div>`).join('');});
+  return botSay(h,{chips:['Frag mich zur Dienstübergabe ab','Was ist ein Merkhinweis?']});}
+function howAnswer(q,sigs){const qq=q.replace(/\b(wie|wann|darf|muss|kann|soll|ich|man|der|die|das|den|dem|eine?n?|was|tun|mache|machen|wird|werden)\b/gi,' ').trim()||q;
+  const r=search(qq,{types:['abs','tas','am'],boost:d=>(d.type==='abs'?1.2:1)*(d.ref.d==='r4829009'?1.8:/^r482/.test(d.ref.d)?1.25:1)});
+  if(!r.hits.length)return fallback(q);const top=r.hits[0].d,others=r.hits.slice(1,4).filter(o=>o.s>r.hits[0].s*.45);ctx.more={r,pos:1+others.length};
+  let h=docAnswer(top,r.T,null,others,q);
+  const ch=['Mehr dazu','Wo steht das?'];if(sigs&&sigs.length)ch.push('Was bedeutet '+sigs[0].n+'?');return botSay(h,{mood:r.conf>.3?'happy':'unsure',chips:ch});}
+function storAnswer(q,sigs){const STW=/gestort|storung|storfall|unregelm|versag|ausfall|ausgefallen|defekt|nicht (in )?ordnung|hilfs/;
+  const qq=q.replace(/\b(gestört|gestoert|Störung(en)?|Stoerung|Störfall|defekt|ausgefallen|Ausfall|was tun|was mache ich|was muss ich tun|bei|wenn|ist|sind|eine?n?|der|die|das|läuft|nicht|um|bleibt|geht|klappt|funktioniert|zeigt)\b/gi,' ').trim();
+  const TT0=qToks(qq.replace(/\b(haupt|ausfahr|einfahr|zwischen|licht|form)signal\w*/gi,'Signal'));if(!TT0.length){ctx.last=null;return botSay('<p>Welche Störung meinst du? Dann suche ich dir die passende Stelle in der 408 und der 482 heraus.</p>',{short:true,mood:'listen',chips:['Signal gestört','Weiche läuft nicht um','Gleisfreimeldeanlage gestört','Bahnübergang gestört','Streckenblock gestört','Stromversorgung gestört']});}
+  const nq=nz(q);if(/lauft nicht|nicht um|umlauf|endlage/.test(nq)&&!TT0.includes('umstell'))TT0.push('umstell');
+  const grp=TT0.map(t=>[t,...(SYN[t]||[])]);const TT=grp.flat();
+  /* jedes Thema-Wort zählt einmal, auch wenn nur ein Synonym vorkommt (Hauptsignal ~ Signal) */
+  const topic=d=>{const k=grp.filter(g=>g.some(t=>wIn(d,t))).length/grp.length;const inT=TT.some(t=>d.ts.includes(t));const whole=TT.some(t=>new RegExp(' '+t+'(e|en|er|es|n|s)? ').test(d.ts));return (1+2*k*k)*(inT?1.8:1)*(whole?1.9:1);};
+  const r=search(TT0.join(' ')+' gestört',{types:['abs','am','r301'],boost:d=>(STW.test(d.ts)?2.2:STW.test(d.s)?1.3:1)*(d.type==='abs'?1.25:1)*(d.ref.d==='r4829009'?2.1:/^r48/.test(d.ref.d)?1.05:1)*topic(d)});
+  if(!r.hits.length)return fallback(q);
+  /* mehrere Absätze desselben § kurz hintereinander: mit dem ersten anfangen (dort steht meist der Grundfall) */
+  const pm=x=>(x.d.head.match(/^(Ril 482\.\d+ · § \d+) Abs\. (\d+)/)||[]);const t0=pm(r.hits[0]);
+  if(t0[1]){const same=r.hits.filter(x=>pm(x)[1]===t0[1]&&x.s>=r.hits[0].s*.5).sort((a,b)=>+pm(a)[2]-+pm(b)[2]);if(same.length>1){const f=same[0];r.hits.splice(r.hits.indexOf(f),1);r.hits.unshift(f);}}
+  const top=r.hits[0].d,others=r.hits.slice(1,5).filter(h=>h.d.head!==top.head);ctx.more={r,pos:5};
+  let h=docAnswer(top,r.T,'Bei so einer Störung gilt:',others.slice(0,3),null);
+  return botSay(h,{mood:r.conf>.25?'happy':'unsure',chips:['Mehr dazu','Wo steht das?','Was trage ich ins Arbeits- und Störungsbuch ein?']});}
+function whyAnswer(){const L=ctx.last;const ref=L.ref||{};let m=null;
+  if(ref.d==='r408'&&/408\.\d{4}/.test(ref.r||''))m=ref.r.match(/408\.\d{4}/)[0];
+  const z=m?D.find(d=>d.type==='abs'&&d.ref.r==='Ril '+m&&/zweck|schutzziel/i.test(d.title)):null;
+  if(z){ctx.last={kind:'doc',d:z,ref:z.ref,name:z.title,x:z.text};return botSay(`<p>Die Richtlinie begründet einzelne Regeln selten. Den Zweck des ganzen Moduls ${esc(m)} beschreibt sie aber so:</p>`+wlBox(z.text,z.ref,[],true),{chips:['Frag mich dazu ab']});}
+  return botSay(`<p>Eine Begründung steht dazu nicht in den Richtlinien – sie sagen meist nur, <i>was</i> zu tun ist.</p><p>Wenn du magst, zeige ich dir die Stelle noch mal im Original.</p><div>${fsChip(ref)}</div>`,{mood:'unsure',short:true});}
+/* ================= Nicht verstanden? Anders erklären =================
+   Stufe 1: in kurzen Sätzen, Abkürzungen ausgeschrieben, schwere Wörter darunter erklärt (aus den Begriffsbestimmungen).
+   Stufe 2: von einer anderen Seite – Begriff/Signal/Arbeitsmittel dazu, sonst die Lernkartei (gekennzeichnet).
+   Beispiel: Stellen aus den Richtlinien mit „Beispiel“ / „z. B.“ zum Thema, Muster-Vordrucke, Signalbilder. */
+function lastText(){const L=ctx.last;if(!L)return'';return L.x||(L.d&&L.d.text)||(L.b&&L.b.x)||'';}
+function expandAbk(s){return s.replace(/\b([A-ZÄÖÜ][A-Za-zäöü]{0,4}[A-ZÄÖÜ][a-zäöü]?|Fdl|Tf|Zf|Zub|Rb|Ww|Bf|Esig|Asig)\b/g,w=>{const a=ABK.find(x=>x.a===w);return a&&a.t.length<40?`${w} (${a.t})`:w;});}
+function shortSent(s){/* lange Sätze an Komma + wenn/dass/weil/sofern/; aufteilen */
+  return s.split(/;\s*|,\s*(?=(?:wenn|sofern|soweit|falls|dass|weil|damit|bevor|nachdem|sobald|solange)\b)/).map(x=>x.trim()).filter(x=>x.length>3).map(x=>x[0].toUpperCase()+x.slice(1).replace(/[.,;:]?$/,'.'));}
+function hardWords(txt,skip){if(!LINKRE)buildLinks();const out=[],seen=new Set(skip||[]);for(const m of txt.matchAll(LINKRE)){const k=nz(m[1]).trim();if(seen.has(k))continue;seen.add(k);
+    const b=BEGRIFFE.find(x=>nz(x.t).trim()===k||nz(x.t).trim()===k.replace(/\s/g,''));if(b){let s=plain(sentences(b.x)[0]);if(s.length>200)s=s.slice(0,198).replace(/\s\S*$/,'')+' …';out.push([b.t,s]);}if(out.length>=3)break;}
+  return out;}
+function simplerAnswer(){const L=ctx.last;if(!L)return botSay('<p>Was soll ich einfacher erklären? Frag mich zuerst etwas – zum Beispiel „Was ist eine Räumungsprüfung?“</p>',{short:true,mood:'unsure'});
+  ctx.lvl=(ctx.lvl||0)+1;const x=lastText();const T=qToks(L.name||'');
+  if(ctx.lvl===1&&L.kind==='sig'&&L.s){const s=L.s,X=L.x||'';const mean=(X.match(/^\(1\)\s*([^\n]+)/)||[])[1]||'';const lk=(X.match(/Lichtsignal:\s*\n?([^\n]+)/)||[])[1];const nt=(X.match(/Nachtzeichen:\s*\n?([^\n]+)/)||[])[1];const wo=(X.match(/\(\d\)\s*(Das Signal [^\n]*?wird gezeigt[^\n]*)/)||[])[1];
+    const hw=hardWords(wo||'',[]);
+    return botSay(`<p>Ganz einfach:</p><ul class="ex"><li><b>${esc(s.n)}</b> bedeutet: <b>${esc(mean)}</b></li>${lk?`<li>Du erkennst es am Lichtsignal so: ${esc(lk)}</li>`:''}${!lk&&nt?`<li>Nachts siehst du: ${esc(nt)}</li>`:''}${wo?`<li>${esc(plain(wo))}</li>`:''}</ul>`+(hw.length?`<div class="lbl">Die schweren Wörter darin</div><ul class="ex">${hw.map(([t,x])=>`<li><b>${esc(t)}</b>: ${esc(x)}</li>`).join('')}</ul>`:'')+`<div class="sigimg"><figure><img src="${SIGP}${s.v[0].d}.png" alt="">${esc(s.n)}</figure></div>`,{mood:'happy',chips:['Immer noch unklar','Gib mir ein Beispiel','Frag mich Signale ab']});}
+  if(ctx.lvl===1&&L.ov&&L.ov.length){const S=L.ov.flatMap(s=>shortSent(expandAbk(s.replace(/:$/,'.')))).filter(s=>!/^Welche Stelle|bestimmt\.$/.test(s)).slice(0,6);const hw=hardWords(L.ov.join(' '),[nz(L.name||'').trim()]);
+    return botSay(`<p>Okay, ganz in Ruhe – das Wichtigste in kurzen Sätzen:</p><ol class="ex">${S.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`+(hw.length?`<div class="lbl">Die schweren Wörter darin</div><ul class="ex">${hw.map(([t,s])=>`<li><b>${esc(t)}</b>: ${esc(s)}</li>`).join('')}</ul>`:'')+(L.ref?`<div>${fsChip(L.ref)}</div>`:''),{mood:'happy',chips:['Immer noch unklar','Gib mir ein Beispiel','Frag mich dazu ab']});}
+  if(ctx.lvl===1&&x){const d={text:x.replace(/\(\d+\)\s*/g,' ').replace(/\n[-–]\s*/g,'; '),title:L.name||''};const core=plain(sentences(d.text.trim()).slice(0,2).join(' '));const S=shortSent(expandAbk(core)).slice(0,5);
+    const hw=hardWords(core,[nz(L.name||'').trim()]);
+    let h=`<p>Okay, ganz in Ruhe – Schritt für Schritt:</p><ul class="ex">${S.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
+    if(hw.length)h+=`<div class="lbl">Die schweren Wörter darin</div><ul class="ex">${hw.map(([t,s])=>`<li><b>${esc(t)}</b>: ${esc(s)}</li>`).join('')}</ul>`;
+    return botSay(h+(L.ref?`<div>${fsChip(L.ref)}</div>`:''),{mood:'happy',chips:['Immer noch unklar','Gib mir ein Beispiel','Frag mich dazu ab']});}
+  /* Stufe 2: von einer anderen Seite */
+  const nm=L.name||'';const sig=L.kind==='sig'?L.s:findSigs(nm)[0];const beg=findBeg(nm)[0];const k=kartFind(nm,.6);
+  let h='<p>Dann versuch ich’s von einer anderen Seite:</p>';
+  if(sig){const v=sig.v[0];h+=`<p>Schau dir das Bild an – so steht es draußen an der Strecke:</p><div class="sigimg"><figure><img src="${SIGP}${v.d}.png" alt="">${esc(sig.n)}</figure></div><p>Merk dir: <b>${esc(sig.n)}</b> = „${esc(((r301For(sig)||{x:''}).x.match(/^\(1\)\s*([^\n]+)/)||[])[1]||'')}“</p>`;}
+  else if(beg&&L.kind!=='beg'){h+=`<p>Es geht um <b>${esc(beg.t)}</b>. Das ist laut ${esc(beg.r)}: ${esc(plain(sentences(beg.x)[0]))}</p>`;}
+  else if(k){h+=`<p>In deiner <b>Lernkartei</b> ist das so zusammengefasst:</p>`+kartHtml(k);}
+  else{const S=shortSent(expandAbk(plain(sentences(x)[0]||''))).slice(0,2);h+=`<p>Der Kern in einem Satz: <b>${esc(S.join(' '))}</b></p><p>Alles andere drumherum sind Einzelheiten. Wenn du willst, frag ich dich genau das ab – beim Antworten bleibt’s besser hängen.</p>`;}
+  ctx.lvl=0;return botSay(h,{mood:'happy',chips:['Gib mir ein Beispiel','Frag mich dazu ab','Wo steht das?']});}
+function exampleAnswer(){const L=ctx.last;if(!L)return botSay('<p>Wozu brauchst du ein Beispiel? Frag mich erst etwas.</p>',{short:true,mood:'unsure'});
+  const nm=L.name||'';const T=qToks(nm);
+  /* Kernthema: keine zusammengesuchten Sätze aus anderen Abschnitten – ehrlich bleiben */
+  if(L.thema)return botSay(`<p>Ein eigenes Beispiel steht dazu nicht in deinen Unterlagen – und ausdenken will ich mir keins, weil es dann falsch sein könnte.</p><p>Wenn du magst, frage ich dich zu <b>${esc(nm)}</b> ab, das bringt dich genauso weiter.</p>`,{short:true,mood:'unsure',chips:['Frag mich dazu ab','Erklär das einfacher']});
+  /* Befehl / Arbeitsmittel: Muster aus der Ausfüllanleitung */
+  if(L.a&&L.a.muster&&L.a.muster.length){const mu=L.a.muster[0];return botSay(`<p>Ein Beispiel aus der Ausfüllanleitung:</p><button class="ex" data-pg="${esc(mu.f.d)}|${mu.f.p}|${esc(mu.f.r)}|" style="display:block;width:100%;background:#fff;border-radius:12px;padding:6px;margin:6px 0"><img src="${AMP}${mu.img}" alt="" style="display:block;width:100%;height:auto"></button><p>${esc(mu.cap)}</p><div>${fsChip(mu.f)}</div>`,{chips:['Frag mich dazu ab']});}
+  /* Sätze mit „Beispiel“ oder „z. B.“, in denen das Thema vorkommt */
+  const ex=[];for(const d of D){if(d.type==='tas'||!T.some(t=>d.s.includes(' '+t)))continue;sentences(d.text).forEach(s=>{if(/beispiel|z\. ?b\./i.test(s)&&T.some(t=>nz(s).includes(t)))ex.push({d,s});});if(ex.length>=6)break;}
+  if(ex.length){const e=ex.sort((a,b)=>a.s.length-b.s.length).slice(0,3);ctx.last={...L};
+    return botSay(`<p>Beispiele dazu aus den Richtlinien:</p><ul class="ex">${e.map(o=>`<li>${linkify(esc(plain(o.s)),[],1)} ${fsChip(o.d.ref)}</li>`).join('')}</ul>`,{chips:['Immer noch unklar','Frag mich dazu ab']});}
+  if(L.kind==='sig'&&L.s){const s=L.s;return botSay(`<p>Beispiel aus der Praxis: Du stehst als Lokführer vor diesem Signal:</p><div class="sigimg">${s.v.slice(0,2).map(v=>`<figure><img src="${SIGP}${v.d}.png" alt="">${esc(v.l)}</figure>`).join('')}</div><p>Dann heißt das für dich: <b>„${esc(((r301For(s)||{x:''}).x.match(/^\(1\)\s*([^\n]+)/)||[])[1]||s.n)}“</b></p>`,{chips:['Frag mich Signale ab']});}
+  return botSay(`<p>Ein ausdrückliches Beispiel steht dazu nicht in den Richtlinien – und ausdenken will ich mir bei Vorschriften keins. Ich kann’s dir aber einfacher erklären oder dich dazu abfragen.</p>`,{mood:'unsure',chips:['Einfacher erklärt','Frag mich dazu ab']});}
+function moreAnswer(){const M=ctx.more;const rest=M.r.hits.slice(M.pos,M.pos+4);if(!rest.length)return botSay('<p>Mehr finde ich dazu nicht.</p>',{short:true,mood:'unsure'});M.pos+=rest.length;
+  return botSay(`<p>Weitere Stellen:</p><div class="rows">${rest.map(o=>rowHtml({d:o.d,T:M.r.T})).join('')}</div>`,{chips:M.r.hits.length>M.pos?['Mehr Treffer']:[]});}
+
+/* ================= Eingabe ================= */
+async function ask(t){if(busy)return;if(!$('#chat').classList.contains('on'))openChat(true);addMe(t);sugg([]);const f=ctxChip(t);if(f)return f();await handle(t);}
+$('#form').addEventListener('submit',e=>{e.preventDefault();const v=$('#inp').value;if(!v.trim()||busy)return;$('#inp').value='';ask(v);});
+$('#inp').addEventListener('input',()=>{if(!busy)setAv($('#inp').value.trim()?'listen':'idle');});
+$('#inp').addEventListener('focus',()=>{if(!busy&&$('#inp').value.trim())setAv('listen');});
+$('#inp').addEventListener('blur',()=>{if(!busy)setAv('idle');});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-ask]');if(a){e.preventDefault();ask(a.dataset.ask);return;}
+  const o=e.target.closest('.opt');if(o&&!o.disabled){answerQuiz(+o.dataset.qi,o);return;}
+  const fq=e.target.closest('figure[data-q]');if(fq&&!busy){ask(fq.dataset.q);return;}
+  const f=e.target.closest('[data-pg]');if(f){const [d,p,r,t]=f.dataset.pg.split('|');openPage(d,+p,r,t);return;}
+  const rw=e.target.closest('[data-doc]');if(rw&&!busy){const d=D[+rw.dataset.doc];const T=(rw.dataset.t||'').split(' ').filter(Boolean);addMe(d.head.length>60?d.head.slice(0,58)+' …':d.head);sugg([]);botSay(docAnswer(d,T),{chips:['Wo steht das?','Warum?','Frag mich dazu ab']});return;}
+  const sb=e.target.closest('[data-src]');if(sb){const box=sb.nextElementSibling;const on=box.hidden;box.hidden=!on;sb.classList.toggle('on',on);
+    sb.querySelector('span').textContent=sb.dataset.l+(on?' ausblenden':' zeigen');if(on)setTimeout(()=>sb.scrollIntoView({behavior:'smooth',block:'start'}),60);return;}
+  const m=e.target.closest('.wlmore');if(m){const w=m.previousElementSibling;w.classList.remove('clip');m.remove();}});
+
+/* ================= Originalseite ================= */
+/* Scharf wie in den Anlagen: Dokumente mit Original-PDF werden frisch gezeichnet (App: Android, Vorschau: Dienst auf Port 8779) */
+const HDDOCS=window.WEBAPP?new Set():new Set(['r408','r408u','r301','r4820009','r4829009','r4829021','r4826201','symbole','fachbuch']);
+const hdUrl=(d,p,w)=>typeof Android!=='undefined'?'../hd/'+d+'/'+p+'/'+w+'.jpg':'http://localhost:8779/hd?doc='+d+'&p='+p+'&w='+w;
+function openPage(d,p,r,t){$('#shT').textContent=r;$('#shS').textContent='Seite '+p;
+  const q=t?t.split(' ')[0]:'';
+  $('#shB').innerHTML=`<img class="pgimg" src="${ANLP}${d}/p${String(p).padStart(3,'0')}.jpg" alt="Seite ${p}" title="Antippen: in den Anlagen öffnen (vergrößern, suchen, blättern)" onerror="this.outerHTML='&lt;div class=pgmiss&gt;Diese Originalseite ist hier nicht dabei. Die Fundstelle oben stimmt trotzdem.&lt;/div&gt;'"><a class="open" href="anlagen.html?doc=${encodeURIComponent(d)}&p=${p}${q?'&q='+encodeURIComponent(q):''}" target="_blank">In den Anlagen öffnen – vergrößern, suchen ↗</a>`;
+  const toAnl=e=>{if(typeof Android==='undefined'){if(e.currentTarget.tagName!=='A')window.open($('#shB a.open').href,'_blank');return;}
+    e.preventDefault();try{Android.anl(d,p,q);}catch(x){}};
+  $('#shB a.open').addEventListener('click',toAnl);const im=$('#shB img.pgimg');if(im){im.style.cursor='zoom-in';im.addEventListener('click',toAnl);}
+  if(HDDOCS.has(d)&&im){const w=Math.min(1900,[900,1300,1900].find(s=>s>=im.parentElement.clientWidth*(devicePixelRatio||1))||1900);
+    const h=new Image();h.onload=()=>{if(im.isConnected)im.src=h.src;};h.src=hdUrl(d,p,w);}
+  $('#scrim').classList.add('on');$('#sheet').classList.add('on');}
+function closePage(){$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');}
+$('#shX').onclick=closePage;$('#scrim').onclick=closePage;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#sheet').classList.contains('on'))closePage();else if($('#chat').classList.contains('on'))closeChat();}});
+
+/* ================= Home ↔ Chat: die Karte wird zum Chat ================= */
+const SPRING='linear(0,.06 2%,.23 5%,.5 9.5%,.78 15%,.95 21%,1.03 27%,1.05 32%,1.04 38%,1.01 48%,.995 60%,1)';
+function rectIn(el){const p=$('#phone').getBoundingClientRect(),r=el.getBoundingClientRect();return{t:r.top-p.top,l:r.left-p.left,r:p.right-r.right,b:p.bottom-r.bottom,w:r.width,h:r.height,x:r.left-p.left,y:r.top-p.top};}
+let chatOpen=false;
+function openChat(fromAsk){if(chatOpen)return;chatOpen=true;const c=rectIn($('#hcard')),ch=$('#chat');ch.classList.add('on');
+  ch.animate([{clipPath:`inset(${c.t}px ${c.r}px ${c.b}px ${c.l}px round 28px)`},{clipPath:'inset(0px 0px 0px 0px round 52px)'}],{duration:700,easing:'cubic-bezier(.2,.9,.25,1)'});
+  $('#scHome').animate([{transform:'scale(1)',opacity:1},{transform:'scale(.93)',opacity:0}],{duration:500,easing:'cubic-bezier(.2,.9,.25,1)',fill:'forwards'});
+  const a=rectIn($('#hAv svg')),b=rectIn($('#cAv svg'));$('#cAv svg').animate([{transform:`translate(${a.x-b.x}px,${a.y-b.y}px) scale(${a.w/b.w})`,transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}],{duration:820,easing:SPRING});
+  [...ch.querySelectorAll('.chead>*:not(#cAv),.sugg,.inbar')].forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:520,delay:120+i*30,easing:'cubic-bezier(.2,.9,.25,1)',fill:'backwards'}));
+  if(!msgs.children.length&&!fromAsk)greet();setTimeout(()=>{if(!fromAsk)$('#inp').focus();},420);}
+function closeChat(){if(!chatOpen)return;chatOpen=false;const c=rectIn($('#hcard')),ch=$('#chat');
+  const an=ch.animate([{clipPath:'inset(0px 0px 0px 0px round 52px)'},{clipPath:`inset(${c.t}px ${c.r}px ${c.b}px ${c.l}px round 28px)`,opacity:.4}],{duration:520,easing:'cubic-bezier(.4,0,.2,1)'});
+  an.onfinish=()=>ch.classList.remove('on');
+  $('#scHome').animate([{transform:'scale(.93)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:650,easing:SPRING,fill:'forwards'});
+  const lastBot=[...msgs.querySelectorAll('.m.bot:not(.typing)')].pop();if(lastBot){$('#hLine').textContent='Wir waren gerade dabei – tipp drauf, dann machen wir weiter.';}}
+$('#hIn').onclick=()=>openChat(false);$('#cBack').onclick=closeChat;$('#homeBtn').onclick=closeChat;
+$('#cClear').onclick=()=>{if(busy)return;msgs.innerHTML='';ctx.last=ctx.quiz=ctx.more=null;greet();};
+function greet(){const h=hourNow();const g=h>=5&&h<11?'Guten Morgen':h>=11&&h<18?'Hallo':h>=18&&h<23?'Guten Abend':'Hallo';
+  const t=teaseDue()?teaseLine():null;
+  const p=botSay(`<p>${g}${NAME?', '+NAME:''}! Frag mich alles zu Signalen, Begriffen, Tasten, Arbeitsmitteln, der 408 und deinen Terminen – oder lass dich abfragen.</p>`,{short:true,mood:'happy',chips:t?[]:['Was steht morgen an?','Frag mich ab','Was kannst du?']});
+  /* ab und zu hinterher eine Stichelei – kurz Pause, dann zweifelnder Blick */
+  if(t){teaseMark();Promise.resolve(p).then(()=>new Promise(r=>setTimeout(r,900))).then(()=>{if(!busy)botSay(t[0],{mood:t[2],chips:t[1]});});}}
+
+/* Home: Begrüßung, wechselnde Tipps, Chips */
+(function(){const h=new Date().getHours();$('#hHello').textContent=(h<11?'Guten Morgen':h<18?'Hallo':'Guten Abend')+', '+NAME;
+  $('#hDate').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  const tips=['Zum Beispiel: „Was bedeutet Zs 1?“','Zum Beispiel: „Was macht die HAT?“','Zum Beispiel: „Wann trage ich ins Zugmeldebuch ein?“','Zum Beispiel: „Unterschied Hp 1 und Hp 2“','Oder: „Frag mich Signale ab“'];let ti=0;
+  const rot=$('#hRot');rot.textContent=tips[0];setInterval(()=>{rot.style.opacity=0;setTimeout(()=>{ti=(ti+1)%tips.length;rot.textContent=tips[ti];rot.style.opacity=1;},350);},4200);
+  $('#hChips').innerHTML=['Frag mich ab','Was ist ErsGT?','Wie geht’s?'].map(c=>`<button class="chip press" data-ask="${esc(c)}">${esc(c)}</button>`).join('');})();
+
+/* Testfragen in der Seitenleiste */
+const TESTS=['Hallo','Wie geht’s?','Was kannst du?','Was bedeutet Zs 1?','und nachts?','Wo steht das?','Hp 2','Unterschied Hp 1 und Hp 2','Was ist eine Zugstraße?','Was heißt Befo?','Fdl','Was macht die HAT?','Was ist ErsGT?','Was macht die Weichenhilfstaste?','Welche Tasten gibt es für Bahnübergänge?','Wann trage ich ins Zugmeldebuch ein?','Was gehört zur Schichtübernahme?','Befehl 12','Wo steht Räumungsprüfung?','Was ist eine Hilfssperre?','Warum?','Mehr dazu','Wie stelle ich das Ersatzsignal?','Rangierfahrt oder Zugfahrt?','Was passiert bei Netzausfall?','Frag mich Signale ab','Frag mich zum Zugmeldebuch ab','Frag mich Abkürzungen ab','Wie wird das Wetter morgen?','Danke','Erzähl einen Witz'];
+$('#tests').innerHTML=TESTS.map(t=>`<button class="ask" data-ask="${esc(t)}">${esc(t)}</button>`).join('');
+
+/* ================= App-Modus: Brücke zur Android-App =================
+   appOpen(kontext, frage): Kontext = die Frage, bei der man in der App gerade ist (oder null), frage = gleich stellen
+   appInsets(oben, unten): Platz für Statusleiste und Navigationsleiste
+   appBack(): Zurück-Taste – schließt erst die Originalseite, sonst false (dann schließt die App den Helfer) */
+let APPCTX=null,ctxKey='';
+function ctxChip(t){const c=APPCTX;if(!c)return null;
+  if(t==='Lösung zeigen'&&c.a)return()=>botSay(`<p>Die richtige Antwort:</p><div class="wl" style="white-space:normal">${esc(c.a)}</div>`,{short:true,mood:'happy',chips:c.ref?['Wo steht das in der Richtlinie?']:[]});
+  if(t==='Anders erklärt'&&c.ex)return()=>botSay(`<p>${esc(c.ex)}</p>`,{short:true,chips:c.mn?['Eselsbrücke']:[]});
+  if(t==='Eselsbrücke'&&c.mn)return()=>botSay(`<p><b>Eselsbrücke:</b> ${esc(c.mn)}</p>`,{short:true,mood:'happy'});
+  if(t==='Wo steht das in der Richtlinie?'&&c.ref)return()=>handle(c.ref);
+  return null;}
+if(APP){chatOpen=true;$('#chat').classList.add('on');
+  window.appInsets=(t,b)=>{const s=document.documentElement.style;s.setProperty('--top',t+'px');s.setProperty('--bot',b+'px');};
+  window.appBack=()=>{if($('#sheet').classList.contains('on')){closePage();return true;}return false;};
+  window.appOpen=(c,q)=>{APPCTX=c&&c.q?c:null;if(busy)return;
+    const k=APPCTX?APPCTX.kind+'|'+APPCTX.q:'';
+    if(q){ask(q);}
+    else if(APPCTX&&k!==ctxKey){const ch=APPCTX.a?['Lösung zeigen']:['Erklär mir '+APPCTX.q];if(APPCTX.ex)ch.push('Anders erklärt');if(APPCTX.mn)ch.push('Eselsbrücke');if(APPCTX.ref)ch.push('Wo steht das in der Richtlinie?');
+      botSay(`<div class="lbl" style="margin-top:0">Du bist gerade bei · ${esc(APPCTX.kind)}</div><p><b>${esc(APPCTX.q)}</b></p><p>Wobei soll ich helfen? Du kannst mich auch einfach etwas fragen.</p>`,{mood:'listen',chips:ch});}
+    else if(!msgs.children.length)greet();
+    ctxKey=k;};
+  /* im Blatt: zuklappen statt zurück */
+  $('#cBack').innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>';$('#cBack').setAttribute('aria-label','Zuklappen');
+  $('#cBack').onclick=()=>{try{Android.close();}catch(e){if(parent!==window)parent.postMessage('close','*');}};
+  if(typeof Android==='undefined'&&parent===window)appOpen(null,QS.get('ask')||'');   /* im Browser zum Ausprobieren: helfer.html?app=1 */
+}
+
+/* Hell / Dunkel */
+$('#themeBtn').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'':'dark';};
+</script>
+</body>
+</html>

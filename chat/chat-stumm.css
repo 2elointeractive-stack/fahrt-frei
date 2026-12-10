@@ -1,0 +1,13 @@
+/* Stummschalten: Kopf mit Symbol, Auswahl wie die übrigen Listen */
+.mu-head{display:flex;align-items:center;gap:12px;margin:2px 0 6px}
+.mu-head .stitle{margin:0}
+.mu-ic{width:44px;height:44px;border-radius:14px;flex:none;display:grid;place-items:center;
+  background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
+  box-shadow:inset 1px 1px 0 rgba(255,255,255,.28),inset -1px -1px 0 rgba(255,255,255,.08)}
+.mu-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.mu-who{font-size:13px;opacity:.65;margin-top:2px}
+.mu-o .tx span{font-variant-numeric:tabular-nums}
+/* Glocke beim Öffnen: kurzes, ruhiges Ausschwingen */
+#sh.on .mu-ic svg{animation:mu-sw .9s cubic-bezier(.2,.9,.25,1) both;transform-origin:50% 15%}
+@keyframes mu-sw{0%{transform:rotate(0)}25%{transform:rotate(-12deg)}55%{transform:rotate(7deg)}80%{transform:rotate(-3deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){#sh.on .mu-ic svg{animation:none}}

@@ -1,0 +1,192 @@
+/* Kontakte – ruhig, flach, Liquid Glass */
+.ksg{margin:10px 0 16px}
+.kin{animation:l3in .55s cubic-bezier(.2,.9,.25,1) backwards;animation-delay:calc(var(--i,0) * 45ms)}
+#kBody.still .kin{animation:none}
+
+/* ---------- Bewegung ---------- */
+/* Tab-Wechsel: alter Inhalt weicht aus, neuer gleitet aus der Tab-Richtung herein (Feder) */
+#kBody{transition:opacity .15s,transform .15s ease-in}
+#kBody.leave{opacity:0;transform:translateX(var(--dx))}
+#kBody.slide .kin{animation-name:kslide;animation-duration:.6s;animation-timing-function:cubic-bezier(.2,.9,.25,1.08)}
+@keyframes kslide{from{opacity:0;transform:translateX(var(--dx,30px))}}
+
+/* QR: Punkte als Welle von der Mitte, Ecken rasten mit Nachfedern ein */
+.qbox .m{transform-box:fill-box;transform-origin:center;animation:qm .5s cubic-bezier(.2,.9,.25,1.4) backwards;animation-delay:calc(var(--d) + 120ms)}
+@keyframes qm{from{transform:scale(0);opacity:0}}
+.qbox .fd{transform-box:fill-box;transform-origin:center;animation:qf .7s cubic-bezier(.2,.9,.25,1.25) backwards .05s}
+@keyframes qf{from{transform:scale(.6);opacity:0}}
+#kBody.still .qbox .m,#kBody.still .qbox .fd{animation:none}
+.kpass{animation-duration:.7s!important}
+.kpass .qbox{animation:qbox .8s cubic-bezier(.2,.9,.25,1.15) backwards .04s}
+@keyframes qbox{from{transform:scale(.88) rotate(-2deg);opacity:0}}
+
+/* Kopieren: kurzer Federstoß, Symbol wird zum Haken */
+.kcode.done{animation:kbump .5s cubic-bezier(.2,.9,.25,1.4);color:var(--accent)}
+@keyframes kbump{40%{transform:scale(1.07)}}
+.okic{stroke:var(--accent)!important;stroke-dasharray:24;stroke-dashoffset:24;animation:kdraw .35s .05s ease-out forwards}
+.kpill .okic,.kpill.sent svg{stroke:currentColor!important}
+@keyframes kdraw{to{stroke-dashoffset:0}}
+.kpill.sent{background:rgba(52,199,123,.16);color:#34c77b;box-shadow:inset 0 0 0 1px rgba(52,199,123,.35)}
+
+/* Code-Kästchen: jedes Zeichen springt hinein; passt der Code, laufen sie nacheinander in Akzentfarbe */
+.kotp .bx i.pop{animation:kpop .42s cubic-bezier(.2,.9,.25,1.5)}
+@keyframes kpop{from{transform:scale(.55) translateY(6px)}}
+.kotp .bx.ok i{background:rgba(var(--accent-rgb),.18);box-shadow:inset 0 0 0 1.5px rgba(var(--accent-rgb),.65);color:var(--text);
+  transition-delay:calc(var(--k,0) * 45ms);animation:kok .5s cubic-bezier(.2,.9,.25,1.4) backwards;animation-delay:calc(var(--k,0) * 45ms)}
+.kotp .bx i:nth-child(2){--k:1}.kotp .bx i:nth-child(3){--k:2}.kotp .bx i:nth-child(4){--k:3}.kotp .bx i:nth-child(5){--k:4}.kotp .bx i:nth-child(6){--k:5}
+@keyframes kok{40%{transform:translateY(-4px) scale(1.06)}}
+.khit{animation:khit .65s cubic-bezier(.2,.9,.25,1.15) backwards .2s!important}
+@keyframes khit{from{opacity:0;transform:translateY(14px) scale(.96)}}
+
+/* Sucher: Ecken atmen leicht (nur transform) */
+.kscan .vf i{will-change:transform;animation:kbreath 2.2s ease-in-out infinite alternate}
+.kscan .vf i:nth-child(1){--x:-2px;--y:-2px}.kscan .vf i:nth-child(2){--x:2px;--y:-2px}.kscan .vf i:nth-child(3){--x:-2px;--y:2px}.kscan .vf i:nth-child(4){--x:2px;--y:2px}
+@keyframes kbreath{to{transform:translate(var(--x),var(--y))}}
+
+/* Erledigt-Haken zeichnet sich */
+.kdone .ck .draw{stroke-dasharray:24;stroke-dashoffset:24;animation:kdraw .45s .3s cubic-bezier(.4,0,.2,1) forwards}
+
+/* Zeilen klappen weich zu statt zu springen */
+.kr.fold,.ko.fold{overflow:hidden;padding-top:0;padding-bottom:0;transition:height .4s cubic-bezier(.4,0,.2,1),padding .4s cubic-bezier(.4,0,.2,1),opacity .25s;opacity:0}
+.kreq.fold{transition:opacity .3s,transform .4s;opacity:0;transform:scale(.98)}
+.kr.acc{background:linear-gradient(90deg,rgba(var(--accent-rgb),.16),rgba(var(--accent-rgb),.03))}
+.kr.acc .kb{transition:transform .4s cubic-bezier(.4,0,.2,1),opacity .3s;opacity:0;transform:scale(.4)}
+.kr.acc .kb.yes{opacity:1;transform:scale(1.08)}
+.kr .tx .ok{color:var(--accent)!important;font-weight:650;animation:l3in .4s cubic-bezier(.2,.9,.25,1) backwards}
+.kr .kav .av{transition:transform .5s cubic-bezier(.2,.9,.25,1.4)}
+.kr.acc .kav .av{transform:scale(1.08)}
+
+/* Leer-Grafik: Kreise fächern sich einmal mit Nachfedern auf */
+.kempty .c1{animation:kfan1 .8s cubic-bezier(.2,.9,.25,1.3) backwards .1s}
+.kempty .c3{animation:kfan3 .8s cubic-bezier(.2,.9,.25,1.3) backwards .1s}
+.kempty .c2{animation:qbox .7s cubic-bezier(.2,.9,.25,1.3) backwards}
+.kempty .pl{animation:kpop .5s cubic-bezier(.2,.9,.25,1.6) backwards .45s}
+@keyframes kfan1{from{transform:translateX(42px) scale(.7);opacity:0}}
+@keyframes kfan3{from{transform:translateX(-42px) scale(.7);opacity:0}}
+#l3body.still .kempty *{animation:none}
+.khint{margin:12px 4px 0;font-size:12.5px;line-height:1.5;color:var(--faint);text-align:center}
+.khint.bad{color:#e25555}
+
+/* Pillen-Knöpfe mit Icon */
+.kpills{display:flex;justify-content:center;margin-top:14px}
+.kpill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:22px;font-size:14.5px;font-weight:650;
+  background:rgba(var(--fg),.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px rgba(var(--fg),.1);transition:transform .5s var(--spring)}
+.kpill.pri{background:var(--accent-grad);color:var(--on-accent);box-shadow:0 10px 24px -10px rgba(var(--accent-rgb),.75),inset 0 1px 0 rgba(255,255,255,.35)}
+.kpill svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.kpill:active{transform:scale(1.05)}
+.klink{display:block;margin:10px auto 0;font-size:13px;font-weight:600;color:var(--accent);padding:6px 10px}
+
+/* Mein Code als Karte (wie ein Ausweis) */
+.kpass{position:relative;border-radius:26px;padding:16px 16px 14px;overflow:hidden;
+  background:linear-gradient(165deg,rgba(var(--accent-rgb),.26),rgba(var(--accent-rgb),.06) 48%,rgba(var(--fg),.03));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(var(--fg),.1),inset -1px -1px 0 rgba(255,255,255,.06),0 18px 40px -22px rgba(0,0,0,.7)}
+.kpass::before{content:"";position:absolute;inset:0 0 55% 0;background:linear-gradient(180deg,rgba(255,255,255,.08),transparent);pointer-events:none}
+.kp-top{display:flex;align-items:center;gap:11px;position:relative}
+.kp-top .tx b{display:block;font-size:15.5px}
+.kp-top .tx span{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.kpass .qbox{width:196px;height:196px;margin:16px auto 0;padding:13px;border-radius:22px;background:#f5f7fb;position:relative;
+  box-shadow:0 14px 30px -16px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,255,255,.7)}
+.kpass .qbox svg{width:100%;height:100%;display:block}
+.kcode{display:flex;align-items:center;justify-content:center;gap:7px;margin:14px auto 0;padding:8px 14px;border-radius:14px;
+  font:700 19px/1 ui-monospace,"SF Mono",Consolas,monospace;letter-spacing:.1em;color:var(--text);background:rgba(var(--fg),.06);transition:transform .5s var(--spring)}
+.kcode .pf{color:var(--faint)}
+.kcode i{font-style:normal;color:var(--faint);letter-spacing:0}
+.kcode svg{width:16px;height:16px;fill:none;stroke:var(--muted);stroke-width:2;margin-left:4px}
+.kcode:active{transform:scale(1.05)}
+
+/* Scannen: Sucher mit Ecken und laufender Linie */
+.kscan{display:flex;flex-direction:column;align-items:center;width:100%;border-radius:24px;padding:20px 18px 18px;text-align:center;
+  background:rgba(var(--fg),.05);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px rgba(var(--fg),.09);transition:transform .5s var(--spring)}
+.kscan:active{transform:scale(1.02)}
+.kscan .vf{width:92px;height:92px;position:relative;margin-bottom:14px;border-radius:18px;background:rgba(var(--accent-rgb),.07)}
+.kscan .vf i{position:absolute;width:24px;height:24px;border:3px solid var(--accent);border-radius:3px}
+.kscan .vf i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-top-left-radius:14px}
+.kscan .vf i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-top-right-radius:14px}
+.kscan .vf i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-bottom-left-radius:14px}
+.kscan .vf i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-bottom-right-radius:14px}
+.kscan .vf .ln{position:absolute;left:14px;right:14px;top:16px;height:2px;border-radius:1px;background:var(--accent);opacity:.8;
+  box-shadow:0 0 10px rgba(var(--accent-rgb),.8);will-change:transform;animation:kscan 2.2s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes kscan{to{transform:translateY(58px)}}
+.kscan b{font-size:16px}
+.kscan>span:last-child{font-size:12.5px;color:var(--muted);margin-top:4px}
+.pane.left .kscan .ln,.pane.right .kscan .ln{animation-play-state:paused}
+
+.kor{display:flex;align-items:center;gap:12px;margin:20px 6px 12px;font-size:12px;color:var(--faint);font-weight:600}
+.kor::before,.kor::after{content:"";flex:1;height:1px;background:rgba(var(--fg),.1)}
+
+/* Code in Kästchen */
+.kotp{display:flex;align-items:center;gap:10px;position:relative;justify-content:center;cursor:text}
+.kotp .pf{font:700 18px ui-monospace,Consolas,monospace;color:var(--faint);letter-spacing:.06em}
+.kotp .bx{display:flex;gap:6px}
+.kotp .bx i{width:38px;height:48px;border-radius:12px;display:grid;place-items:center;font:700 20px ui-monospace,Consolas,monospace;font-style:normal;
+  background:rgba(var(--fg),.06);box-shadow:inset 0 0 0 1px rgba(var(--fg),.12);transition:box-shadow .25s,transform .45s var(--spring),background .25s}
+.kotp .bx i.gap{margin-left:10px}
+.kotp .bx i.full{background:rgba(var(--fg),.09);transform:translateY(-1px)}
+.kotp .bx.f i.on{box-shadow:inset 0 0 0 2px rgba(var(--accent-rgb),.75)}
+.kotp .bx.bad i{box-shadow:inset 0 0 0 1.5px rgba(226,85,85,.7);animation:kshake .4s}
+@keyframes kshake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.kotp input{position:absolute;inset:0;opacity:0;font-size:16px;width:100%;border:0;background:none;color:transparent;caret-color:transparent}
+
+.khit{display:flex;align-items:center;gap:12px;border-radius:20px;padding:12px 12px 12px 14px;margin-top:16px;
+  background:rgba(var(--accent-rgb),.1);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.25),inset 0 1px 0 rgba(255,255,255,.12)}
+.khit .tx{flex:1;min-width:0}.khit .tx b{display:block;font-size:15.5px}.khit .tx span{font-size:12.5px;color:var(--muted)}
+.khit .kpill{height:38px;padding:0 14px;font-size:13.5px}
+
+/* E-Mail */
+.kmail{display:flex;align-items:center;gap:10px;height:52px;border-radius:16px;padding:0 14px;background:rgba(var(--fg),.06);box-shadow:inset 0 0 0 1px rgba(var(--fg),.12);transition:box-shadow .3s}
+.kmail:focus-within{box-shadow:inset 0 0 0 2px rgba(var(--accent-rgb),.6)}
+.kmail .ic svg{width:20px;height:20px;fill:none;stroke:var(--faint);stroke-width:1.8;display:block}
+.kmail input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:16px}
+.kmail input::placeholder{color:var(--faint)}
+.knote{display:flex;gap:10px;align-items:flex-start;margin:16px 4px 0;font-size:12.5px;line-height:1.5;color:var(--faint)}
+.knote svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+
+.kdone{text-align:center;padding-top:10px}
+.kdone .ck{width:62px;height:62px;border-radius:31px;display:inline-grid;place-items:center;background:var(--accent-grad);color:var(--on-accent);
+  box-shadow:0 12px 28px -12px rgba(var(--accent-rgb),.8);animation:pop .5s var(--spring) backwards}
+.kdone .ck svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* Gesendete Anfragen */
+.kout{border-radius:20px;padding:4px 0}
+.ko{display:flex;align-items:center;gap:12px;padding:9px 10px 9px 14px;position:relative}
+.ko+.ko::before{content:"";position:absolute;left:64px;right:12px;top:0;height:1px;background:rgba(var(--fg),.08)}
+.ko .tx{flex:1;min-width:0}.ko .tx b{display:block;font-size:14.5px}
+.ko .tx span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:2px}
+.wt{width:6px;height:6px;border-radius:50%;background:#e7a64a;display:inline-block;flex:none}
+.kx{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;flex:none;color:var(--muted);background:rgba(var(--fg),.06)}
+.kx svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+
+/* Anfragen in der Übersicht: eine Glasfläche, runde Knöpfe rechts */
+.kreq{margin-bottom:18px}
+.kreqs{border-radius:22px;padding:4px 0}
+.kr{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;position:relative;transition:transform .3s ease-in,opacity .3s,background .35s}
+.kr+.kr::before{content:"";position:absolute;left:74px;right:12px;top:0;height:1px;background:rgba(var(--fg),.08)}
+.kr.out{transform:translateX(-40px);opacity:0}
+.kr .kav{position:relative;flex:none;border-radius:50%}
+.kr .via{position:absolute;right:-3px;bottom:-3px;width:22px;height:22px;border-radius:11px;display:grid;place-items:center;
+  background:var(--sheet,#1d2540);box-shadow:0 0 0 2px var(--bg),inset 0 0 0 1px rgba(var(--fg),.14);color:var(--accent)}
+.kr .via svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.kr .tx{flex:1;min-width:0}
+.kr .tx b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kr .tx span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;flex:none;transition:transform .5s var(--spring)}
+.kb svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.kb.no{color:var(--muted);background:rgba(var(--fg),.07);box-shadow:inset 0 0 0 1px rgba(var(--fg),.1)}
+.kb.yes{color:var(--on-accent);background:var(--accent-grad);box-shadow:0 8px 18px -8px rgba(var(--accent-rgb),.8),inset 0 1px 0 rgba(255,255,255,.35)}
+.kb:active{transform:scale(1.08)}
+
+/* Leer: kleine Grafik aus Glas-Kreisen */
+.kempty{border-radius:24px;padding:22px 18px 18px;margin-bottom:18px;text-align:center}
+.kempty .art{position:relative;height:66px;width:150px;margin:0 auto 14px}
+.kempty .c{position:absolute;top:6px;width:54px;height:54px;border-radius:50%;
+  background:linear-gradient(135deg,rgba(var(--fg),.16),rgba(var(--fg),.04));box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(var(--fg),.1)}
+.kempty .c1{left:6px;opacity:.7}.kempty .c3{right:6px;opacity:.7}
+.kempty .c2{left:48px;top:0;width:auto;height:auto;padding:3px;z-index:1;box-shadow:0 10px 22px -10px rgba(0,0,0,.6),inset 0 0 0 1px rgba(var(--fg),.2)}
+.kempty .c2 .av{display:grid}
+.kempty .pl{position:absolute;left:88px;top:40px;z-index:2;width:26px;height:26px;border-radius:13px;display:grid;place-items:center;
+  background:var(--accent-grad);color:var(--on-accent);box-shadow:0 0 0 3px var(--bg)}
+.kempty .pl svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.kempty>b{display:block;font-size:17px}
+.kempty>span{display:block;font-size:13px;color:var(--muted);line-height:1.5;margin:6px auto 0;max-width:290px}
+.kempty .kact{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.kempty .kwait{display:inline-flex;align-items:center;gap:7px;margin-top:14px;font-size:12.5px;color:var(--muted);font-weight:600}

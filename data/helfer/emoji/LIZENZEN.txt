@@ -1,0 +1,5 @@
+Emojis in Fahrt frei
+====================
+Noto Emoji (still): Copyright Google LLC, SIL Open Font License 1.1 – https://github.com/googlefonts/noto-emoji
+Noto Emoji Animation: Google LLC, CC BY 4.0 – https://googlefonts.github.io/noto-emoji-animation/
+Lottie-Player (lottie-web): Airbnb, MIT-Lizenz – https://github.com/airbnb/lottie-web

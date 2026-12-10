@@ -1,0 +1,54 @@
+/* Chat v4 – Feinschliff aus der Vorschau chat-neu.html */
+/* Art der Gruppe als Abzeichen; langer Name bekommt „…“, das Abzeichen bleibt ganz */
+.gcard .r1 b:has(.tg4){display:flex;align-items:center;gap:7px;min-width:0}
+.gcard .r1 .nm4{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tg4{flex:none;font-size:10px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:7px;background:rgba(var(--fg),.09);color:var(--muted)}
+
+/* „lernt gerade“: farbiger Ring, der sich langsam dreht (nur transform – kein Neumalen) */
+.l3now .ring.lrn{overflow:hidden;background:none}
+.l3now .ring.lrn::before{content:"";position:absolute;inset:-30%;background:conic-gradient(#a98bf2,rgba(var(--accent-rgb),1),#34c77b,#a98bf2);will-change:transform;animation:rg4 6s linear infinite}
+.l3now .ring.lrn>.av{position:relative}
+@keyframes rg4{to{transform:rotate(1turn)}}
+
+/* Rollen: kleiner flacher Chip mit Symbol in eigener Farbe (Vorschau rollen-neu.html) */
+.ro4{--c:#9aa6bd;display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 6px 0 4px;border-radius:10px;font-size:10px;font-weight:750;letter-spacing:.03em;color:var(--c);
+  background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent);vertical-align:1px;flex:none;white-space:nowrap;font-style:normal}
+.ro4 svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ro4.only{width:19px;padding:0;justify-content:center}
+.ro4.l{--c:#7cc4ff}.ro4.ks{--c:#f2ad83}.ro4.admin{--c:#a98bf2}.ro4.material{--c:#ffd166}.ro4.pate{--c:#34c77b}.ro4.clown{--c:#ff8fb8}.ro4.neu{--c:#9aa6bd}
+[data-theme="light"] .ro4.l{--c:#2f7fd0}[data-theme="light"] .ro4.ks{--c:#c9683a}[data-theme="light"] .ro4.admin{--c:#6c4fd0}
+[data-theme="light"] .ro4.material{--c:#a87b00}[data-theme="light"] .ro4.pate{--c:#1f9c5c}[data-theme="light"] .ro4.clown{--c:#d0457a}[data-theme="light"] .ro4.neu{--c:#66728a}
+.m .from .ro4{margin-left:6px}
+/* .cbody ist eine Flex-Spalte: neu eingefügte Blöcke dürfen nicht gestaucht werden (Fehler 09.12.: Mitgliederzeilen abgeschnitten) */
+.cbody>.group,.cbody>.section,.cbody>.prog4,.cbody>.ann4w{flex:none}
+.mem .tx b{display:flex;align-items:center;gap:6px;min-width:0}
+.mem .tx b .nm4{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cur4{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.ro4i{--c:#9aa6bd;color:var(--c)!important;background:color-mix(in srgb,var(--c) 15%,transparent)!important}
+.row .ic.ro4i svg{stroke:currentColor!important;fill:none!important}
+.ro4i.admin{--c:#a98bf2}.ro4i.material{--c:#e0b23c}.ro4i.pate{--c:#34c77b}.ro4i.clown{--c:#ff8fb8}
+
+/* Ansage: hervorgehobene Karte über die ganze Breite */
+.m.ann4w{display:block;margin:12px 0 6px}
+.ann4{padding:11px 13px;border-radius:18px;border-left:3px solid #f2ad83}
+.ann4 .h{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:#f2ad83}
+[data-theme="light"] .ann4 .h{color:#c9683a}
+.ann4 .h svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex:none}
+.ann4 p{margin:6px 0 0;font-size:var(--fs,14.5px);line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.ann4 small{display:block;margin-top:6px;font-size:11.5px;color:var(--faint)}
+
+/* Kartenstapel: Knöpfe in der Karte */
+.deckm .kc.mini .bar.in4{margin-top:11px}
+.deckm .kc.mini .bar.in4 button{background:rgba(var(--fg),.07);box-shadow:none}
+.deckm .kc.mini .bar.in4 .ds{background:rgba(var(--accent-rgb),.15)}
+.deckm .kc.mini .bar.in4 .ds.done{background:rgba(52,199,123,.16)}
+
+/* Gruppeninfo: Fortschritt der geteilten Karten */
+.prog4{border-radius:20px;padding:13px 15px;margin-bottom:12px}
+.prog4 .t{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+.prog4 .t span{color:var(--muted)}
+.bar4{height:7px;border-radius:4px;background:rgba(var(--fg),.08);margin-top:10px;overflow:hidden}
+.bar4 i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent-grad);transition:width 1s cubic-bezier(.2,.9,.25,1)}
+.mem.lrn4 .tx>span{color:#a98bf2;font-weight:600}
+
+@media (prefers-reduced-motion:reduce){.l3now .ring.lrn::before{animation:none}}

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fahrt frei – Anlagen (Vorschau)</title>
+<link rel="stylesheet" href="noto.css">
+<style>
+:root{
+  --ease-in:cubic-bezier(.2,.9,.25,1);
+  --spring:linear(0,.06 2%,.23 5%,.5 9.5%,.78 15%,.95 21%,1.03 27%,1.05 32%,1.04 38%,1.01 48%,.995 60%,1);
+  --page:#dfe5ee;--bg:#eef2f8;--blob1:rgba(120,160,255,.42);--blob2:rgba(100,214,180,.36);--blob3:rgba(255,196,150,.34);
+  --text:#15213a;--muted:rgba(21,33,58,.64);--faint:rgba(21,33,58,.42);--fg:21,33,58;
+  --g-top:rgba(255,255,255,.74);--g-bot:rgba(255,255,255,.46);
+  --edge1:rgba(255,255,255,1);--edge2:rgba(255,255,255,.25);--edge3:rgba(21,33,58,.05);--edge4:rgba(255,255,255,.8);
+  --shadow:0 10px 30px rgba(30,50,90,.12);
+  --accent:#3d6ff5;--accent-rgb:61,111,245;--on-accent:#fff;--accent-grad:linear-gradient(180deg,#5b8cff,#3d6ff5);
+  --sheet:rgba(248,250,255,.96);--frame:#1d222c;--frame2:#3a4252;--notes:#2b3650;--notes-muted:rgba(43,54,80,.7);
+  --mark:rgba(255,196,0,.45);--book:#a0661a;--book-rgb:160,102,26;
+}
+[data-theme="dark"]{
+  --page:#060a12;--bg:#0a1120;--blob1:rgba(64,120,255,.38);--blob2:rgba(30,190,160,.24);--blob3:rgba(120,80,220,.22);
+  --text:#eef2f7;--muted:rgba(238,242,247,.64);--faint:rgba(238,242,247,.40);--fg:238,242,247;
+  --g-top:rgba(255,255,255,.12);--g-bot:rgba(255,255,255,.05);
+  --edge1:rgba(255,255,255,.6);--edge2:rgba(255,255,255,.07);--edge3:rgba(255,255,255,.04);--edge4:rgba(255,255,255,.38);
+  --shadow:0 10px 30px rgba(0,0,0,.25);--accent:#7cc4ff;--accent-rgb:124,196,255;--on-accent:#06203a;--accent-grad:linear-gradient(180deg,#8fd0ff,#58aef5);
+  --sheet:rgba(24,32,50,.97);--frame:#141922;--frame2:#2b3242;--notes:#eef2f7;--notes-muted:rgba(238,242,247,.62);
+  --mark:rgba(255,200,60,.35);--book:#f0b45c;--book-rgb:240,180,92;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:var(--page);color:var(--text);font-family:"NotoEmo","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:48px;min-height:100vh;padding:24px 16px;transition:background .5s}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input{font:inherit;color:var(--text)}
+.notes{max-width:300px;color:var(--notes-muted);font-size:14px;line-height:1.55}
+.notes h1{color:var(--notes);font-size:22px;margin:0 0 4px}
+.notes h2{color:var(--notes);font-size:13px;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.06em}
+.notes ul{margin:0;padding-left:18px}
+.ctl{display:flex;gap:6px;flex-wrap:wrap}
+.ctl button{height:32px;padding:0 12px;border-radius:10px;font-size:13px;color:var(--notes);background:rgba(var(--fg),.07);box-shadow:inset 0 0 0 1px rgba(var(--fg),.13)}
+@media (max-width:900px){body{flex-direction:column}.notes{order:2}}
+
+.phone{position:relative;width:390px;height:820px;border-radius:52px;overflow:hidden;overflow:clip;background:var(--bg);flex:none;
+  box-shadow:0 0 0 10px var(--frame),0 0 0 11px var(--frame2),0 40px 100px rgba(0,0,0,.35);transition:background .5s}
+.phone-bg{position:absolute;inset:0;background:radial-gradient(420px 320px at 8% 0%,var(--blob1),transparent 70%),radial-gradient(380px 360px at 105% 55%,var(--blob2),transparent 70%),radial-gradient(360px 300px at 0% 100%,var(--blob3),transparent 70%)}
+.statusbar{position:absolute;top:0;left:0;right:0;height:44px;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0;font-size:14px;font-weight:600;z-index:30;pointer-events:none}
+
+.glass{position:relative;border-radius:22px;background:linear-gradient(180deg,var(--g-top),var(--g-bot));-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);box-shadow:var(--shadow)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(135deg,var(--edge1),var(--edge2) 32%,var(--edge3) 66%,var(--edge4));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.glass::after{content:"";position:absolute;left:0;right:0;top:0;height:46%;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;background:linear-gradient(180deg,rgba(255,255,255,.12),transparent);pointer-events:none}
+.press{transition:transform .55s var(--spring)}
+.press:active{transform:scale(1.04);transition:transform .12s ease-out}
+
+.screen{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:58px 18px 60px;scrollbar-width:none;transition:transform .6s var(--spring),opacity .4s}
+.screen::-webkit-scrollbar{display:none}
+.screen.away{transform:translateX(-24%);opacity:0;pointer-events:none}
+.screen.later{transform:translateX(100%);opacity:0;pointer-events:none}
+.st{animation:rise .7s var(--ease-in) backwards;animation-delay:calc(var(--i,0) * 35ms)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.title{font-size:30px;font-weight:700;letter-spacing:-.02em;margin:2px 2px 14px}
+.sub{font-size:13px;color:var(--muted);margin:-8px 2px 14px;line-height:1.45}
+.section{font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:22px 4px 10px}
+.back{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:600;margin-bottom:10px}
+
+.search{display:flex;align-items:center;gap:8px;height:46px;padding:0 14px;border-radius:15px;margin-bottom:6px}
+.search input{flex:1;border:0;background:none;outline:none;font-size:15px;min-width:0}
+.search svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2;flex:none}
+.search .x{width:24px;height:24px;border-radius:12px;display:none;place-items:center;background:rgba(var(--fg),.1);font-size:13px;color:var(--muted)}
+.search.has .x{display:grid}
+
+.group{border-radius:20px;padding:4px 0;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;text-align:left;position:relative}
+.row+.row::before{content:"";position:absolute;left:62px;right:0;top:0;height:1px;background:rgba(var(--fg),.08)}
+.row .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;font-size:13px;font-weight:700;color:var(--on-accent);background:var(--accent-grad);letter-spacing:-.02em}
+.row .ic.u{background:linear-gradient(180deg,#3fc79a,#17a072);color:#fff}
+.row .ic.b{background:linear-gradient(180deg,#e7a64a,#b8741c);color:#fff}
+.row .ic.o{background:linear-gradient(180deg,#8f86f0,#5d52c9);color:#fff;font-size:11px}
+.row .ic.m{background:none;color:var(--accent);border:1.5px dashed currentColor;font-size:20px;font-weight:500}
+.row .ic.g{background:linear-gradient(180deg,#9aa6bd,#6d7a93);color:#fff}
+.row .tx{flex:1;min-width:0}
+.row .tx b{display:block;font-size:14.5px;font-weight:600;line-height:1.25}
+.row .tx span{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.3}
+.row .chev{color:var(--faint);font-size:20px;flex:none}
+.row .tog{width:46px;height:28px;border-radius:14px;background:rgba(var(--fg),.15);position:relative;flex:none}
+.row .tog::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.tag{display:inline-block;font-size:11px;font-weight:650;padding:3px 8px;border-radius:8px;background:rgba(var(--book-rgb),.15);color:var(--book);margin-top:5px}
+
+/* Treffer */
+.hits{display:flex;flex-direction:column;gap:8px}
+.hit{border-radius:16px;padding:11px 14px;text-align:left;width:100%}
+.hit .wo{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-bottom:3px}
+.hit .wo b{color:var(--text);font-weight:650}
+.hit .sn{font-size:13.5px;line-height:1.45}
+mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px;margin:0 -2px}
+.count{font-size:12.5px;color:var(--muted);margin:10px 4px 8px}
+.filt{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -18px 8px;padding:0 18px}
+.filt::-webkit-scrollbar{display:none}
+.filt button{flex:none;height:30px;padding:0 11px;border-radius:10px;font-size:12.5px;font-weight:600;color:var(--muted);background:rgba(var(--fg),.06);transition:background .3s,color .3s}
+.filt button.on{background:rgba(var(--accent-rgb),.16);color:var(--accent)}
+.empty{font-size:14px;color:var(--muted);text-align:center;padding:30px 10px;line-height:1.5}
+
+/* Dokument */
+.dochead{border-radius:22px;padding:16px;margin-bottom:12px}
+.dochead h2{margin:0;font-size:21px;letter-spacing:-.01em;line-height:1.2}
+.dochead p{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.45}
+.toc{border-radius:20px;padding:4px 0}
+.ti{display:flex;align-items:baseline;gap:10px;width:100%;padding:10px 14px;text-align:left;font-size:14px;line-height:1.35}
+.ti+.ti{box-shadow:inset 0 1px 0 rgba(var(--fg),.07)}
+.ti .p{margin-left:auto;font-size:12px;color:var(--faint);flex:none;font-variant-numeric:tabular-nums}
+.ti.d1{padding-left:28px;font-size:13.5px;color:var(--muted)}
+.ti.d2,.ti.d3{padding-left:42px;font-size:13px;color:var(--muted)}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.th{border-radius:14px;padding:6px 6px 4px;text-align:center;font-size:11.5px;color:var(--muted)}
+.th .paper{aspect-ratio:.707;border-radius:8px;overflow:hidden;background:#fff;margin-bottom:4px;box-shadow:inset 0 0 0 1px rgba(21,33,58,.06)}
+.th img{width:100%;height:100%;object-fit:cover;object-position:top}
+
+/* Seitenblatt */
+.scrim{position:absolute;inset:0;background:rgba(10,16,30,.3);opacity:0;pointer-events:none;transition:opacity .4s;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:94%;z-index:41;border-radius:30px 30px 0 0;background:var(--sheet);
+  -webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);transform:translateY(105%);transition:transform .62s var(--spring);
+  box-shadow:0 -10px 40px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.sheet.on{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:rgba(var(--fg),.22);margin:9px auto 0;flex:none}
+.shead{display:flex;align-items:center;gap:8px;padding:10px 14px 6px;flex:none}
+.shead .tt{flex:1;min-width:0}
+.shead .tt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shead .tt span{font-size:12.5px;color:var(--muted)}
+.rbtn{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;flex:none}
+.rbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rbtn[disabled]{opacity:.3}
+.seg{position:relative;display:flex;padding:4px;border-radius:14px;margin:2px 14px 8px;background:rgba(var(--fg),.06);flex:none}
+.seg button{position:relative;z-index:1;flex:1;height:32px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--muted);transition:color .3s}
+.seg button.on{color:var(--text)}
+.lens{position:absolute;top:4px;height:32px;border-radius:10px;z-index:0;background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(255,255,255,.55));
+  box-shadow:0 4px 14px rgba(30,50,90,.14),inset 0 0 0 1px rgba(255,255,255,.9);transition:left .55s var(--spring),width .55s var(--spring)}
+[data-theme="dark"] .lens{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.08));box-shadow:0 4px 14px rgba(0,0,0,.3),inset 0 0 0 1px rgba(255,255,255,.25)}
+.sbody{position:relative;overflow:auto;flex:1;padding:0 14px 30px;scrollbar-width:none}
+.sbody::-webkit-scrollbar{display:none}
+.pg{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.1);overflow:hidden;transition:width .5s var(--spring);width:100%}
+.pg img{display:block;width:100%;height:auto;transition:opacity .3s}
+.pg img.ld{opacity:.2}
+.pg.zoom{width:200%}
+.ptext{font-size:14px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word;border-radius:16px;padding:14px 16px;font-family:"NotoEmo","Segoe UI Variable Text","Segoe UI",sans-serif}
+.ptext .ocr{font-size:12px;color:var(--book);margin-bottom:8px;font-weight:600;white-space:normal}
+.hitnav{display:flex;align-items:center;gap:8px;margin:0 14px 8px;padding:6px 6px 6px 12px;border-radius:14px;font-size:12.5px;color:var(--muted);flex:none}
+.hitnav[hidden]{display:none}
+.hitnav b{color:var(--text)}
+.hitnav .sp{flex:1}
+.hitnav button{height:30px;padding:0 10px;border-radius:10px;background:rgba(var(--accent-rgb),.12);color:var(--accent);font-weight:600;font-size:12.5px}
+.pnum{display:flex;align-items:center;gap:8px;padding:8px 14px 12px;flex:none}
+.pnum input[type=range]{flex:1;accent-color:var(--accent)}
+.pnum span{font-size:12.5px;color:var(--muted);min-width:70px;text-align:right;font-variant-numeric:tabular-nums}
+/* Vergrößern: Knöpfe − / + und zwei Finger */
+.segrow{display:flex;align-items:center;gap:8px;margin:2px 14px 8px;flex:none}
+.segrow .seg{flex:1;margin:0}
+.zoomc{display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;background:rgba(var(--fg),.06);flex:none}
+.zoomc button{width:32px;height:32px;border-radius:10px;font-size:18px;font-weight:600;color:var(--text)}
+.zoomc button:active{background:rgba(var(--fg),.1)}
+.zoomc button[disabled]{opacity:.3}
+.zoomc span{min-width:44px;text-align:center;font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.sbody{touch-action:pan-x pan-y}
+.pg{max-width:none;transition:none;will-change:width;position:relative}
+.blank{position:absolute;left:12%;right:12%;top:38%;padding:16px 18px;border-radius:18px;text-align:center;font-size:13.5px;line-height:1.5;color:#55607a;
+  background:rgba(240,243,250,.92);box-shadow:inset 0 0 0 1px rgba(21,33,58,.08);animation:rise .6s var(--ease-in) backwards .15s}
+.blank b{display:block;font-size:16px;color:#15213a;margin-bottom:4px}
+.th .paper{position:relative}
+.th .paper .lz{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:600;color:#9aa3b5}
+.pg img{cursor:zoom-in}
+.pg.big img{cursor:zoom-out}
+.ptext{transition:font-size .45s var(--ease-in);-webkit-hyphens:auto;hyphens:auto;overflow-wrap:break-word}
+.hitnav button{min-width:38px;height:34px;font-size:16px}
+.zoomc span{transition:transform .4s var(--spring)}
+.zoomc span.bump{transform:scale(1.18)}
+/* Suche im Dokument */
+.dsearch{margin:0 0 10px}
+/* In der App (WebView, ?app=1): ganzer Bildschirm, ohne Handy-Rahmen und Notizen; Platz für Status- und Navigationsleiste */
+body.app{display:block;padding:0;min-height:0;height:100vh;overflow:hidden;font-family:"NotoEmo",system-ui,sans-serif}
+.app .notes,.app .statusbar{display:none}
+.app .phone{width:100%;height:100vh;border-radius:0;box-shadow:none}
+.app .screen{padding-top:calc(var(--top,0px) + 14px);padding-bottom:calc(var(--bot,0px) + 40px)}
+.app .pnum{padding-bottom:calc(var(--bot,0px) + 12px)}
+.app .sheet{height:calc(100% - var(--top,0px) - 10px);
+  /* Blatt ist ohnehin fast deckend: Unschärfe dahinter sieht man nicht, kostet aber bei jedem Seitenwechsel viel Rechenzeit (Ruckeln 09.12.) */
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(var(--sheet),var(--sheet)),var(--bg)}
+</style>
+<link rel="stylesheet" href="lens.css">
+</head>
+<body>
+<div class="notes">
+  <h1>Anlagen</h1>
+  <p>Teil der <b>Einstellungen</b>. Alle Richtlinien und Unterlagen zum Nachlesen, Aufschlagen und Durchsuchen, auch ohne Internet.</p>
+  <h2>Ausprobieren</h2>
+  <ul>
+    <li>Oben suchen, z. B. <i>Zählwerk</i>, <i>Arbeits- und Störungsbuch</i>, <i>Ersatzsignal</i>, <i>Zugmeldebuch</i>. Umlaute sind egal (<i>Stoerung</i>, <i>Storung</i>, <i>Störung</i> finden dasselbe).</li>
+    <li>Treffer antippen: Die Originalseite öffnet sich. Mit „Treffer ‹ ›“ springst du zum nächsten.</li>
+    <li>Ein Dokument antippen: Inhaltsverzeichnis, darunter alle Seiten.</li>
+    <li>Seite antippen zum Vergrößern. Pfeiltasten ← → blättern, Esc schließt.</li>
+  </ul>
+  <h2>Wichtig</h2>
+  <ul>
+    <li>Das Fachbuch ist ein Scan. Sein Text kommt aus einer Texterkennung und ist als <b>📘 Hintergrundwissen</b> markiert. Maßgeblich sind die Richtlinien.</li>
+  </ul>
+  <h2>Ansicht</h2>
+  <div class="ctl"><button id="themeBtn">Hell / Dunkel</button></div>
+</div>
+
+<div class="phone" id="phone">
+  <div class="phone-bg"></div>
+  <div class="statusbar"><span>9:41</span><span>●●● 100%</span></div>
+
+  <!-- Einstellungen -->
+  <div class="screen" id="scSet">
+    <div class="title st">Einstellungen</div>
+    <div class="group glass st" style="--i:1">
+      <div class="row"><div class="ic g">◐</div><div class="tx"><b>Hell / Dunkel</b><span>Automatisch</span></div><div class="chev">›</div></div>
+      <div class="row"><div class="ic g">⟳</div><div class="tx"><b>Datensicherung</b><span>Sichern und wieder einspielen</span></div><div class="chev">›</div></div>
+    </div>
+    <div class="section st" style="--i:2">Nachschlagen</div>
+    <button class="group glass press st" style="--i:3;width:100%" id="openAnl">
+      <div class="row"><div class="ic">§</div><div class="tx"><b>Anlagen</b><span>Richtlinien und Unterlagen lesen und durchsuchen</span></div><div class="chev">›</div></div>
+    </button>
+    <div class="section st" style="--i:4">Über</div>
+    <div class="group glass st" style="--i:5">
+      <div class="row"><div class="ic g">i</div><div class="tx"><b>Fahrt frei</b><span>2Elo Interactive · Herausgeber Selman Düm</span></div></div>
+    </div>
+  </div>
+
+  <!-- Anlagen-Liste + Suche -->
+  <div class="screen later" id="scList">
+    <button class="back glass press" data-back="scSet">‹ Einstellungen</button>
+    <div class="title">Anlagen</div>
+    <div class="sub" id="listSub">Wird geladen …</div>
+    <label class="search glass" id="sBox">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" placeholder="Begriff in allen Anlagen suchen" autocomplete="off">
+      <button class="x" id="qx" aria-label="Suche leeren">✕</button>
+    </label>
+    <div id="listBody"></div>
+  </div>
+
+  <!-- Dokument -->
+  <div class="screen later" id="scDoc">
+    <button class="back glass press" data-back="scList">‹ Anlagen</button>
+    <div id="docBody"></div>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <div class="shead">
+      <button class="rbtn glass press" id="pPrev" aria-label="Vorige Seite"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="tt"><b id="pTitle"></b><span id="pSub"></span></div>
+      <button class="rbtn glass press" id="pNext" aria-label="Nächste Seite"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="rbtn glass press" id="pClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="segrow">
+      <div class="seg" id="pSeg"><div class="lens"></div><button class="on" data-v="img">Originalseite</button><button data-v="txt">Text</button></div>
+      <div class="zoomc" id="zoomc"><button id="zOut" aria-label="Kleiner">−</button><span id="zVal">100 %</span><button id="zIn" aria-label="Größer">+</button></div>
+    </div>
+    <div class="hitnav glass" id="hitNav" hidden><span>Treffer <b id="hnPos"></b> für „<b id="hnQ"></b>“</span><span class="sp"></span><button id="hnPrev">‹</button><button id="hnNext">›</button></div>
+    <div class="sbody" id="pBody"></div>
+    <div class="pnum"><input type="range" id="pRange" min="1" value="1"><span id="pNum"></span></div>
+  </div>
+</div>
+
+<script src="../../bridge.js"></script>
+<script src="r301.js"></script>
+<script>
+/* App oder Vorschau: In der App liegen die Seitenbilder unter assets/anl/ (eine Ebene höher), in der Vorschau unter gen/anl/ */
+const INAPP=typeof Android!=='undefined'||/[?&]app=1/.test(location.search);
+const IMG=typeof Android!=='undefined'?'../anl/':'gen/anl/';
+if(INAPP){document.body.classList.add('app');
+  ['scSet','scList'].forEach(id=>document.getElementById(id).classList.toggle('later',id==='scSet'));
+  document.querySelector('#scList [data-back]').textContent='‹ Zurück';
+  try{if(typeof Android!=='undefined')document.documentElement.dataset.theme=Android.theme();}catch(e){}}
+const ANL={};
+const DOCS=[
+  {id:'r408',  g:'Richtlinien', k:'408', n:'Ril 408.01–06 Fahrdienstvorschrift', d:'Züge fahren und rangieren · gültig ab 14.12.2025'},
+  {id:'r408e', g:'Richtlinien', k:'408', n:'Ril 408 – Aktualisierung 01', d:'Begleitschreiben DB InfraGO vom 01.12.2025'},
+  {id:'r408u', g:'Richtlinien', k:'408', n:'Ril 408 – Übersicht Neuherausgabe', d:'Ausdruck der Webseite (Text teils überlagert, Originalseite ansehen)'},
+  {id:'r301',  g:'Richtlinien', k:'301', n:'Ril 301 Signalbuch', d:'Alle Signale mit Wortlaut'},
+  {id:'r4820009', g:'Richtlinien', k:'482', n:'Ril 482.0009 Begriffe', d:'Signalanlagen bedienen – Begriffe'},
+  {id:'r4829009', g:'Richtlinien', k:'482', n:'Ril 482.9009 Spurplanstellwerk Sp Dr 60', d:'Bedienen, Tasten, Melder und Zählwerke'},
+  {id:'r4829021', g:'Richtlinien', k:'482', n:'Ril 482.9021 Selbsttätiger Streckenblock', d:'Bedienen des Selbstblocks'},
+  {id:'r4826201', g:'Richtlinien', k:'482', n:'Ril 482.6201 Bahnübergangssicherungsanlagen', d:'Ohne ESTW-Anbindung · Allgemeines'},
+  {id:'tasten',  g:'Unterricht', k:'T', n:'Tasten, Melder und Zählwerke', d:'Tabelle aus dem Unterricht'},
+  {id:'kleinstadt', g:'Unterricht', k:'KS', n:'Stelltisch Kleinstadt', d:'Zusammenfassung vom 12.08.2019 · Seite 3: Foto des Stelltischs'},
+  {id:'m4a1', g:'Unterricht', k:'LP', n:'Modul 4 Anlage 1 – Lageplan Bf Kleinstadt', d:'Lageplan mit Erle, Dortheim und Cellburg'},
+  {id:'symbole', g:'Unterricht', k:'SY', n:'Modul 4 Anlage 2 – Lageplan- und Verschlussplansymbole', d:'DB InfraGO 23.09.2024 · gedruckte S. 4, 10, 15, 17 fehlen'},
+  {id:'fachbuch', g:'Hintergrund', k:'📘', n:'Fachbuch Band 4/14A', d:'Bedienen von Sp Dr 60-Stellwerken – Regelbetrieb', book:true},
+];
+const GROUPS=[['Richtlinien',''],['Unterricht','u'],['Hintergrund','b']];
+/* Eigene Anlagen (in der App hochgeladene PDFs) und ausgeblendete mitgelieferte – verwaltet in der App (OwnDocs.kt) */
+const jsonOr=(f,d)=>{try{return typeof Android!=='undefined'&&Android[f]?JSON.parse(Android[f]()):d;}catch(e){return d;}};
+const OWN=jsonOr('ownList',[]),HID=new Set(jsonOr('hiddenDocs',[]));
+for(let i=DOCS.length-1;i>=0;i--)if(HID.has(DOCS[i].id))DOCS.splice(i,1);
+OWN.forEach(o=>DOCS.push({id:o.id,g:'Eigene',k:'PDF',n:o.n,d:o.text?'Eigene Anlage · durchsuchbar':'Eigene Anlage · nur ansehen (Scan ohne Text)',own:true}));
+if(typeof Android!=='undefined'&&Android.manage)GROUPS.push(['Eigene','o']);
+const $=s=>document.querySelector(s);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const docOf=id=>DOCS.find(d=>d.id===id);
+
+/* Daten laden */
+let loaded=0;
+DOCS.forEach(d=>{const s=document.createElement('script');s.src=d.own?'../own/'+d.id+'.js':'anl/'+d.id+'.js';s.onload=()=>{loaded++;if(loaded===DOCS.length)ready();};s.onerror=()=>{d.missing=true;loaded++;if(loaded===DOCS.length)ready();};document.head.appendChild(s);});
+
+/* Suche: Umlaute, ß, Groß/klein und Trennstriche am Zeilenende egal */
+function norm(text){ // gibt {s, map} zurueck: s normalisiert, map[i] = Index im Original
+  let s='',map=[];const t=text;
+  for(let i=0;i<t.length;i++){let c=t[i];
+    if(c==='-'&&t[i+1]==='\n'&&/[a-zäöüß]/i.test(t[i-1]||'')&&/[a-zäöüß]/.test(t[i+2]||'')){i++;continue;}
+    c=c.toLowerCase();
+    if(c==='\n'||c==='\t'||c===' ')c=' ';
+    if(c===' '&&s.endsWith(' '))continue;
+    let r=c;
+    if(c==='ä')r='a';else if(c==='ö')r='o';else if(c==='ü')r='u';else if(c==='ß')r='ss';
+    else if((c==='e')&&/[aou]/.test(s.slice(-1))&&!/[aeiou]/.test(s.slice(-2,-1)))
+      {/* ae/oe/ue -> a/o/u */ continue;}
+    for(const ch of r){s+=ch;map.push(i);}
+  }
+  return {s,map};
+}
+function normQ(q){return norm(q.trim()).s;}
+let IDX=null;
+function buildIdx(){IDX=[];DOCS.forEach(d=>{const a=ANL[d.id];if(!a)return;a.pages.forEach((t,i)=>{const n=norm(t);IDX.push({d:d.id,p:i+1,t,s:n.s,map:n.map});});});}
+
+function search(q){
+  const nq=normQ(q);if(nq.length<2)return [];
+  const words=nq.split(' ').filter(w=>w.length>1);
+  const out=[];
+  for(const e of IDX){
+    let pos=e.s.indexOf(nq),len=nq.length,score=3;
+    if(pos<0){ if(words.length<2||!words.every(w=>e.s.includes(w)))continue; pos=e.s.indexOf(words[0]);len=words[0].length;score=1; }
+    let n=0,i=-1;while((i=e.s.indexOf(score===3?nq:words[0],i+1))>=0&&n<50)n++;
+    out.push({e,pos,len,n,score});
+  }
+  const ord=d=>DOCS.findIndex(x=>x.id===d);
+  out.sort((a,b)=>b.score-a.score||ord(a.e.d)-ord(b.e.d)||a.e.p-b.e.p);
+  return out;
+}
+function snippet(e,pos,len){
+  const o0=e.map[pos],o1=e.map[Math.min(pos+len-1,e.map.length-1)]+1;
+  let a=Math.max(0,o0-70),b=Math.min(e.t.length,o1+110);
+  const pre=e.t.slice(a,o0),hit=e.t.slice(o0,o1),post=e.t.slice(o1,b);
+  const cl=s=>esc(s.replace(/-\n(?=[a-zäöü])/g,'').replace(/\s+/g,' '));
+  return (a>0?'… ':'')+cl(pre)+'<mark>'+cl(hit)+'</mark>'+cl(post)+(b<e.t.length?' …':'');
+}
+function markAll(text,q){ // alle Fundstellen im Originaltext markieren
+  const nq=normQ(q);if(nq.length<2)return esc(text);
+  const n=norm(text);let res='',last=0,i=-1;
+  while((i=n.s.indexOf(nq,i+1))>=0){const o0=n.map[i],o1=n.map[i+nq.length-1]+1;if(o0<last)continue;res+=esc(text.slice(last,o0))+'<mark>'+esc(text.slice(o0,o1))+'</mark>';last=o1;}
+  return res+esc(text.slice(last));
+}
+
+/* Bildschirme */
+let cur=INAPP?'scList':'scSet';
+function go(id,back){const a=$('#'+cur),b=$('#'+id);
+  a.classList.add(back?'later':'away');b.classList.remove('later','away');
+  if(!back){b.classList.add('later');b.offsetWidth;b.classList.remove('later');}
+  cur=id;b.scrollTop=back?b.scrollTop:0;}
+document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{
+  if(INAPP&&b.dataset.back==='scSet'){if(typeof Android!=='undefined')Android.close();return;}
+  go(b.dataset.back,true);});
+/* Schnittstelle für die App: Zurück-Taste, Leisten-Abstände, Hell/Dunkel */
+function appBack(){if($('#sheet').classList.contains('on')){closePage();return true;}
+  if(cur==='scDoc'&&$('#dq')&&$('#dq').value){$('#dqx').click();$('#dq').blur();return true;}
+  if(cur==='scDoc'){go('scList',true);return true;}
+  if(cur==='scList'&&$('#q').value){$('#qx').click();$('#q').blur();return true;}
+  return false;}
+function appInsets(t,b){const r=document.documentElement.style;r.setProperty('--top',t+'px');r.setProperty('--bot',b+'px');}
+function appTheme(t){document.documentElement.dataset.theme=t;}
+/* Von außen eine Seite aufschlagen (z. B. Quelle bei den Symbolen); wartet, bis die Texte geladen sind */
+let openLater=null;
+/* Von außen geöffnet (Helfer, Symbole): Schließen der Seite führt direkt dorthin zurück */
+let extOpen=false;
+function appOpen(doc,p,q){if(!IDX){openLater=[doc,p,q];return;}if(!ANL[doc])return;if(cur!=='scList')go('scList',true);
+  extOpen=true;let hit=null;
+  if(q&&normQ(q).length>=2){const set=search(q).filter(r=>r.e.d===doc);const ix=set.findIndex(r=>r.e.p===(p||1));if(ix>=0)hit={q,set,ix};}
+  openPage(doc,p||1,hit);}
+$('#openAnl').onclick=()=>{go('scList');if(!$('#q').value)renderList();};
+
+function ready(){buildIdx();
+  const pages=DOCS.reduce((s,d)=>s+(ANL[d.id]?ANL[d.id].n:0),0);
+  $('#listSub').textContent=DOCS.length+' Dokumente · '+pages.toLocaleString('de')+' Seiten · alles offline';
+  renderList();
+  if(openLater){const [d,p,q]=openLater;openLater=null;appOpen(d,p,q);}
+  // Direkt aufschlagen: anlagen.html?doc=r408&p=59&q=Begriff
+  const u=new URLSearchParams(location.search);
+  if(u.get('doc')&&ANL[u.get('doc')]){go('scList');const q=u.get('q')||'';
+    if(q){$('#q').value=q;$('#sBox').classList.add('has');lastRes=search(q);renderHits();
+      const set=lastRes.filter(r=>r.e.d===u.get('doc'));const ix=set.findIndex(r=>r.e.p===+u.get('p'));
+      openPage(u.get('doc'),+u.get('p')||1,ix>=0?{q,set,ix}:null);}
+    else openPage(u.get('doc'),+u.get('p')||1);}
+}
+
+function renderList(){
+  let h='',i=0;
+  GROUPS.forEach(([g,cls])=>{h+='<div class="section st" style="--i:'+(i++)+'">'+(g==='Hintergrund'?'📘 Hintergrundwissen':g==='Eigene'?'Eigene Anlagen':g)+'</div><div class="group glass st" style="--i:'+(i++)+'">';
+    DOCS.filter(d=>d.g===g).forEach(d=>{const a=ANL[d.id];
+      h+='<button class="row press" data-doc="'+d.id+'"><div class="ic '+cls+'">'+d.k+'</div><div class="tx"><b>'+esc(d.n)+'</b><span>'+esc(d.d)+(a?' · '+a.n+(a.n===1?' Seite':' Seiten'):' · fehlt')+'</span>'+(d.book?'<span class="tag">📘 Fachbuch, Hintergrundwissen</span>':'')+'</div><div class="chev">›</div></button>';});
+    if(g==='Eigene')h+='<button class="row press" data-manage><div class="ic m">+</div><div class="tx"><b>Anlagen verwalten</b><span>Eigene PDFs hinzufügen oder löschen, mitgelieferte ein- und ausblenden</span></div><div class="chev">›</div></button>';
+    h+='</div>';});
+  $('#listBody').innerHTML=h;
+  $('#listBody').querySelectorAll('[data-doc]').forEach(b=>b.onclick=()=>openDoc(b.dataset.doc));
+  $('#listBody').querySelectorAll('[data-manage]').forEach(b=>b.onclick=()=>Android.manage());
+}
+
+/* Suche mit Filter */
+let lastRes=[],filt='alle',qTimer;
+$('#q').addEventListener('input',()=>{$('#sBox').classList.toggle('has',!!$('#q').value);clearTimeout(qTimer);qTimer=setTimeout(runSearch,180);});
+$('#qx').onclick=e=>{e.preventDefault();$('#q').value='';$('#sBox').classList.remove('has');filt='alle';renderList();$('#q').focus();};
+function runSearch(){const q=$('#q').value;if(normQ(q).length<2){renderList();return;}
+  lastRes=search(q);filt='alle';renderHits();}
+function renderHits(){const q=$('#q').value;
+  const per={};lastRes.forEach(r=>per[r.e.d]=(per[r.e.d]||0)+1);
+  const list=filt==='alle'?lastRes:lastRes.filter(r=>r.e.d===filt);
+  let h='<div class="count">'+(lastRes.length?lastRes.length+' Seiten mit Treffern':'')+'</div>';
+  if(lastRes.length){h+='<div class="filt"><button data-f="alle" class="'+(filt==='alle'?'on':'')+'">Alle '+lastRes.length+'</button>';
+    DOCS.forEach(d=>{if(per[d.id])h+='<button data-f="'+d.id+'" class="'+(filt===d.id?'on':'')+'">'+esc(short(d))+' '+per[d.id]+'</button>';});h+='</div>';}
+  if(!lastRes.length)h+='<div class="empty">Nichts gefunden für „'+esc(q)+'“.<br>Versuch ein kürzeres Wort oder einen Wortteil.</div>';
+  h+='<div class="hits">';
+  list.slice(0,80).forEach((r,i)=>{const d=docOf(r.e.d);
+    h+='<button class="hit glass press st" style="--i:'+Math.min(i,12)+'" data-h="'+lastRes.indexOf(r)+'"><div class="wo"><b>'+esc(short(d))+'</b><span>Seite '+r.e.p+(r.n>1?' · '+r.n+'×':'')+'</span>'+(d.book?'<span class="tag" style="margin:0">📘 Hintergrund</span>':'')+'</div><div class="sn">'+snippet(r.e,r.pos,r.len)+'</div></button>';});
+  if(list.length>80)h+='<div class="count">… und '+(list.length-80)+' weitere. Filter oben nutzen oder genauer suchen.</div>';
+  h+='</div>';
+  $('#listBody').innerHTML=h;
+  $('#listBody').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filt=b.dataset.f;renderHits();});
+  $('#listBody').querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const r=lastRes[+b.dataset.h];const set=(filt==='alle'?lastRes:lastRes.filter(x=>x.e.d===filt));openPage(r.e.d,r.e.p,{q,set,ix:set.indexOf(r)});});
+}
+function short(d){return d.n.replace('Ril ','').replace(' Fahrdienstvorschrift','').replace(' Selbsttätiger Streckenblock',' Selbstblock').replace(' Spurplanstellwerk Sp Dr 60','').replace(' Bahnübergangssicherungsanlagen',' BÜ').replace('Fachbuch Band 4/14A','Fachbuch').replace('Tasten, Melder und Zählwerke','Tasten-Tabelle');}
+
+/* Inhaltsverzeichnisse: aus dem echten Inhaltsverzeichnis der Richtlinie (gedruckte Seite + 1 = PDF-Seite) */
+const T=(t,p,d)=>({t,p,d:d||0});
+const TOCFIX={
+  r4829009:[T('Verzeichnis der Tasten, Melder und Zählwerke',5),T('I. Beschreibung und Bedienung des Stellwerks',8),T('§ 1 Einrichtungen',8,1),T('§ 2 Verschlüsse, Überwachungseinrichtungen, Hilfseinrichtungen',10,1),T('§ 3 Ausleuchtung, Bedienen und Beobachten des Stelltisches',13,1),T('§ 4 Weichen, Kreuzungen und Gleissperren',15,1),T('§ 5 Nahstellbetrieb',24,1),T('§ 6 Signale',27,1),T('§ 7 Einstellen und Auflösen von Fahrstraßen',31,1),
+    T('II. Maßnahmen bei Fehlern und Störungen',39),T('§ 8 Anzeigen im Stelltisch bei Fehlern und Störungen',39,1),T('§ 9 Tastenstörungen, Automatikanschaltstörungen, Tastenhilfsfreigabe',40,1),T('§ 10 Ausfall des Stellwerks oder der Stelltischausleuchtung',45,1),T('§ 11 Störungen an Weichen und Gleissperren',46,1),T('§ 12 Störungen der selbsttätigen Gleisfreimeldeanlagen',49,1),T('§ 13 Fehler und Störungen an Signalen',49,1),T('§ 14 Störungen beim Einstellen und Auflösen von Fahrstraßen',51,1),T('§ 15 Störungen der Stromversorgung',54,1),
+    T('Anlagen',62),T('Anlage 1 Anordnung von Gruppentasten, Meldern und Zählwerken in den Gruppentastenblöcken',62,1),T('Anlage 2 Bedienungsanweisung für Weichenschlüsselbuden',66,1),T('Anlage 3 Ein- und Ausschalten des Nahstellbetriebs (nur Sp Dr S60)',67,1),T('Anlage 4 Zugdeckungssignale (nur Sp Dr S60)',68,1)],
+  r4829021:[T('I. Selbstblock',8),T('§ 1 Selbstblock',8,1),T('§ 2 Zusatzeinrichtungen beim Selbstblock für eingleisige Strecken und Gleiswechselbetrieb',14,1),T('§ 3 Besondere Zusatzeinrichtungen bei Selbstblock der Bauformen Siemens 53 bis 59 mit Gleiswechselbetrieb',16,1),T('§ 4 Überwachung des Kommando- und des Meldeweges bei Selbstblock der Bauform SEL',18,1),
+    T('II. Zentralblock',20),T('§ 5 Zentralblock 65',20,1),T('§ 6 Zusatzeinrichtungen beim Zentralblock 65 für eingleisige Strecken und Gleiswechselbetrieb',27,1),T('§ 7 Zentralblock 600',30,1),T('§ 8 Zusatzeinrichtungen beim Zentralblock 600 für eingleisige Strecken und Gleiswechselbetrieb',35,1),T('§ 9 Zentralblock 800',38,1),T('§ 10 Zusatzeinrichtungen beim Zentralblock 800 für eingleisige Strecken und Gleiswechselbetrieb',43,1),
+    T('III. Ausweichanschlussstellen bei Strecken mit selbsttätigem Streckenblock',46),T('§ 11 Allgemeines',46,1),T('§ 12 Fahrt zur Ausweichanschlussstelle',47,1),T('§ 13 Bedienung der Ausweichanschlussstelle',48,1),T('§ 14 Fahrt nach beendeter Bedienung',50,1),T('§ 15 Störungen',52,1),
+    T('Anlage 1 Melder, Tasten und Zählwerke des selbsttätigen Streckenblocks',54)],
+  r4826201:[T('1 Wirkungsweise',2),T('2 Vergreifschutz',2)],
+  // Fachbuch: Kapitel-Überschriften aus dem Scan (Schreibfehler der Texterkennung von Hand korrigiert)
+  fachbuch:[T('Inhaltsverzeichnis',4),T('Spurplantechnik',11),T('Bauarten',12,1),T('Aufbau der Gesamtanlage',15,1),T('Stelltisch und Stelltafel',18),T('Relaisanlage',27,1),T('Stromversorgungsanlage',28,1),T('Außenanlagen',33,1),
+    T('Meldelampen',53),T('Bildsymbole und Meldeanzeigen im Gleisbild',55,1),T('Meldeanzeigen der Stromversorgungsanlage',82,1),
+    T('Fahrstraßen',86),T('Einstellen von Zugstraßen',92,1),T('Einstellen von Rangierstraßen',110,1),T('Zugbewirktes Auflösen von Fahrstraßen',117,1),T('Rücknahme (Auflösen) von Fahrstraßen',124,1),T('Besonderheiten beim Einstellen von Zugstraßen',130,1),T('Sonstige Bedienungshandlungen',145,1),
+    T('Allgemeines zum Streckenblock',171),T('Der Selbstblock – Sb 60',172,1),T('Der Zentralblock 65 – Zb 65',177,1),
+    T('Blinklicht- und Lichtzeichenanlagen mit Fernüberwachung',193),T('Signalgesteuerte Bahnübergangssicherungseinrichtungen',199,1),T('Bedienung von Anrufschranken',217,1),T('Sonderfälle',220,1),
+    T('Stromversorgung, Weichen, Signale, Achszähler, Streckenblock',230),T('Tastenhilfsfreigabe für Siemens-Stellwerke · Bahnhofstaste',233,1),T('Anlage 5 Ablauf einer Zugfahrt bei Selbstblock',240),T('Anlage 6 Ablauf einer Zugfahrt bei Zentralblock',243)],
+};
+function tocFor(id){
+  if(TOCFIX[id])return TOCFIX[id];
+  const a=ANL[id];
+  if(id==='r301'){ // Module aus den Seitenköpfen ("Hp-Signale 301.0101 / Seite 1"), Abschnitte aus dem sauberen Wortlaut
+    const out=[];a.pages.forEach((t,i)=>{const m=t.slice(0,300).match(/\n([^\n]*?)\s*(301\.\d{4}(?:[A-Z]\d{2})?)\s*\n[^\n]*?Seite 1\b/);
+      if(m){out.push(T(m[2]+' '+m[1].replace(/^Signalordnung, Bahnbetrieb international Signalbuch\s*/,'').trim(),i+1,0));
+        if(typeof R301!=='undefined')R301.filter(x=>x.m===m[2]&&!/^0 /.test(x.t)).forEach(x=>out.push(T(x.t,x.p,1)));}});
+    return out;}
+  if(/^(r408e|r408u|tasten|kleinstadt|r4820009)$/.test(id))return [];
+  return a.toc||[];   // eigene Anlagen haben kein Inhaltsverzeichnis
+}
+
+/* Miniaturen: nur sichtbare laden, höchstens 4 gleichzeitig, bei Fehler einmal neu versuchen */
+const QUEUE=[];let busy=0;
+function pump(){while(busy<4&&QUEUE.length){const im=QUEUE.shift();if(!im.isConnected)continue;busy++;
+  const done=()=>{busy--;pump();};
+  im.onload=done;im.onerror=()=>{if(!im.dataset.retry){im.dataset.retry=1;setTimeout(()=>{im.src=im.dataset.src+'?r';},400);}else done();};
+  im.src=im.dataset.src;}}
+const IO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){IO.unobserve(e.target);QUEUE.push(e.target);pump();}}),{root:null,rootMargin:'300px'});
+
+/* Dokument */
+function openDoc(id){const d=docOf(id),a=ANL[id];
+  let h='<div class="dochead glass st"><h2>'+esc(d.n)+'</h2><p>'+esc(d.d)+' · '+a.n+(a.n===1?' Seite':' Seiten')+'</p>'+(d.book?'<span class="tag">📘 Fachbuch, Hintergrundwissen · Text aus Scan, maßgeblich sind die Richtlinien</span>':'')+'</div>';
+  h+='<label class="search glass dsearch st" id="dBox" style="--i:1"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="dq" placeholder="In diesem Dokument suchen" autocomplete="off"><button class="x" id="dqx" aria-label="Suche leeren">✕</button></label><div id="dHits"></div><div id="dMain">';
+  let toc=tocFor(id);
+  if(toc.filter(t=>t.d===0).length===1&&toc.length>1)toc=toc.slice(1).map(t=>({...t,d:Math.max(0,t.d-1)})); // Hülle "Gesamtdatei" weglassen
+  toc=toc.filter(t=>t.d<=2);
+  if(toc.length){h+='<div class="section st" style="--i:1">Inhalt</div><div class="toc glass st" style="--i:2">';
+    toc.forEach(t=>h+='<button class="ti d'+t.d+'" data-p="'+t.p+'"><span>'+esc(t.t)+'</span><span class="p">S. '+t.p+'</span></button>');h+='</div>';}
+  h+='<div class="section st" style="--i:3">Alle Seiten</div><div class="thumbs" id="thumbs"></div></div>';
+  $('#docBody').innerHTML=h;
+  // Suche nur in diesem Dokument (gleiche Suche wie oben: Umlaute, Groß/klein und Trennstriche egal)
+  let dT;const dq=$('#dq');
+  const dRun=()=>{const q=dq.value,box=$('#dHits');$('#dBox').classList.toggle('has',!!q);
+    if(normQ(q).length<2){box.innerHTML='';$('#dMain').hidden=false;return;}
+    const set=search(q).filter(r=>r.e.d===id);$('#dMain').hidden=true;
+    let s='<div class="count">'+(set.length?set.length+(set.length===1?' Seite':' Seiten')+' mit „'+esc(q.trim())+'“':'')+'</div>';
+    if(!set.length)s+='<div class="empty">Nichts gefunden für „'+esc(q)+'“ in diesem Dokument.<br>Versuch ein kürzeres Wort oder einen Wortteil – oder such oben in allen Anlagen.</div>';
+    s+='<div class="hits">';set.slice(0,80).forEach((r,i)=>{s+='<button class="hit glass press st" style="--i:'+Math.min(i,12)+'" data-dh="'+i+'"><div class="wo"><b>Seite '+r.e.p+'</b>'+(r.n>1?'<span>'+r.n+'×</span>':'')+'</div><div class="sn">'+snippet(r.e,r.pos,r.len)+'</div></button>';});
+    if(set.length>80)s+='<div class="count">… und '+(set.length-80)+' weitere. Genauer suchen.</div>';
+    box.innerHTML=s+'</div>';
+    box.querySelectorAll('[data-dh]').forEach(b=>b.onclick=e=>{e.stopPropagation();const ix=+b.dataset.dh;openPage(id,set[ix].e.p,{q,set,ix});});};
+  dq.addEventListener('input',()=>{clearTimeout(dT);dT=setTimeout(dRun,180);});
+  $('#dqx').onclick=e=>{e.preventDefault();e.stopPropagation();dq.value='';dRun();dq.focus();};
+  // Seiten-Miniaturen gestaffelt nachladen
+  const th=$('#thumbs');let n=0;const step=()=>{let s='';for(let k=0;k<24&&n<a.n;k++,n++)s+='<button class="th glass press" data-p="'+(n+1)+'"><div class="paper"><img data-src="'+(typeof Android!=='undefined'&&HDDOCS.has(id)?hdUrl(id,n+1,300):IMG+id+'/p'+String(n+1).padStart(3,'0')+'.jpg')+'" alt="">'+(!d.book&&!d.own&&!(a.pages[n]||'').trim()?'<span class="lz">leer</span>':'')+'</div>'+(n+1)+'</button>';th.insertAdjacentHTML('beforeend',s);th.querySelectorAll('img[data-src]:not([data-q])').forEach(im=>{im.dataset.q=1;IO.observe(im);});if(n<a.n)requestAnimationFrame(step);};step();
+  $('#docBody').onclick=e=>{const b=e.target.closest('[data-p]');if(b)openPage(id,+b.dataset.p);};
+  go('scDoc');
+}
+
+/* Seitenblatt */
+let P={id:null,p:1,view:'img',hit:null};
+function openPage(id,p,hit){P.id=id;P.p=p;P.hit=hit||null;Z=1;const a=ANL[id];
+  $('#pRange').max=a.n;$('#pTitle').textContent=docOf(id).n;
+  if(hit&&docOf(id).book)setView('txt');
+  showPage();$('#scrim').classList.add('on');$('#sheet').classList.add('on');requestAnimationFrame(()=>moveLens($('#pSeg')));}
+function closePage(){$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');
+  if(extOpen){extOpen=false;if(typeof Android!=='undefined')setTimeout(()=>Android.close(),120);}}
+function showPage(){const a=ANL[P.id],d=docOf(P.id);
+  $('#pSub').textContent='Seite '+P.p+' von '+a.n;$('#pNum').textContent=P.p+' / '+a.n;$('#pRange').value=P.p;
+  $('#pPrev').disabled=P.p<=1;$('#pNext').disabled=P.p>=a.n;
+  const q=P.hit?P.hit.q:'';
+  const nav=$('#hitNav');
+  if(P.hit){nav.hidden=false;$('#hnQ').textContent=q.trim();$('#hnPos').textContent=(P.hit.ix+1)+'/'+P.hit.set.length;}else nav.hidden=true;
+  const body=$('#pBody');
+  if(P.view==='img'){
+    body.innerHTML='<div class="pg" id="pg"><img class="ld" src="'+IMG+P.id+'/p'+String(P.p).padStart(3,'0')+'.jpg" alt="Seite '+P.p+'"></div>'+(q?'<div class="hint" style="font-size:12px;color:var(--muted);margin:8px 2px">Die Fundstelle ist im Reiter „Text“ markiert.</div>':'');
+    const img=body.querySelector('img');img.onload=()=>img.classList.remove('ld');
+    // Leerseite im Original (Rückseite für beidseitigen Druck): sagen, statt nur Weiß zu zeigen
+    if(!(a.pages[P.p-1]||'').trim()&&!d.book&&!d.own){$('#pg').insertAdjacentHTML('beforeend','<div class="blank"><b>Leerseite</b>Diese Seite ist auch im Original leer – sie ist für den beidseitigen Druck da. Mit › geht es weiter.</div>');}
+    hdKey='';hdW=0;applyZoom();
+    // Antippen: an dieser Stelle vergrößern (2,5×) bzw. zurück auf ganze Breite
+    $('#pg').onclick=e=>{if(pinched||dragged)return;const r=body.getBoundingClientRect();zoomTo(Z>1.05?1:2.5,e.clientX-r.left,e.clientY-r.top);};
+  }else{
+    // Zeilenumbrüche mitten im Satz zusammenfügen, damit der Text flüssig lesbar ist
+    const t=(a.pages[P.p-1]||'').replace(/(\p{Ll})-\n(?=\p{Ll})/gu,'$1').replace(/\n(?=\p{Ll})(?!\p{Ll}{1,2}\))/gu,' ');
+    body.innerHTML='<div class="ptext glass" style="font-size:'+txtSize()+'px">'+(d.book?'<div class="ocr">📘 Fachbuch, Hintergrundwissen · Text per Texterkennung aus dem Scan, kleine Lesefehler möglich</div>':'')+(t?markAll(t,q):'<i>Auf dieser Seite ist kein Text gespeichert. Bitte die Originalseite ansehen.</i>')+'</div>';
+    const m=body.querySelector('mark');
+    if(m)setTimeout(()=>{const y=m.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop-body.clientHeight/3;body.scrollTo({top:Math.max(0,y),behavior:'smooth'});},350);
+  }
+  body.scrollTop=0;body.scrollLeft=0;applyZoom();
+}
+/* ---------- Vergrößern ----------
+   Originalseite: 100–400 %, der Punkt unter dem Finger (bzw. die Mitte) bleibt stehen. Text: Schrift 100–250 %.
+   Weich mit Feder-Kurve (schnell rein, sanft auslaufen); zwei Finger folgen direkt ohne Verzögerung. */
+let Z=1,zAnim=0,pinched=false;
+const ZMAX=()=>P.view==='img'?4:2.5;
+const txtSize=()=>Math.round(14*Math.min(Z,2.5)*10)/10;
+const easeSpring=t=>{const s=1-Math.pow(1-t,3);return s+Math.sin(t*Math.PI)*.04*(1-t);}; // leichtes Nachfedern
+function applyZoom(){const pg=$('#pg');if(pg){pg.style.width=(Z*100)+'%';pg.classList.toggle('big',Z>1.05);}
+  const pt=document.querySelector('#pBody .ptext');if(pt)pt.style.fontSize=txtSize()+'px';
+  $('#zVal').textContent=Math.round(Z*100)+' %';$('#zOut').disabled=Z<=1.001;$('#zIn').disabled=Z>=ZMAX()-.001;sharpen();}
+function setZ(z,cx,cy){const b=$('#pBody');z=Math.max(1,Math.min(ZMAX(),z));if(P.view!=='img'){Z=z;applyZoom();return;}
+  const k=z/Z,pad=14;const fx=b.scrollLeft+cx-pad,fy=b.scrollTop+cy;Z=z;applyZoom();
+  b.scrollLeft=fx*k+pad-cx;b.scrollTop=fy*k-cy;}
+function zoomTo(z,cx,cy){const b=$('#pBody');cancelAnimationFrame(zAnim);z=Math.max(1,Math.min(ZMAX(),z));
+  if(cx==null){cx=b.clientWidth/2;cy=b.clientHeight/3;}
+  const z0=Z,t0=performance.now(),D=Anim_off()?0:480;
+  if(P.view!=='img'||!D){setZ(z,cx,cy);bump();return;}
+  const st=t=>{const p=Math.min(1,(t-t0)/D);setZ(z0+(z-z0)*easeSpring(p),cx,cy);if(p<1)zAnim=requestAnimationFrame(st);};zAnim=requestAnimationFrame(st);bump();}
+const Anim_off=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function bump(){const v=$('#zVal');v.classList.add('bump');setTimeout(()=>v.classList.remove('bump'),160);}
+$('#zIn').onclick=()=>zoomTo(Z<1.5?1.5:Z<2?2:Z<3?3:4);
+$('#zOut').onclick=()=>zoomTo(Z>3?3:Z>2?2:Z>1.5?1.5:1);
+// Zwei Finger
+(()=>{const b=$('#pBody');let d0=0,z0=1;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  b.addEventListener('touchstart',e=>{if(e.touches.length===2){cancelAnimationFrame(zAnim);d0=dist(e.touches);z0=Z;pinched=true;}},{passive:true});
+  b.addEventListener('touchmove',e=>{if(e.touches.length!==2||!d0)return;e.preventDefault();const r=b.getBoundingClientRect();
+    const cx=(e.touches[0].clientX+e.touches[1].clientX)/2-r.left,cy=(e.touches[0].clientY+e.touches[1].clientY)/2-r.top;
+    // über die Grenzen hinaus nur noch gebremst (Gummiband), beim Loslassen federt es zurück
+    let z=z0*dist(e.touches)/d0;const mx=ZMAX();if(z<1)z=1-(1-z)*.3;if(z>mx)z=mx+(z-mx)*.3;
+    Z=Math.max(.7,Math.min(mx*1.3,Z));const k=z/Z,pad=14,fx=b.scrollLeft+cx-pad,fy=b.scrollTop+cy;Z=z;
+    const pg=$('#pg');if(pg)pg.style.width=(Z*100)+'%';else{const pt=b.querySelector('.ptext');if(pt)pt.style.fontSize=txtSize()+'px';}
+    if(pg){b.scrollLeft=fx*k+pad-cx;b.scrollTop=fy*k-cy;}$('#zVal').textContent=Math.round(Math.max(1,Math.min(mx,Z))*100)+' %';},{passive:false});
+  b.addEventListener('touchend',e=>{if(d0&&e.touches.length<2){d0=0;const mx=ZMAX();if(Z<1||Z>mx)zoomTo(Z<1?1:mx);else applyZoom();setTimeout(()=>pinched=false,300);}});
+  // Am PC: Strg + Mausrad
+  b.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const r=b.getBoundingClientRect();setZ(Z*Math.exp(-e.deltaY/300),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+})();
+/* ---------- Scharf: Seite frisch aus der Original-PDF zeichnen lassen ----------
+   Erst kommt sofort das kleine Seitenbild, dann wird es gegen eine scharfe Fassung in passender Breite getauscht
+   (beim Vergrößern noch einmal größer). App: Android zeichnet die PDF selbst (Adresse ../hd/…, siehe Anlagen.kt);
+   Vorschau: kleiner Dienst auf Port 8779 (werkzeuge/pdfx HdServer). Gibt es keine PDF, bleibt das Seitenbild. */
+const HDDOCS=window.WEBAPP?new Set():new Set(['r408','r408u','r301','r4820009','r4829009','r4829021','r4826201','symbole','fachbuch']);OWN.forEach(o=>HDDOCS.add(o.id));
+const HDSTEPS=[900,1300,1900,2700,3600];
+const hdUrl=(id,p,w)=>typeof Android!=='undefined'?'../hd/'+id+'/'+p+'/'+w+'.jpg':'http://localhost:8779/hd?doc='+id+'&p='+p+'&w='+w;
+let hdT,hdW=0,hdKey='',hdBad=false;
+function sharpen(){clearTimeout(hdT);hdT=setTimeout(()=>{
+  const pg=$('#pg'),img=pg&&pg.querySelector('img');if(!img||P.view!=='img'||!HDDOCS.has(P.id)||hdBad)return;
+  const need=pg.clientWidth*(window.devicePixelRatio||1);const w=HDSTEPS.find(s=>s>=need)||HDSTEPS[HDSTEPS.length-1];
+  const key=P.id+'/'+P.p;if(key===hdKey&&w<=hdW)return;   // schon scharf genug
+  const id=P.id,p=P.p,im=new Image();
+  im.onload=()=>{if(P.id!==id||P.p!==p)return;const cur=$('#pg img');if(!cur)return;cur.src=im.src;cur.classList.remove('ld');hdKey=key;hdW=w;};
+  im.onerror=()=>{if(typeof Android==='undefined')hdBad=true;};   // Vorschau ohne HD-Dienst: still beim Seitenbild bleiben
+  im.src=hdUrl(id,p,w);},Z>1?260:120);}
+/* Ziehen mit der Maus (am Handy schiebt der Finger ohnehin) */
+let dragged=false;
+(()=>{const b=$('#pBody');let sx,sy,sl,st,on=false;
+  b.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||Z<=1.05||P.view!=='img')return;on=true;dragged=false;sx=e.clientX;sy=e.clientY;sl=b.scrollLeft;st=b.scrollTop;b.style.cursor='grabbing';});
+  window.addEventListener('pointermove',e=>{if(!on)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.hypot(dx,dy)>4)dragged=true;b.scrollLeft=sl-dx;b.scrollTop=st-dy;});
+  window.addEventListener('pointerup',()=>{if(!on)return;on=false;b.style.cursor='';setTimeout(()=>dragged=false,50);});
+})();
+function page(dp){const a=ANL[P.id];const np=Math.min(a.n,Math.max(1,P.p+dp));if(np!==P.p){P.p=np;if(P.hit&&!(P.hit.set[P.hit.ix].e.d===P.id&&P.hit.set[P.hit.ix].e.p===np))P.hit=null;showPage();}}
+function jumpHit(di){const h=P.hit;if(!h)return;h.ix=(h.ix+di+h.set.length)%h.set.length;const r=h.set[h.ix];P.id=r.e.d;P.p=r.e.p;$('#pRange').max=ANL[P.id].n;$('#pTitle').textContent=docOf(P.id).n;showPage();}
+function setView(v){P.view=v;Z=Math.min(Z,v==='img'?4:2.5);$('#pSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));moveLens($('#pSeg'));}
+function moveLens(seg){const on=seg.querySelector('button.on'),l=seg.querySelector('.lens');if(!on||!l)return;l.style.left=on.offsetLeft+'px';l.style.width=on.offsetWidth+'px';}
+$('#pSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{setView(b.dataset.v);showPage();});
+$('#pPrev').onclick=()=>page(-1);$('#pNext').onclick=()=>page(1);
+$('#pClose').onclick=closePage;$('#scrim').onclick=closePage;
+$('#hnPrev').onclick=()=>jumpHit(-1);$('#hnNext').onclick=()=>jumpHit(1);
+$('#pRange').oninput=e=>{P.p=+e.target.value;P.hit=null;showPage();};
+document.addEventListener('keydown',e=>{if(!$('#sheet').classList.contains('on'))return;
+  if(e.key==='Escape')closePage();else if(e.key==='ArrowLeft')page(-1);else if(e.key==='ArrowRight')page(1);else if(e.key==='+'||e.key==='=')$('#zIn').click();else if(e.key==='-')$('#zOut').click();});
+$('#themeBtn').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'':'dark';};
+</script>
+<script src="lens.js"></script>
+<script src="../../anl-web.js"></script>
+</body>
+</html>

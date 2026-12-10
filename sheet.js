@@ -1,0 +1,127 @@
+/* Ganze Seiten wie WebSheet in Anlagen.kt: Chat, Anlagen, Symbole, Helfer – dieselben HTML-Dateien wie in der Android-App.
+   Öffnen wie bei iOS: Die Seite schiebt sich deckend von rechts herein, die App darunter weicht ein Viertel nach links
+   und wird leicht abgedunkelt. Keine Feder, nur eine ruhige, schnelle Bewegung, die sanft ausläuft (440 / 360 ms).
+   Wischen vom linken Rand schließt die Seite (wie Zurück am iPhone). */
+'use strict';
+const WebSheet = (() => {
+  const all = [];
+  const CURVE = 'cubic-bezier(.32,.72,0,1)';
+  let dim = null, z = 60;
+  const under = () => ['#bg', '#pages', '#tabs', '#helpdock'].map(s => $(s)).filter(Boolean);
+  /* Abstände oben/unten (Notch, Home-Leiste) – im iframe gibt es env() nicht */
+  function insets() {
+    const p = h(`<div style="position:fixed;top:0;left:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)"></div>`);
+    document.body.append(p); const cs = getComputedStyle(p), r = [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingBottom) || 0]; p.remove(); return r;
+  }
+  class Sheet {
+    constructor(file) { this.file = file; this.box = null; this.win = null; this.ready = false; this.pending = null; this.isOpen = false; this.locked = false; this.k = 0; all.push(this); }
+    build() {
+      if (this.box) return;
+      const b = h(`<div class="wsheet" hidden><iframe title="Seite" src="${this.file}${this.file.includes('?') ? '&' : '?'}app=1"></iframe><i class="wedge"></i></div>`);
+      document.body.append(b); this.box = b; const fr = b.firstChild;
+      fr.addEventListener('load', () => {
+        this.win = fr.contentWindow; this.ready = true; this.style(); this.shown(this.isOpen);
+        try { this.win.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); }); } catch (e) {}
+        if (this.pending) { const p = this.pending; this.pending = null; setTimeout(() => this.js(p), 400); }
+      });
+      this.edge(b.lastChild);
+    }
+    js(s) { if (!this.ready) return; try { this.win.eval(s); } catch (e) { console.warn(e); } }
+    call(f, ...a) { try { return this.ready && typeof this.win[f] === 'function' ? this.win[f](...a) : undefined; } catch (e) { return undefined; } }
+    style() { if (!this.ready) return; const d = this.win.document; this.call('appTheme', Themes.p.light ? '' : 'dark'); Themes.apply(d.body); const [t, b] = insets(); this.call('appInsets', t, b); }
+    shown(on) { this.call('appShown', on); }
+    /* [js] = danach in der Seite ausführen (z. B. eine bestimmte Seite aufschlagen) */
+    open(js) {
+      this.build();
+      if (js) { if (this.ready) this.js(js); else this.pending = js; }
+      this.box.style.zIndex = ++z;   // Anlagen über den Symbolen, wenn von dort geöffnet
+      if (this.isOpen) return;
+      this.isOpen = true; HelpDockShow(false);
+      if (this.ready) { this.style(); this.shown(true); }
+      this.box.hidden = false; this.slide(true);
+    }
+    hide(now) {
+      if (!this.box || !this.isOpen || this.locked) return;
+      this.isOpen = false; this.shown(false);
+      try { this.win.document.activeElement && this.win.document.activeElement.blur(); } catch (e) {}
+      if (WebSheet.dirty) { WebSheet.dirty = false; setTimeout(() => render(App.cur, false), 380); }
+      if (now) { this.box.hidden = true; this.paint(1); } else this.slide(false);
+      if (!all.some(s => s.isOpen)) HelpDockShow(true);
+    }
+    /* Im Hintergrund laden, ohne die Seite zu zeigen (Chat: ungelesene Nachrichten für die Zahl an der Sprechblase) */
+    warm() { this.build(); }
+    /* Zurück: erst in der Seite zurück (Blatt, Dokument, Suche), dann schließen */
+    back() { if (!this.isOpen) return false; if (this.call('appBack') === true) return true; if (!this.locked) this.hide(); return true; }
+    /* p = 0 → Seite ganz da, 1 → ganz rechts draußen; darunter weicht die App bis ein Viertel nach links */
+    paint(p) {
+      this.k = p; this.box.style.transform = p ? `translateX(${p * 100}%)` : '';
+      const open = all.filter(s => s.isOpen || (s.box && !s.box.hidden)), k = Math.max(0, ...open.map(s => 1 - s.k));
+      under().forEach(el => { el.style.transform = k ? `translateX(${-25 * k}vw)` : ''; });
+      if (!dim) { dim = h(`<div class="wdim"></div>`); document.body.append(dim); }
+      dim.style.opacity = k; dim.style.zIndex = Math.min(...open.map(s => +s.box.style.zIndex || 60).concat(60)) - 1;
+    }
+    slide(opening) {
+      cancelAnimationFrame(this.raf);
+      const from = this.k || (opening ? 1 : 0), to = opening ? 0 : 1, dur = reduce ? 0 : opening ? 440 : 360, t0 = performance.now();
+      const bez = (t) => { /* cubic-bezier(.32,.72,0,1) – y über t (Näherung per Newton) */
+        let x = t; for (let i = 0; i < 6; i++) { const cx = 3 * x * (1 - x) * (1 - x) * .32 + 3 * x * x * (1 - x) * 0 + x * x * x - t, dx = 3 * (1 - x) * (1 - x) * .32 + 6 * x * (1 - x) * (0 - .32) + 3 * x * x * (1 - 0); if (Math.abs(dx) < 1e-6) break; x -= cx / dx; }
+        return 3 * x * (1 - x) * (1 - x) * .72 + 3 * x * x * (1 - x) * 1 + x * x * x; };
+      const step = (now) => {
+        const t = dur ? Math.min(1, (now - t0) / dur) : 1; this.paint(from + (to - from) * bez(t));
+        if (t < 1) this.raf = requestAnimationFrame(step);
+        else if (!opening && !this.isOpen) { this.box.hidden = true; this.k = 1; this.paint(1); }
+      };
+      this.raf = requestAnimationFrame(step);
+    }
+    /* Wischen vom linken Rand: Seite folgt dem Finger, loslassen nach > 35 % oder schnell → zu */
+    edge(el) {
+      let x0 = 0, t0 = 0, on = false, W = 1;
+      el.addEventListener('pointerdown', (e) => { if (this.locked) return; on = true; x0 = e.clientX; t0 = performance.now(); W = innerWidth; el.setPointerCapture(e.pointerId); cancelAnimationFrame(this.raf); });
+      el.addEventListener('pointermove', (e) => { if (on) this.paint(Math.max(0, Math.min(1, (e.clientX - x0) / W))); });
+      const end = (e) => { if (!on) return; on = false; const dx = e.clientX - x0, v = dx / Math.max(1, performance.now() - t0);
+        if (Math.abs(dx) < 6 && e.type === 'pointerup') {   // nur getippt: an die Seite darunter weitergeben (Knöpfe am Rand)
+          this.paint(0); try { const t = this.win.document.elementFromPoint(e.clientX, e.clientY); t && t.click(); } catch (x) {} return; }
+        if (dx > W * .35 || v > .6) this.hide(); else this.slide(true); };
+      el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    }
+  }
+  const W = {
+    Sheet, all, dirty: false,
+    closeFrom(win) { const s = all.find(x => x.win === win); if (s) s.hide(); else if (window.HelpWeb && HelpWeb.win === win) HelpWeb.hide(); },
+    restyle() { all.forEach(s => s.style()); },
+    top() { return all.filter(s => s.isOpen).sort((a, b) => (+b.box.style.zIndex) - (+a.box.style.zIndex))[0]; },
+  };
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') { const s = W.top(); if (s) s.back(); } });
+  return W;
+})();
+/* Der schwebende Helfer-Knopf verschwindet, solange eine ganze Seite offen ist (HelpDock.show) */
+function HelpDockShow(on) { if (window.HelpDock) HelpDock.show(on, 'web'); }
+
+const AnlWeb = new WebSheet.Sheet('data/helfer/anlagen.html');
+const SymWeb = new WebSheet.Sheet('data/helfer/symbole.html');
+const ChatWeb = new WebSheet.Sheet('chat/chat-app.html');
+
+/* Anmelde-Pflicht wie bei WhatsApp (Gate in Anlagen.kt): ohne Konto nur Registrieren / Anmelden, danach die ganze App. */
+const Gate = {
+  signedIn: () => !!Store.get('chatOn', false),
+  lock() { ChatWeb.locked = true; ChatWeb.open("typeof gateMode==='function'&&gateMode(true)"); },
+  done() {
+    ChatWeb.js("typeof gateMode==='function'&&gateMode(false)"); ChatWeb.hide();
+    toast('Willkommen bei Fahrt frei!');
+    setTimeout(() => { if (!Store.get('name', '') && window.Welcome) Welcome.open(); }, 600);
+  },
+  /* vom Chat gemeldet (bridge.js → signedIn) */
+  signed(on) {
+    if (on && ChatWeb.locked) { ChatWeb.locked = false; Gate.done(); }
+    else if (!on && !ChatWeb.locked) Gate.lock();
+  },
+};
+/* für die Seiten in den Blättern (bridge.js greift über window.parent darauf zu; const steht sonst nicht an window) */
+Object.assign(window, { WebSheet, AnlWeb, SymWeb, ChatWeb, Gate, Themes });
+
+/* Ungelesene Nachrichten: Zahl an der Sprechblase auf der Startseite */
+function onUnread(n) {
+  document.querySelectorAll('.ibtn[data-chat]').forEach(b => {
+    let s = b.querySelector('.badge'); if (n > 0) { if (!s) { s = h(`<span class="badge"></span>`); b.append(s); } s.textContent = n > 99 ? '99+' : n; } else if (s) s.remove();
+  });
+}

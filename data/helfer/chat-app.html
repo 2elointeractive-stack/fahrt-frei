@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fahrt frei Chat</title>
+<link rel="stylesheet" href="noto.css">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="chat-live.css">
+<link rel="stylesheet" href="chat-look.css">
+<link rel="stylesheet" href="chat-liste.css">
+<link rel="stylesheet" href="chat-kontakte.css">
+<link rel="stylesheet" href="chat-stumm.css">
+<link rel="stylesheet" href="chat-v4.css">
+<link rel="stylesheet" href="chat-regal.css">
+<link rel="stylesheet" href="lens.css">
+<link rel="stylesheet" href="chat-noto.css">
+</head>
+<body class="live" data-theme="dark">
+<div class="notes" hidden><button id="theme"></button><button id="asUser"></button><button id="incoming"></button><button id="resetB"></button></div>
+
+<div class="phone" id="ph">
+  <div class="phone-bg"></div>
+  <div class="statusbar"><span>19:40</span><span>5G ▮▮▮</span></div>
+
+  <!-- Start (vereinfacht) -->
+  <div class="pane" id="pHome"><div class="scroll">
+    <div class="head st" style="--i:0;margin-bottom:4px">
+      <div style="flex:1"><div class="hello">Guten Abend, Selman</div><div class="title" style="margin-bottom:0">Fahrt frei</div></div>
+      <button class="ibtn glass press" id="chatBtn" aria-label="Chats"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg><span class="badge" id="homeBadge">4</span></button>
+      <button class="ibtn glass press" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
+    <div class="section st" style="--i:1">Deine Gruppen</div>
+    <button class="teaser glass press st" style="--i:2" id="teaser"><span id="tAv"></span><span class="tx"><b>Lehrgang FDL 2026</b><span id="tTx"></span></span><span class="badge" style="position:static;box-shadow:none" id="tN">2</span></button>
+    <div class="section st" style="--i:3">So teilst du eine Karte</div>
+    <div class="fc glass st" style="--i:4">
+      <div class="deck">Modul 1 &amp; 2 · Definition</div>
+      <div class="q">Was sind Bahnanlagen?</div>
+      <div class="row2"><button class="pill press">Antwort zeigen</button><button class="pill acc press" id="shareDemo"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 9l5-5 5 5M5 14v5h14v-5"/></svg>Teilen</button></div>
+    </div>
+    <p class="sub st" style="--i:5;margin-top:10px">Die neue Startseite mit Lernen und Gruppen zusammen kommt als eigene Vorschau.</p>
+  </div></div>
+
+  <!-- Registrieren -->
+  <div class="pane right" id="pReg"><div class="reg">
+    <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="steps">
+      <div class="step" data-s="0">
+        <div class="hero"><svg class="heroChat" viewBox="0 0 48 48"><path d="M30 8H12a6 6 0 0 0-6 6v10a6 6 0 0 0 6 6h2v6l7-6h9a6 6 0 0 0 6-6V14a6 6 0 0 0-6-6z"/><path d="M36 17h2a5 5 0 0 1 5 5v9a5 5 0 0 1-5 5h-1v5l-6-5h-7a5 5 0 0 1-5-5v-1" opacity=".75"/><path d="M14 17h14M14 22h9"/></svg></div>
+        <div class="rt">Gruppen</div>
+        <div class="rs">Lern zusammen – mit deiner Klasse, deiner Lerngruppe oder deinem Lehrgang.</div>
+        <div class="feat">
+          <div><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>Schreiben, Sprachnachrichten, Fotos und Dateien</div>
+          <div><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M8 10h8M8 13h5"/></svg>Karteikarten teilen und in deine Karten speichern</div>
+          <div><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M5 12H2M22 12h-3"/><circle cx="12" cy="12" r="5"/></svg>Gruppen-Quiz und gemeinsam lernen</div>
+          <div><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Ohne Werbung, ohne Tracking</div>
+        </div>
+        <div class="sp"></div>
+        <button class="btn pri" id="r0">Konto anlegen</button>
+        <button class="link" id="r0b">Ich habe schon ein Konto</button>
+      </div>
+      <div class="step next" data-s="1">
+        <div class="rt" style="margin-top:20px">Deine E-Mail</div>
+        <div class="rs">Wir schicken dir einen Code. Ein Passwort brauchst du nicht.</div>
+        <div class="lbl">E-Mail-Adresse</div>
+        <input class="inp" id="mail" type="email" placeholder="name@beispiel.de" autocomplete="off">
+        <div class="small" style="text-align:left;margin:8px 4px 0">Deine E-Mail sieht niemand außer dir.</div>
+        <div class="sp"></div>
+        <button class="btn pri" id="r1" disabled>Code schicken</button>
+        <button class="link" data-back>Zurück</button>
+      </div>
+      <div class="step next" data-s="2">
+        <div class="rt" style="margin-top:20px">Code eingeben</div>
+        <div class="rs" id="codeTx">Wir haben dir einen 6-stelligen Code geschickt.</div>
+        <input class="inp code" id="code" inputmode="numeric" maxlength="6" placeholder="······" autocomplete="off">
+        <div class="small">In der Vorschau geht jeder Code.</div>
+        <div class="sp"></div>
+        <button class="btn pri" id="r2" disabled>Weiter</button>
+        <button class="link" data-back>Zurück</button>
+      </div>
+      <div class="step next" data-s="3">
+        <div class="rt" style="margin-top:6px">Dein Profil</div>
+        <label class="pick press" id="pick"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" accept="image/*" id="file" hidden></label>
+        <small>Profilbild wählen (freiwillig)</small>
+        <div class="two">
+          <div><div class="lbl">Vorname</div><input class="inp" id="fn" value="Selman" autocomplete="off"></div>
+          <div><div class="lbl">Nachname</div><input class="inp" id="ln" placeholder="Nachname" autocomplete="off"></div>
+        </div>
+        <button class="check" id="dsg"><i><svg viewBox="0 0 14 14"><path d="M3 7.4l2.6 2.6L11 4.4"/></svg></i><span>Ich habe die <u>Datenschutzerklärung</u> gelesen. Mein Name und mein Bild sind für andere Nutzer sichtbar.</span></button>
+        <div class="sp"></div>
+        <button class="btn pri" id="r3" disabled>Fertig</button>
+      </div>
+      <div class="step next" data-s="4">
+        <div class="wait"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>
+        <div class="rt">Fast geschafft</div>
+        <div class="rs">Dein Konto wird kurz geprüft und dann freigeschaltet. Du bekommst Bescheid.<br><br>So bleiben in den Gruppen nur Leute, die wirklich dazugehören.</div>
+        <div class="sp"></div>
+        <button class="btn ghost" id="r4">(Vorschau) Freischalten</button>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- Chatliste -->
+  <div class="pane right" id="pList"><div class="scroll" id="listScroll">
+    <button class="chipb press" id="lBack">‹ Start</button>
+    <div class="head">
+      <div class="title">Chats</div>
+      <button class="ibtn glass press" id="adminBtn" aria-label="Verwaltung"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="badge" id="admBadge">2</span></button>
+      <button class="ibtn glass press" id="setBtn" aria-label="Chat-Einstellungen"><svg viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="ibtn glass press" id="newBtn" aria-label="Neu"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <button class="me glass press" id="meRow"></button>
+    <div class="search glass"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="q" placeholder="Chats und Nachrichten suchen"></div>
+    <div class="filt" id="lf"><button class="on" data-f="all">Alle</button><button data-f="unread">Ungelesen</button><button data-f="grp">Gruppen</button><button data-f="dm">Direkt</button></div>
+    <div class="clist" id="clist"></div>
+  </div></div>
+
+  <!-- Chat -->
+  <div class="pane right" id="pChat"><div class="chat" id="chatBox">
+    <div class="wall w1" id="wall"></div>
+    <div class="chead">
+      <button class="bk" id="cBack">‹<i id="bkN"></i></button>
+      <button class="who" id="cWho"></button>
+      <button class="hbtn" id="cSearch" aria-label="Im Chat suchen"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></button>
+      <button class="hbtn" id="cMenu" aria-label="Mehr"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+    </div>
+    <div class="seg gseg" id="gseg"><div class="lens"></div><button>Chat</button><button id="gsK">Karten</button><button>Medien</button><button>Infos</button></div>
+    <div id="pinWrap"></div>
+    <div class="cbody" id="cbody"></div>
+    <button class="down" id="down" aria-label="Nach unten"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><i id="downN"></i></button>
+    <div class="dock" id="dock">
+      <div id="replyWrap"></div>
+      <div class="comp" id="comp">
+        <div class="field glass">
+          <button class="fb" id="emoBtn" aria-label="Emojis"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14a4 4 0 0 0 7 0"/><circle cx="9.3" cy="10" r=".6" fill="currentColor"/><circle cx="14.7" cy="10" r=".6" fill="currentColor"/></svg></button>
+          <input id="msg" placeholder="Nachricht" autocomplete="off">
+          <button class="fb" id="clip" aria-label="Anhängen"><svg viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.1-8.1a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/></svg></button>
+          <button class="fb cam" id="cam" aria-label="Kamera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+          <div class="recbar" id="recbar"><button class="rtrash" id="recX" aria-label="Aufnahme verwerfen"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6.5 7l1 13h9l1-13"/></svg></button><span class="rmic"><svg class="m" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span class="tr"><svg viewBox="0 0 24 24"><path class="lid" d="M4 7h16M9 7V5h6v2"/><path d="M6.5 7l1 13h9l1-13"/></svg></span></span><span class="rt2" id="recT">0:00</span><span class="sl" id="recSl"><em>‹ Zum Abbrechen wischen</em></span><span class="lw" id="recW"></span><button class="rpause" id="recP" aria-label="Pause"><svg class="pa" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg><svg class="go" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button></div>
+        </div>
+        <button class="act" id="act" aria-label="Senden oder Sprachnachricht"><svg class="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><svg class="s" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="blockbar glass" id="blockbar" style="display:none"><span id="blockTx"></span><button id="unblock">Entsperren</button></div>
+      <div class="emo" id="emo">
+        <div class="eh"><div class="es"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="emoQ" placeholder="Emoji suchen (z. B. lachen, Herz, Zug)"></div></div>
+        <div class="ec" id="emoC"><div class="elens" id="emoL"></div></div>
+        <div class="eg" id="emoG"></div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- Chat-Einstellungen (wie WhatsApp) -->
+  <div class="pane right" id="pSet"><div class="scroll" id="setScroll">
+    <button class="chipb press" id="sBack">‹ Chats</button>
+    <div class="title" id="sTitle">Einstellungen</div>
+    <div id="sbody"></div>
+  </div></div>
+
+  <!-- Verwaltung -->
+  <div class="pane right" id="pAdmin"><div class="scroll">
+    <button class="chipb press" id="aBack">‹ Chats</button>
+    <div class="title">Verwaltung</div>
+    <div class="shield glass"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Nur du siehst diese Seite. Private Chats kannst auch du nicht lesen, nur gemeldete Nachrichten.</span></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="seg aseg" id="aseg"><div class="lens"></div><button>Nutzer</button><button>Gruppen</button><button>Meldungen</button><button>Regeln</button></div>
+    <div id="abody"></div>
+  </div></div>
+
+  <div class="ctx" id="ctx"><div class="dim" id="ctxDim"></div></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet fit" id="sh"><div class="grab"></div><div class="sbody" id="sb"></div></div>
+  <button class="banner glass" id="banner"></button>
+  <div class="toast glass" id="toast"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="tt"></span></div>
+</div>
+<script src="chat-emoji.js"></script>
+<script>window.LIVE=1</script>
+<script src="chat.js"></script>
+<script src="chat-live.js"></script>
+<script src="chat-look.js"></script>
+<script src="chat-liste.js"></script>
+<script src="chat-kontakte.js"></script>
+<script src="chat-stumm.js"></script>
+<script src="chat-v4.js"></script>
+<script src="chat-regal.js"></script>
+<script src="chat-medien.js"></script>
+<script src="lens.js"></script>
+<script src="emoji/lottie_light.min.js"></script>
+<script src="emoji/anim-list.js"></script>
+<script src="chat-noto.js"></script>
+</body>
+</html>

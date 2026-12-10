@@ -1,0 +1,413 @@
+/* Fahrt frei – Web-App (iPhone & jeder Browser). Eine App für alle: gleiche Konten, Gruppen und Chats wie Android.
+   Aufbau wie die Android-App: Speicher (Data/Content) → Seiten (HomePage …) → Tab-Leiste mit Glaslinse. */
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+/* Element aus HTML bauen. adoptNode: sonst gehört es zum stillen Dokument der Vorlage – dort gestartete Animationen bleiben am ersten Bild stehen */
+const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return document.adoptNode(t.content.firstElementChild); };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ico = (d, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const ICON = {
+  TAB: ['M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+    'M7 6h8a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zM8 3h9a3 3 0 0 1 3 3v11',
+    'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM8 12.5l3 3 5-6',
+    'M11 2h2a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM12 16v6M12 5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM12 10a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z',
+    'M2 17h20M2 17h5c3 0 4-8 8-8h7M17 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4z',
+    'M9 4h6a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 5.5H6.5A1.5 1.5 0 0 0 5 7v13a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V7a1.5 1.5 0 0 0-1.5-1.5H16M8.5 12h7M8.5 16h5'],
+  GEAR: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  CHAT: 'M12 3.5c4.97 0 9 3.36 9 7.5s-4.03 7.5-9 7.5c-1.1 0-2.15-.16-3.12-.46L4 20l1.3-3.9C3.86 14.8 3 13 3 11c0-4.14 4.03-7.5 9-7.5zM8.5 11h.01M12 11h.01M15.5 11h.01',
+  SEARCH: 'M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM16 16l4 4',
+  CHEV: 'M9.5 5.5L16 12l-6.5 6.5',
+  BOX: 'M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8M12 12v8',
+  MODS: 'M5 6.5h14M5 12h14M5 17.5h9',
+};
+const TABS = ['Start', 'Karten', 'Üben', 'Signale', 'Spurplan', 'Arbeitsmittel'];
+
+/* ---------- Speicher (wie SharedPreferences „fahrtfrei“ der Android-App) ---------- */
+const Store = {
+  get(k, d) { try { const v = localStorage.getItem('ff.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { localStorage.setItem('ff.' + k, JSON.stringify(v)); },
+};
+
+/* ---------- Datum (Data.kt) ---------- */
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const pad = (n) => String(n).padStart(2, '0');
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dOf = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const Data = {
+  todayIso: () => iso(new Date()),
+  daysTo: (s) => Math.round((dOf(s) - today0()) / 864e5),
+  fmtS: (s) => { const d = dOf(s); return `${WD[d.getDay()]}, ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`; },
+  left: (n) => n < 0 ? 'vorbei' : n === 0 ? 'heute' : n === 1 ? 'morgen' : `noch ${n} Tage`,
+  cal: [],
+  all() { return [...this.cal].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); },
+  isOver(e) {
+    const d = this.daysTo(e.date); if (d !== 0) return d < 0;
+    const t = e.end || e.time; if (!t) return false;
+    const [hh, mm] = t.split(':').map(Number), n = new Date();
+    return n.getHours() * 60 + n.getMinutes() >= hh * 60 + (mm || 0);
+  },
+  leks() { return this.all().filter(e => e.type === 'lek'); },
+  upcoming(n) { return this.all().filter(e => e.cd && !this.isOver(e)).slice(0, n); },
+  byDay() { const m = {}; for (const e of this.all()) (m[e.date] ||= []).push(e); return m; },
+  lekTopic: (e) => e.title.replace(/^LEK\s*\d+\s*/i, '').replace(/^[+·:–-]\s*/, '').replace(/^Modul\s*\d+$/i, '').trim(),
+  headOf: (e) => e.type === 'lek' ? `LEK ${e.n}` : e.title,
+  subOf(e) { return e.type === 'lek' ? this.lekTopic(e) : ''; },
+  learnLog: () => Store.get('learnlog', {}),
+  learnedToday() { return this.learnLog()[this.todayIso()] || 0; },
+  streak() {
+    const log = this.learnLog(), c = new Date();
+    if (!log[iso(c)]) c.setDate(c.getDate() - 1);
+    let n = 0; while (log[iso(c)] > 0 && n < 400) { n++; c.setDate(c.getDate() - 1); }
+    return n;
+  },
+  /* Startstand aus termine.json – gleiche Regeln wie Data.seedList */
+  seed(rows) {
+    return rows.map((r, i) => {
+      const type = r[6], imp = type !== 'own', x = r[7];
+      let title = r[3]; if (type === 'lek') title = title.replace(/^LEK\s*(\d+)/, 'LEK $1');
+      return { id: i + 1, type, date: r[0], time: r[1], end: r[2], title, loc: r[4], note: r[5], rem: imp ? '1w' : 'none', cd: imp,
+        n: type === 'lek' ? (parseInt(x) || 0) : 0, sub: type === 'ex' ? x : '' };
+    });
+  },
+};
+/* Data um Felder erweitern – mit get/set (Object.assign würde nur den momentanen Wert kopieren, Speichern ginge verloren) */
+const extend = (o, add) => Object.defineProperties(o, Object.getOwnPropertyDescriptors(add));
+const kindColor = (t) => t === 'lek' ? 'var(--accent)' : t === 'ex' ? 'var(--red)' : 'var(--green)';
+
+/* ---------- Karten (Content.kt) ---------- */
+const DECKS = ['Modul 1 & 2', 'Modul 3', 'Modul 4', 'Modul 10', 'Modul 5', 'Modul 6', 'Modul 7', 'Modul 8', 'Modul 9', 'Modul 11', 'Modul 12'];
+const DECK_COLS = ['#f0a36b', '#ef6f7b', '#5b8cff', '#34c77b', '#b07cff', '#f5c542', '#3cc6d6', '#8a93a6'];
+const javaHash = (s) => { let x = 0; for (const ch of s) x = (Math.imul(31, x) + ch.charCodeAt(0)) | 0; return x; };
+const Content = {
+  MODULES: 12, cards: [], sigWeak: [],
+  known: (c) => c.seen && !c.weak,
+  openCount() { return this.cards.filter(c => !this.known(c)).length; },
+  pct(l = this.cards) { return l.length ? Math.floor(l.filter(c => this.known(c)).length * 100 / l.length) : 0; },
+  mods: new Map(),
+  deckMods(d) { if (!this.mods.has(d)) this.mods.set(d, new Set((d.match(/\d+/g) || []).map(Number))); return this.mods.get(d); },
+  modCards(m) { return this.cards.filter(c => this.deckMods(c.orig || c.deck).has(m)); },
+  deckColor(d) { return DECK_COLS[this.colIdx(d)]; },
+  /* Wie Android: alle Karten (mitgelieferte, geänderte, eigene) liegen als eine Liste unter „cards“.
+     Neue mitgelieferte Karten (spätere Lernkartei) kommen dazu, gelöschte (cardsDel) bleiben weg. */
+  load(base) {
+    this.base = base;   // mitgelieferte Karten (zum Zurückholen)
+    const saved = Store.get('cards', null), del = new Set(Store.get('cardsDel', []));
+    let list = saved || base.map(c => Object.assign({}, c));
+    if (saved) { const have = new Set(saved.map(c => c.id).filter(Boolean)); base.forEach(c => { if (!have.has(c.id) && !del.has(c.id)) list.push(Object.assign({}, c)); }); }
+    const ren = Store.get('deckRen', {});
+    list.forEach(c => { if (!c.orig && c.id && !c.id.startsWith('own|')) c.orig = c.id.split('|')[0]; if (c.id && !c.ed && ren[c.orig]) c.deck = ren[c.orig]; });
+    this.cards = list;
+    this.sigWeak = Store.get('sigweak301', []);
+  },
+  save() { Store.set('cards', this.cards); },
+  KIND: { definition: ['Definition', 'Wort für Wort'], wortlaut: ['Wortlaut', 'Genau so wiedergeben'] },
+  rank(d) { const i = DECKS.indexOf(d); if (i >= 0) return i * 10; if (d === 'Modul 1' || d === 'Modul 2') return 1; return 200 + (parseInt(d.replace(/\D/g, '')) || 99); },
+  extra: () => Store.get('decksExtra', []),
+  decks() {
+    const ex = this.extra(), all = [...new Set(this.cards.map(c => c.deck).concat(ex))];
+    return all.sort((a, b) => { const r = (d) => { const k = this.rank(d); return k >= 200 && ex.includes(d) ? 1000 + ex.indexOf(d) : k; }; return r(a) - r(b) || a.localeCompare(b); });
+  },
+  autoAbbr(d) { const n = d.match(/\d+/g) || []; if (d.startsWith('Modul') && n.length) return 'M' + n.join('/');
+    return d.split(/[ \-–]/).filter(w => w && /[\p{L}\p{N}]/u.test(w[0])).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?'; },
+  abbr(d) { return (Store.get('deckAbbr', {})[d] || '').trim() || this.autoAbbr(d); },
+  setAbbr(d, s) { const o = Store.get('deckAbbr', {}), v = String(s || '').trim().slice(0, 4); if (v) o[d] = v; else delete o[d]; Store.set('deckAbbr', o); },
+  colIdx(d) { const o = Store.get('deckCol', {}); const i = o[d]; if (i >= 0 && i < DECK_COLS.length) return i; const k = DECKS.indexOf(d); return (k >= 0 ? k : Math.abs(javaHash(d))) % DECK_COLS.length; },
+  setCol(d, i) { const o = Store.get('deckCol', {}); if (i == null) delete o[d]; else o[d] = i; Store.set('deckCol', o); },
+  addDeck(n, col) { Store.set('decksExtra', this.extra().concat(n)); this.setCol(n, col); },
+  renameDeck(old, nw, col) {
+    if (nw !== old) {
+      const o = Store.get('deckRen', {}); for (const k in o) if (o[k] === old) o[k] = nw;
+      if (this.cards.some(c => c.orig === old)) o[old] = nw; Store.set('deckRen', o);
+      this.cards.forEach(c => { if (c.deck === old) c.deck = nw; });
+      Store.set('decksExtra', this.extra().map(x => x === old ? nw : x));
+      const a = Store.get('deckAbbr', {}); if (a[old]) { a[nw] = a[old]; delete a[old]; Store.set('deckAbbr', a); }
+      this.setCol(old, null);
+    }
+    this.setCol(nw, col); this.save();
+  },
+  deleteDeck(d) {
+    const gone = this.cards.map((c, i) => [i, c]).filter(([, c]) => c.deck === d), ex = this.extra().includes(d), col = Store.get('deckCol', {})[d];
+    this.cards = this.cards.filter(c => c.deck !== d);
+    const ids = gone.map(([, c]) => c.id).filter(id => id && !id.startsWith('own|'));
+    Store.set('cardsDel', [...new Set(Store.get('cardsDel', []).concat(ids))]); Store.set('decksExtra', this.extra().filter(x => x !== d)); this.save();
+    return () => { gone.forEach(([i, c]) => this.cards.splice(Math.min(i, this.cards.length), 0, c));
+      Store.set('cardsDel', Store.get('cardsDel', []).filter(x => !ids.includes(x))); if (ex) Store.set('decksExtra', this.extra().concat(d)); if (col != null) this.setCol(d, col); this.save(); };
+  },
+  deleteCard(c) {
+    const i = this.cards.indexOf(c); this.cards.splice(i, 1);
+    if (c.id && !c.id.startsWith('own|')) Store.set('cardsDel', [...new Set(Store.get('cardsDel', []).concat(c.id))]); this.save();
+    return () => { this.cards.splice(Math.min(i, this.cards.length), 0, c); Store.set('cardsDel', Store.get('cardsDel', []).filter(x => x !== c.id)); this.save(); };
+  },
+};
+
+/* ---------- Feder (wie Spring in der Android-App) ---------- */
+function spring(get, set, to, { k = 420, d = 24, done } = {}) {
+  let v = 0, x = get(), last = performance.now(), id;
+  const step = (now) => {
+    const dt = Math.min(.032, (now - last) / 1000); last = now;
+    v += (-k * (x - to) - d * v) * dt; x += v * dt; set(x);
+    if (Math.abs(v) < .002 && Math.abs(x - to) < .0005) { set(to); done && done(); return; }
+    id = requestAnimationFrame(step);
+  };
+  if (reduce) { set(to); done && done(); return () => {}; }
+  id = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(id);
+}
+/* Drücken: Fläche wölbt sich (bis ≈ 8 %, nach Größe weniger) und federt beim Loslassen nach */
+function press(el, onTap) {
+  el.classList.add('pr');
+  let s = 1, stop = () => {}, down = false, sx = 0, sy = 0, moved = false;
+  const set = (x) => { s = x; el.style.transform = x === 1 ? '' : `scale(${x})`; };
+  const big = () => { const r = el.getBoundingClientRect(); return 1 + Math.min(.08, 10 / Math.max(r.width, r.height)); };
+  el.addEventListener('pointerdown', (e) => { down = true; moved = false; sx = e.clientX; sy = e.clientY; stop(); stop = spring(() => s, set, big(), { k: 900, d: 40 }); });
+  el.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { moved = true; down = false; stop(); stop = spring(() => s, set, 1, { k: 300, d: 11 }); } });
+  const up = (ok) => { if (!down) return; down = false; stop(); stop = spring(() => s, set, 1, { k: 300, d: 11 }); if (ok && !moved && onTap) onTap(); };
+  el.addEventListener('pointerup', () => up(true));
+  el.addEventListener('pointercancel', () => up(false));
+  el.addEventListener('pointerleave', () => up(false));
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap && onTap(); } });
+  if (!el.hasAttribute('tabindex') && el.tagName !== 'BUTTON') el.tabIndex = 0;
+  return el;
+}
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
+
+/* ---------- Seiten ---------- */
+const App = { cur: 0, pages: [] };
+/* Nach dem Einblenden Animation freigeben – sonst hält „forwards“ opacity/transform fest und spätere Bewegungen wirken nicht */
+document.addEventListener('animationend', (e) => { if (e.animationName === 'rise' && e.target.classList) { e.target.classList.remove('in'); e.target.style.animationDelay = ''; } });
+function stagger(col) { [...col.children].forEach((c, i) => { c.classList.add('in'); c.style.animationDelay = (i * 45) + 'ms'; }); }
+
+const Home = {
+  GOAL: 20, wSel: null, modsOpen: false,
+  name: () => Store.get('name', ''),
+  todo() {
+    const karten = (n) => n === 1 ? '1 Karte' : `${n} Karten`;
+    /* Online-Version startet ohne Karten: erst anlegen oder im Chat schicken lassen */
+    if (!Content.cards.length) return { title: 'Noch keine Karteikarten', why: 'Leg deine ersten an – oder lass dir Karten und Module im Chat schicken.', open: 0, weak: 0, n: 0, deck: 'Alle', empty: true };
+    const lek = Data.leks().find(e => !Data.isOver(e));
+    if (lek && lek.n > 0) {
+      const mc = Content.modCards(lek.n), o = mc.filter(c => !Content.known(c)).length;
+      if (o > 0) { const k = Math.min(o, this.GOAL), cnt = {};
+        mc.filter(c => !Content.known(c)).forEach(c => cnt[c.deck] = (cnt[c.deck] || 0) + 1);
+        const deck = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Alle';
+        return { title: `${karten(k)} aus Modul ${lek.n}`, why: `Für die LEK ${lek.n} – ${Data.left(Data.daysTo(lek.date))}.`, open: o, weak: mc.filter(c => c.weak).length, n: k, deck }; }
+    }
+    const w = Content.cards.filter(c => c.weak).length;
+    if (w > 0) { const k = Math.min(w, this.GOAL); return { title: `${karten(k)} wiederholen`, why: 'Die du zuletzt nicht sicher wusstest.', open: Content.openCount(), weak: w, n: k, deck: 'Unsicher' }; }
+    const o = Content.openCount();
+    if (o > 0) { const k = Math.min(o, this.GOAL); return { title: `${karten(k)} lernen`, why: `Noch ${karten(o)} nicht gewusst.`, open: o, weak: 0, n: k, deck: 'Alle' }; }
+    return { title: 'Alles gelernt', why: 'Eine Runde zur Sicherheit hält es frisch.', open: 0, weak: 0, n: 10, deck: 'Alle' };
+  },
+  ring(size, done, goal) {
+    const sw = size * 9 / 86, r = (size - sw) / 2 - 1, C = 2 * Math.PI * r, f = Math.min(1, done / goal);
+    const el = h(`<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}">
+      <defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--green)"/></linearGradient></defs>
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="rgba(var(--fg),.1)" stroke-width="${sw}"/>
+      <circle class="arc" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="url(#rg)" stroke-width="${sw}" stroke-linecap="round"
+        transform="rotate(-90 ${size / 2} ${size / 2})" stroke-dasharray="${C}" stroke-dashoffset="${C}" ${f > 0 ? '' : 'visibility="hidden"'}/></svg>
+      <div class="v"><b class="tnum">0</b><small>${done >= goal ? 'Ziel erreicht' : 'von ' + goal}</small></div></div>`);
+    const arc = el.querySelector('.arc'), num = el.querySelector('b'), t0 = performance.now() + 150;
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    const tick = (now) => { const t = reduce ? 1 : Math.max(0, Math.min(1, (now - t0) / 1400)), k = ease(t);
+      arc.setAttribute('stroke-dashoffset', C * (1 - Math.max(f * k, f > 0 ? .003 : 0)));
+      num.textContent = done >= goal && t >= 1 ? '✓' : Math.floor(done * k); if (t < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    return el;
+  },
+  build(col) {
+    const hr = new Date().getHours(), nm = this.name();
+    const hello = (nm ? `Hey ${nm}` : hr < 11 ? 'Guten Morgen' : hr < 17 ? 'Hallo' : 'Guten Abend') + ' 👋';
+    const head = h(`<div class="head"><div class="t"><div class="hello">${esc(hello)}</div><div class="title">Fahrt frei</div></div></div>`);
+    const un = Store.get('unread', 0);
+    head.append(press(h(`<button class="ibtn glass" data-chat aria-label="Chat und Lerngruppen">${ico(ICON.CHAT)}${un > 0 ? `<span class="badge">${un > 99 ? '99+' : un}</span>` : ''}</button>`), () => go('chat')),
+      press(h(`<button class="ibtn glass" aria-label="Einstellungen">${ico(ICON.GEAR)}</button>`), () => SettingsSheet.open()));
+    col.append(head);
+    col.append(press(h(`<div class="search">${ico(ICON.SEARCH)}<span>Alles durchsuchen …</span></div>`), () => { SearchPage.reset(); go(SEARCH); }));
+
+    col.append(h(`<div class="sec s16">Heute</div>`));
+    const t = this.todo(), done = Data.learnedToday(), streak = Data.streak(), small = innerWidth < 370;
+    const hero = h(`<div class="hero tinted"><div class="row"></div></div>`);
+    const tx = h(`<div style="flex:1;min-width:0"><div class="kick">HEUTE DRAN</div><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p>
+      <span class="fire">🔥 ${streak > 0 ? (streak === 1 ? '1 Tag' : streak + ' Tage') + ' am Stück' : 'Leg los – Serie starten'}</span></div>`);
+    hero.firstChild.append(this.ring(small ? 78 : 88, done, this.GOAL), tx);
+    const mins = Math.max(1, Math.ceil(t.n * 25 / 60));
+    hero.append(h(`<div class="stats"><div><b class="tnum">${t.open}</b><span>offen</span></div><div><b class="tnum">${t.weak}</b><span>unsicher</span></div><div><b class="tnum">${t.empty ? '–' : `~${mins} min`}</b><span>Dauer</span></div></div>`));
+    hero.append(t.empty ? press(h(`<button class="btn">Erste Karte anlegen</button>`), () => { Cards.openManage(); go(1); })
+      : press(h(`<button class="btn">Jetzt lernen</button>`), () => { Cards.openDeck(t.deck); go(1); }));
+    col.append(hero);
+    Data.upcoming(2).forEach((e, i) => {
+      const cd = Data.cdOn ?`<span class="cd" style="color:${kindColor(e.type)}">${Data.left(Data.daysTo(e.date))}</span>` : '';
+      col.append(press(h(`<div class="next soft"><i class="bar" style="background:${kindColor(e.type)}"></i>
+        <span class="tx">${i === 0 ? 'Als Nächstes: ' : 'Danach: '}<b>${esc(Data.headOf(e))}</b> · ${Data.fmtS(e.date)}</span>${cd}${ico(ICON.CHEV, 'i chev')}</div>`),
+        () => this.openEvent(e)));
+    });
+
+    col.append(h(`<div class="sec">Weiterlernen</div>`));
+    const sw = Content.sigWeak.length;
+    const tile = (i, c1, c2, title, sub, f) => press(h(`<div class="tile tinted" style="--hero-a:${c1};--hero-b:${c1}"><div class="chip" style="background:linear-gradient(180deg,${c1},${c2})">${ico(ICON.TAB[i])}</div><h4>${title}</h4><p>${sub}</p></div>`), f);
+    const tiles = h(`<div class="tiles"></div>`);
+    tiles.append(tile(3, '#e88b6a', '#c9603f', 'Signale', sw > 0 ? `${sw} unsicher – üben` : 'Bilder, Begriffe, Wortlaut', () => go(3)),
+      tile(4, '#4fd0a6', '#1e9e78', 'Spurplan', 'Tasten und Melder', () => go(4)));
+    col.append(tiles);
+
+    col.append(h(`<div class="sec">Diese Woche</div>`));
+    const week = h(`<div class="week glass"><div class="days"></div><div class="dlist"></div></div>`);
+    col.append(week); this.week = week; this.wSel = Data.todayIso(); this.renderWeek(false);
+
+    const box = h(`<div class="glass" style="margin-top:14px"></div>`);
+    const avg = Content.pct();
+    const mh = press(h(`<div class="lrow"><div class="lead">${ico(ICON.MODS)}</div><div class="tx"><b>Module</b><span>${Content.MODULES} Module · ${avg} % der Karten gelernt</span></div>${ico(ICON.CHEV, 'i chev')}</div>`), () => this.toggleMods(box));
+    const list = h(`<div class="mods"><div class="in2"></div></div>`), leks = Data.leks();
+    for (let m = 1; m <= Content.MODULES; m++) {
+      const mc = Content.modCards(m), n = mc.length, p = Content.pct(mc);
+      const lk = leks.find(e => e.n === m), topic = lk ? Data.lekTopic(lk) : '';
+      const cnt = {}; mc.forEach(c => cnt[c.deck] = (cnt[c.deck] || 0) + 1);
+      const deck = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || `Modul ${m}`, colr = Content.deckColor(deck);
+      const sub = n === 0 ? 'noch keine Karten' : `${n} ${n === 1 ? 'Karte' : 'Karten'} · ${p} % gelernt`;
+      list.firstChild.append(h(`<div class="mod soft"><div class="n" style="background:${colr}">${m}</div><div class="tx"><b>${esc(topic || 'Modul ' + m)}</b>
+        <span>${topic ? `Modul ${m} · ` : ''}${sub}</span><div class="pbar"><i style="width:${p}%;background:${colr}"></i></div></div></div>`));
+    }
+    box.append(mh, list); col.append(box);
+
+    const mine = h(`<div class="glass" style="margin-top:10px"></div>`);
+    const nw = Store.get('recv', []).filter(r => !r.seen).length;
+    mine.append(press(h(`<div class="lrow"><div class="lead">${ico(ICON.BOX)}</div><div class="tx"><b>Meine Sachen</b><span>${Content.cards.length} Karten · Speicherstand</span></div>${nw > 0 ? `<span class="tag">${nw} neu</span>` : ''}${ico(ICON.CHEV, 'i chev')}</div>`), () => go(MINE)));
+    col.append(mine);
+    stagger(col);
+  },
+  toggleMods(box) {
+    this.modsOpen = !this.modsOpen;
+    const list = box.querySelector('.mods'), chev = box.querySelector('.lrow .chev'), inner = list.firstChild;
+    chev.style.transform = this.modsOpen ? 'rotate(90deg)' : '';
+    list.style.height = list.offsetHeight + 'px'; list.offsetHeight;
+    list.style.height = (this.modsOpen ? inner.offsetHeight : 0) + 'px';
+    if (this.modsOpen) { [...inner.children].forEach((c, i) => { c.classList.remove('in'); c.offsetWidth; c.classList.add('in'); c.style.animationDelay = (i * 35) + 'ms'; });
+      list.addEventListener('transitionend', () => { if (this.modsOpen) list.style.height = 'auto'; }, { once: true }); }
+  },
+  renderWeek(anim) {
+    const bd = Data.byDay(), row = this.week.querySelector('.days'), box = this.week.querySelector('.dlist');
+    row.innerHTML = ''; const c = today0(); c.setDate(c.getDate() - ((c.getDay() + 6) % 7));
+    const t = Data.todayIso(), wd = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    for (let i = 0; i < 7; i++) {
+      const k = iso(c), isT = k === t, isS = k === this.wSel;
+      const types = [...new Set((bd[k] || []).map(e => e.type))].slice(0, 3);
+      const cell = h(`<div class="day${isT ? ' today' : isS ? ' sel' : ''}"><span class="wd">${wd[i]}</span><span class="dn tnum">${c.getDate()}</span>
+        <span class="dots">${types.map(ty => `<i style="background:${isT ? 'var(--on-accent)' : kindColor(ty)}"></i>`).join('')}</span></div>`);
+      row.append(press(cell, () => { if (this.wSel !== k) { this.wSel = k; this.renderWeek(true); } }));
+      c.setDate(c.getDate() + 1);
+    }
+    const dd = Data.daysTo(this.wSel);
+    box.innerHTML = '';
+    const lbl = h(`<div class="dlbl"><span>${Data.fmtS(this.wSel)}${dd === 0 ? ' · heute' : dd === 1 ? ' · morgen' : ''}</span></div>`);
+    lbl.append(press(h(`<button>Kalender ›</button>`), () => this.openInCal(this.wSel))); box.append(lbl);
+    const day = bd[this.wSel] || [];
+    if (!day.length) box.append(h(`<div class="empty">Nichts eingetragen – guter Tag zum Lernen.</div>`));
+    day.slice(0, 4).forEach((e, i) => {
+      const extra = Data.subOf(e) || e.loc;
+      const r = press(h(`<div class="ev"><span class="tm tnum">${esc(e.time || 'Tag')}</span><i class="bar" style="background:${kindColor(e.type)}"></i>
+        <span class="tx"><b>${esc(Data.headOf(e))}</b>${extra ? `<small>${esc(extra)}</small>` : ''}</span></div>`), () => this.openInCal(this.wSel, e));
+      if (anim && !reduce) { r.classList.add('in'); r.style.animationDelay = (i * 45) + 'ms'; }
+      box.append(r);
+    });
+    if (day.length > 4) box.append(press(h(`<div class="ev"><span class="tm"></span><span class="tx" style="color:var(--muted)">+ ${day.length - 4} weitere</span></div>`), () => this.openInCal(this.wSel)));
+  },
+  /* Von der Startseite: LEK / Prüfung → Prüfungsseite, sonst Termin im Kalender öffnen */
+  openEvent(e) {
+    if (e.type === 'lek') { Exam.lekSel = e; Exam.showTab(1); go(2); }
+    else if (e.type === 'ex') { Exam.showTab(2); go(2); }
+    else this.openInCal(e.date, e);
+  },
+  openInCal(day, e) { CalPage.show(day, true); go(CAL); if (e) setTimeout(() => EntrySheet.open(e, day), 350); },
+};
+
+/* Seiten, die als Nächstes portiert werden */
+const soon = (name) => ({ build(col) { col.append(h(`<div class="soon"><h2>${name}</h2>Kommt als Nächstes in die Web-App.</div>`)); stagger(col); } });
+App.pages = [Home, soon('Karten'), soon('Üben'), soon('Signale'), soon('Spurplan'), soon('Arbeitsmittel')];
+
+/* Seite neu aufbauen; top = false behält die Scroll-Stelle (wie a.rebuild(top = false)) */
+function render(i, top = true) {
+  const pg = $('#pages'); let el = pg.querySelector(`.page[data-i="${i}"]`);
+  if (!el) { el = h(`<section class="page" data-i="${i}"><div class="col"></div></section>`); pg.append(el); }
+  const keep = el.scrollTop, col = el.firstChild; col.innerHTML = '';
+  Help.ctx = null; if (window.Nudge) Nudge.open = false;   // die Seite setzt beides selbst, wenn eine Frage offen ist
+  App.pages[i].build(col);
+  if (!top) col.querySelectorAll('.in').forEach(c => { c.classList.remove('in'); });
+  pg.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p === el));
+  el.scrollTop = top ? 0 : keep;
+}
+/* Seiten 6–8 (Kalender, Suche, Meine Sachen) gehören zur Startseite: Leiste bleibt auf „Start“ */
+const HASH = ['start', 'karten', 'ueben', 'signale', 'spurplan', 'arbeitsmittel', 'kalender', 'suche', 'meine'];
+function go(i) {
+  if (i === 'chat') { ChatWeb.open(); return; }
+  if (window.CalPage) CalPage.closeSel();
+  App.cur = i; Tabs.select(i > 5 ? 0 : i); render(i);
+  history.replaceState(null, '', '#' + HASH[i]);
+}
+
+/* ---------- Tab-Leiste mit gleitender Glaslinse (TabBar.kt: Linse folgt dem Finger, rastet mit Feder ein) ---------- */
+const Tabs = {
+  x: 0, w: 0, tabs: [],
+  init() {
+    const bar = $('#tabs .bar'); this.bar = bar; this.lens = $('#lens');
+    TABS.forEach((t, i) => { const b = h(`<button class="tab" aria-label="${t}">${ico(ICON.TAB[i])}<span>${t}</span></button>`); bar.append(b); this.tabs.push(b); });
+    this.layout(); addEventListener('resize', () => { this.layout(); this.jump(App.cur); });
+    let drag = false, x0 = 0, moved = false, stopS = () => {};
+    const at = (cx) => { const r = bar.getBoundingClientRect(), x = cx - r.left; let k = this.L.length - 1;
+      for (let i = 0; i < this.L.length; i++) if (x < this.L[i] + this.W[i]) { k = i; break; } return k; };
+    bar.addEventListener('pointerdown', (e) => { drag = true; moved = false; x0 = e.clientX; bar.setPointerCapture(e.pointerId); this.stop && this.stop();
+      stopS(); stopS = spring(() => this.s || 1, (v) => { this.s = v; this.paint(); }, 1.1, { k: 700, d: 30 }); });
+    bar.addEventListener('pointermove', (e) => { if (!drag) return; if (Math.abs(e.clientX - x0) > 6) moved = true; if (!moved) return;
+      const r = bar.getBoundingClientRect(), i = at(e.clientX); this.x = Math.max(this.L[0], Math.min(this.L[5] + this.W[5] - this.w, e.clientX - r.left - this.w / 2)); this.hover(i); this.paint(); });
+    const end = (e, ok) => { if (!drag) return; drag = false; stopS(); stopS = spring(() => this.s || 1, (v) => { this.s = v; this.paint(); }, 1, { k: 320, d: 13 });
+      if (ok) { const i = at(e.clientX); if (i !== App.cur) go(i); else this.select(i); } else this.select(App.cur); };
+    bar.addEventListener('pointerup', (e) => end(e, true));
+    bar.addEventListener('pointercancel', (e) => end(e, false));
+    addEventListener('keydown', (e) => { if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+      if (e.key === 'ArrowRight' && e.altKey) go(Math.min(5, App.cur + 1)); if (e.key === 'ArrowLeft' && e.altKey) go(Math.max(0, App.cur - 1)); });
+  },
+  /* Breite je Tab nach Wortlänge, Rest gleich verteilt (wie layoutTabs) */
+  layout() {
+    const inner = 6, avail = this.bar.clientWidth - 2 * inner, m = innerWidth < 370 ? 16 : 20;
+    const cv = document.createElement('canvas').getContext('2d'); cv.font = `600 ${innerWidth < 370 ? 10 : 11}px -apple-system,Roboto,sans-serif`;
+    const nat = TABS.map(t => Math.max(40, cv.measureText(t).width + m)), sum = nat.reduce((a, b) => a + b, 0);
+    this.W = nat.map(n => sum <= avail ? n + (avail - sum) / 6 : n * avail / sum);
+    let x = inner; this.L = this.W.map(w => { const l = x; x += w; return l; });
+    this.tabs.forEach((b, i) => { b.style.position = 'absolute'; b.style.left = this.L[i] + 'px'; b.style.width = this.W[i] + 'px'; });
+  },
+  paint() { const s = this.s || 1; this.lens.style.width = this.w + 'px'; this.lens.style.transform = `translateX(${this.x}px) scale(${s},${1 + (s - 1) * .6})`; },
+  hover(i) { this.tabs.forEach((b, k) => b.querySelector('svg').style.transform = k === i ? 'scale(1.12)' : ''); },
+  jump(i) { this.x = this.L[i]; this.w = this.W[i]; this.paint(); },
+  select(i) {
+    this.tabs.forEach((b, k) => b.classList.toggle('on', k === i)); this.hover(-1);
+    if (!this.w) return this.jump(i);
+    this.stop && this.stop(); const x0 = this.x, w0 = this.w, tx = this.L[i], tw = this.W[i]; let p = 0;
+    this.stop = spring(() => p, (v) => { p = v; this.x = x0 + (tx - x0) * v; this.w = w0 + (tw - w0) * v; this.paint(); }, 1, { k: 260, d: 20 });
+  },
+};
+
+/* ---------- Start ---------- */
+(async function boot() {
+  const [cards, rows] = await Promise.all([fetch('data/karten.json').then(r => r.json()), fetch('data/termine.json').then(r => r.json())]);
+  /* erst nach dem Laden: dann sind alle Skripte da (themes.js, sheet.js …) */
+  Themes.update(); setInterval(() => { if (Themes.mode === 'auto' && Themes.update()) { render(App.cur, false); WebSheet.restyle(); } }, 60000);
+  Content.load(cards);
+  Data.rows = rows;
+  const saved = Store.get('cal', null); Data.cal = saved || Data.seed(rows); if (!saved) Store.set('cal', Data.cal);
+  Tabs.init(); HelpDock.init();
+  const start = HASH.indexOf(location.hash.slice(1));
+  go(start > 0 && App.pages[start] ? start : 0); Tabs.jump(App.cur > 5 ? 0 : App.cur);
+  /* Anmelde-Pflicht: ohne Konto zuerst Registrieren / Anmelden; angemeldet lädt der Chat leise im Hintergrund (Zahl an der Sprechblase) */
+  const gate = !Gate.signedIn();
+  if (gate) Gate.lock(); else setTimeout(() => ChatWeb.warm(), 1500);
+  AppLock.check();
+  /* Startanimation, dann die Nutzungsbedingungen (Legal), dann Begrüßung bzw. Tagesüberblick – wie MainActivity */
+  Splash.run(() => Legal.check(() => {
+    if (gate || AppLock.el) return;
+    if (!Store.get('name', '')) setTimeout(() => Welcome.open(), 600);
+    else setTimeout(() => { if (!Sheet.el) OpenHint.open(); }, 700);
+  }));
+  setInterval(() => { if (App.cur === 0 && !document.hidden) { /* Termin vorbei → nächster rückt nach */ const k = Data.upcoming(2).map(e => e.id).join(); if (k !== Home.key) { Home.key = k; } } }, 60000);
+})();

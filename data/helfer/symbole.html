@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fahrt frei – Lageplan- und Verschlussplansymbole (Vorschau)</title>
+<link rel="stylesheet" href="noto.css">
+<link rel="stylesheet" href="glass.css">
+<style>
+/* Symbol immer auf „Papier“ wie im Original – auch im Dunkelmodus */
+.paper{background:#fbfbf8;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box}
+.paper img{display:block;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain}
+.row .paper{width:64px;height:48px;flex:none;padding:5px}
+.row .paper.wide{width:96px}
+.row .tx span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row .tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px;line-height:1.3;font-weight:600}
+.gh{display:flex;align-items:baseline;gap:8px}
+.gh .cnt{font-weight:600;color:var(--faint)}
+.gnote{font-size:12px;color:var(--muted);margin:-2px 6px 8px;line-height:1.4}
+/* Detail */
+.stage{border-radius:24px;padding:14px;margin-bottom:12px}
+.stage .paper{height:220px;padding:22px;border-radius:16px;cursor:zoom-in}
+.stage .paper img{animation:symIn .7s var(--spring) backwards .08s;transform-origin:50% 60%}
+@keyframes symIn{from{opacity:0;transform:scale(.86) translateY(8px)}}
+.stage .paper.zoom{position:fixed;inset:0;z-index:50;height:auto;border-radius:0;padding:28px;cursor:zoom-out;animation:fadeIn .35s var(--ease-in)}
+@keyframes fadeIn{from{opacity:0}}
+.stage h2{margin:14px 2px 0;font-size:20px;line-height:1.25;letter-spacing:-.01em}
+.stage .z{margin:6px 2px 0;font-size:14.5px;line-height:1.45;white-space:pre-line}
+.stage .meta{margin:10px 2px 0;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:inline-flex;align-items:center;font-size:11.5px;font-weight:650;padding:3px 8px;border-radius:8px;background:rgba(var(--fg),.07);color:var(--muted)}
+.part{border-radius:20px;padding:14px 16px;margin-bottom:12px}
+.part h3{margin:0 0 9px;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.part p{margin:0;font-size:14.5px;line-height:1.5}
+.kurz{display:flex;gap:14px;align-items:center}
+.kurz .paper{width:84px;height:64px;padding:8px;flex:none}
+.warn{border-radius:18px;padding:13px 15px;margin-bottom:12px;font-size:13.5px;line-height:1.5;background:rgba(var(--book-rgb),.12);box-shadow:inset 0 0 0 1px rgba(var(--book-rgb),.3)}
+.warn b{color:var(--book)}
+.fs{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:var(--accent);background:rgba(var(--accent-rgb),.1);padding:3px 8px;border-radius:8px;text-decoration:none;margin:0 4px 4px 0}
+.nav2{display:flex;gap:8px;margin-bottom:12px}
+.nav2 button{flex:1;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:18px;text-align:left;min-width:0}
+.nav2 button .paper{width:44px;height:34px;padding:4px;flex:none;border-radius:8px}
+.nav2 button span{font-size:12.5px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nav2 button.r{flex-direction:row-reverse;text-align:right}
+.nav2 button:disabled{opacity:.35}
+.sib{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sib button{padding:0;border-radius:12px}
+.sib .paper{height:58px;padding:6px;transition:box-shadow .3s}
+.sib button.on .paper{box-shadow:inset 0 0 0 2px var(--accent)}
+/* Abfrage */
+.quizbtn{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border-radius:20px;margin:4px 0 6px;text-align:left}
+.quizbtn .qi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent-grad);color:var(--on-accent);font-size:20px;flex:none}
+.quizbtn b{display:block;font-size:15px}
+.quizbtn span{font-size:12.5px;color:var(--muted)}
+.qcard{padding:18px;border-radius:22px}
+.qtop{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:12px}
+.qtext{font-size:17px;font-weight:650;line-height:1.35;margin-bottom:14px}
+.qcard .paper.q{height:150px;padding:16px;margin-bottom:14px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{text-align:left;padding:13px 15px;border-radius:15px;font-size:14.5px;line-height:1.35;background:rgba(var(--fg),.05);box-shadow:inset 0 0 0 1px rgba(var(--fg),.1);transition:background .3s,box-shadow .3s,transform .55s var(--spring)}
+.opt:active{transform:scale(1.03)}
+.opts.pics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opts.pics .opt{padding:8px}
+.opts.pics .opt .paper{height:92px;padding:10px}
+.opt.ok{background:rgba(17,156,102,.15);box-shadow:inset 0 0 0 2px #119c66}
+.opt.bad{background:rgba(224,62,68,.12);box-shadow:inset 0 0 0 2px #e03e44}
+.sol{margin-top:12px;padding:13px 15px;border-radius:16px;background:rgba(var(--fg),.05);font-size:13.5px;line-height:1.5;animation:rise .5s var(--ease-in)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 20px;border-radius:16px;font-weight:600;font-size:15px;background:var(--accent-grad);color:var(--on-accent);width:100%;margin-top:12px;box-shadow:0 6px 20px rgba(var(--accent-rgb),.35)}
+.row.kb{background:rgba(var(--accent-rgb),.12)}
+/* In der App (WebView, ?app=1): ganzer Bildschirm, ohne Handy-Rahmen und Notizen; Platz für Status- und Navigationsleiste */
+body.app{display:block;padding:0;min-height:0;height:100vh;overflow:hidden;font-family:"NotoEmo",system-ui,sans-serif}
+.app .notes,.app .statusbar{display:none}
+.app .phone{width:100%;height:100vh;border-radius:0;box-shadow:none}
+.app .screen{padding-top:calc(var(--top,0px) + 14px);padding-bottom:calc(var(--bot,0px) + 40px)}
+.app .stage .paper.zoom{padding-top:calc(var(--top,0px) + 28px);padding-bottom:calc(var(--bot,0px) + 28px)}
+</style>
+</head>
+<body>
+<div class="notes">
+  <h1>Lageplan- und Verschlussplansymbole</h1>
+  <p>Neuer Bereich unter <b>Spurplan</b>, getrennt von „Tasten &amp; Melder“. Quelle: dein PDF „Modul 4 Anlage 2 – Lageplan- und Verschlussplansymbole“ (DB InfraGO, 23.09.2024).</p>
+  <h2>Was drin ist</h2>
+  <ul>
+    <li><b>150 Symbole</b> in 15 Gruppen, Namen und Zusätze <b>im Wortlaut</b> des Originals.</li>
+    <li>Jedes Symbol einzeln aus deinen Seiten ausgeschnitten, auf „Papier“ wie im Original (auch im Dunkelmodus gut lesbar).</li>
+    <li>Wo das Original links ein Kurzzeichen hat (z. B. bei Zs 1 bis Zs 10 und bei den Masten), wird es extra gezeigt.</li>
+    <li>Abfragen in beide Richtungen: Symbol → Name und Name → Symbol.</li>
+    <li>Jeder Eintrag hat einen Knopf zur Originalseite in den Anlagen.</li>
+  </ul>
+  <h2>Ehrlich markiert</h2>
+  <ul>
+    <li>Die Überschrift „Signale nach EBO“ heißt hier „Signale – Mast, Brücke, Ausleger“.</li>
+    <li>Zwei Tippfehler berichtigt und braun gekennzeichnet („Isoliertstoß“, „Hp, 1“).</li>
+    <li><b>Im PDF fehlen die gedruckten Seiten 4, 10, 15 und 17.</b> Wenn du sie hast, schick sie mir.</li>
+  </ul>
+  <h2>Bedienung</h2>
+  <ul><li>↑ ↓ wählen, Enter öffnet, ← → blättert im Eintrag, Esc zurück. Symbol antippen = groß.</li></ul>
+  <h2>Ansicht</h2>
+  <div class="ctl"><button id="themeBtn">Hell / Dunkel</button></div>
+</div>
+
+<div class="phone" id="phone">
+  <div class="phone-bg"></div>
+  <div class="statusbar"><span>9:41</span><span>●●● 100%</span></div>
+
+  <div class="screen" id="scList">
+    <button class="back glass press" id="appClose" hidden>‹ Zurück</button>
+    <div class="title st">Lageplan- und Verschlussplansymbole</div>
+    <div class="sub st" style="--i:1" id="subline"></div>
+    <div class="search glass st" style="--i:2"><span style="opacity:.5">⌕</span><input id="q" placeholder="Name, z. B. Weiche, Zs 3, Kennlicht" autocomplete="off"></div>
+    <div class="filt st" style="--i:3" id="filt"></div>
+    <button class="quizbtn glass press st" style="--i:4" id="quizBtn"><div class="qi">?</div><div><b>Abfragen</b><span>Symbole erkennen und zuordnen</span></div></button>
+    <div id="listBody"></div>
+  </div>
+
+  <div class="screen later" id="scItem">
+    <button class="back glass press" id="backBtn">‹ Symbole</button>
+    <div id="itemBody"></div>
+  </div>
+
+  <div class="screen later" id="scQuiz">
+    <button class="back glass press" id="qBack">‹ Symbole</button>
+    <div id="quizBody"></div>
+  </div>
+</div>
+
+<script src="../../bridge.js"></script>
+<script src="symdata.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nz=s=>String(s).toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss').replace(/\s+/g,' ');
+/* App oder Vorschau: In der App liegen die Bilder unter assets/anl/ (eine Ebene höher), in der Vorschau unter gen/anl/ */
+const HASAPP=typeof Android!=='undefined',INAPP=HASAPP||/[?&]app=1/.test(location.search);
+const IMG=id=>(HASAPP?'../anl/':'gen/anl/')+'symbole/sym/'+id+'.png';
+if(INAPP){document.body.classList.add('app');$('#appClose').hidden=false;$('#appClose').onclick=()=>{if(HASAPP)Android.close();};
+  try{if(HASAPP)document.documentElement.dataset.theme=Android.theme();}catch(e){}}
+const GR=Object.fromEntries(SYM_GRUPPEN.map(([g,t,o])=>[g,{g,t,o}]));
+const BEREICHE=[['alle','Alle'],['lage','Weichen & Gleise',['stw','wei','gle']],['sig','Signale',['mas','fhs','fvs','hl','hvh','hvv','ks','zs','sh','ne']],['rest','Isolierstöße & BÜ',['iso','bue']]];
+let filter='alle',query='';
+$('#subline').textContent=`${SYM.length} Symbole in ${SYM_GRUPPEN.length} Gruppen – Wortlaut aus Modul 4 Anlage 2.`;
+$('#filt').innerHTML=BEREICHE.map(([k,l])=>`<button data-f="${k}"${k==='alle'?' class="on"':''}>${l}</button>`).join('');
+$('#filt').querySelectorAll('button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;$('#filt').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderList();});
+$('#q').oninput=e=>{query=e.target.value;renderList();};
+
+/* Seitenverhältnis der Bilder merken (breite Symbole bekommen eine breitere Kachel) */
+const AR={};SYM.forEach(s=>{const im=new Image();im.onload=()=>{AR[s.id]=im.width/im.height;document.querySelectorAll(`.paper[data-ar="${s.id}"]`).forEach(p=>p.classList.toggle('wide',AR[s.id]>2.2));};im.src=IMG(s.id);});
+const tile=(s,cls='')=>`<div class="paper ${cls}${AR[s.id]>2.2?' wide':''}" data-ar="${s.id}"><img src="${IMG(s.id)}" alt="${esc(s.n)}" loading="lazy"></div>`;
+const zline=s=>s.z?s.z.replace(/\n/g,' '):'';
+function match(s){if(filter!=='alle'){const b=BEREICHE.find(x=>x[0]===filter);if(!b[2].includes(s.g))return false;}
+  if(!query.trim())return true;const q=nz(query.trim());return nz(s.n+' '+(s.z||'')+' '+GR[s.g].t).includes(q);}
+let rows=[],sel=-1,shown=[];
+function renderList(){let h='',i=5;shown=[];
+  SYM_GRUPPEN.forEach(([g,t])=>{const L=SYM.filter(s=>s.g===g&&match(s));if(!L.length)return;shown.push(...L);
+    h+=`<div class="section st gh" style="--i:${i++}">${esc(t)} <span class="cnt">${L.length}</span></div>`;
+    if(SYM_NOTIZ[g])h+=`<div class="gnote st" style="--i:${i}">${esc(SYM_NOTIZ[g])}</div>`;
+    h+=`<div class="group glass st" style="--i:${i++}">`;
+    L.forEach(s=>{h+=`<button class="row press" data-id="${s.id}">${tile(s)}<div class="tx"><b>${esc(s.n)}</b>${s.z?`<span>${esc(zline(s))}</span>`:''}</div><div class="chev">›</div></button>`;});
+    h+='</div>';});
+  $('#listBody').innerHTML=h||'<div class="empty">Nichts gefunden. Versuch es mit einem Teil des Namens, z. B. „Weiche“ oder „Zs“.</div>';
+  rows=[...$('#listBody').querySelectorAll('[data-id]')];rows.forEach(b=>b.onclick=()=>openItem(b.dataset.id));sel=-1;}
+
+/* ---------- Detail ---------- */
+let cur='scList',curId=null;
+function go(id,back){const a=$('#'+cur),b=$('#'+id);a.classList.add(back?'later':'away');b.classList.remove('later','away');cur=id;if(!back)b.scrollTop=0;}
+$('#backBtn').onclick=()=>go('scList',true);$('#qBack').onclick=()=>go('scList',true);
+function openItem(id){const s=SYM.find(x=>x.id===id);curId=id;const g=GR[s.g];const L=(shown.length?shown:SYM);let k=L.findIndex(x=>x.id===id);const list=k<0?SYM:L;if(k<0)k=SYM.findIndex(x=>x.id===id);
+  const prev=list[k-1],next=list[k+1];let h='';
+  h+=`<div class="stage glass">${tile(s).replace('<div class="paper','<div id="bigP" class="paper big')}<h2>${esc(s.n)}</h2>${s.z?`<p class="z">${esc(s.z)}</p>`:''}<div class="meta"><span class="chip">${esc(g.t)}</span><span class="chip">${esc(g.o)}</span></div></div>`;
+  if(s.k)h+=`<div class="part glass"><h3>Kurzzeichen im Original</h3><div class="kurz"><div class="paper"><img src="${IMG(s.id+'-k')}" alt="Kurzzeichen"></div><p class="small" style="margin:0;font-size:13px;color:var(--muted)">So steht es links neben dem Namen.${s.g==='mas'&&s.z?' „L variabel“ heißt: Die Länge richtet sich nach dem Plan.':''}</p></div></div>`;
+  if(SYM_NOTIZ[s.g])h+=`<div class="part glass"><h3>Zur Gruppe</h3><p>${esc(SYM_NOTIZ[s.g])}</p></div>`;
+  const sib=SYM.filter(x=>x.g===s.g);
+  if(sib.length>1)h+=`<div class="part glass"><h3>${esc(g.t)} · ${sib.length}</h3><div class="sib">${sib.map(x=>`<button class="press${x.id===s.id?' on':''}" data-id="${x.id}" title="${esc(x.n)}">${tile(x)}</button>`).join('')}</div></div>`;
+  if(s.f)h+=`<div class="warn"><b>Berichtigt:</b> ${esc(s.f)}</div>`;
+  h+=`<div class="nav2"><button class="glass press" id="pv"${prev?'':' disabled'}>${prev?tile(prev)+`<span>‹ ${esc(prev.n)}</span>`:'<span>Anfang</span>'}</button><button class="glass press r" id="nx"${next?'':' disabled'}>${next?tile(next)+`<span>${esc(next.n)} ›</span>`:'<span>Ende</span>'}</button></div>`;
+  h+=`<div class="part glass"><h3>Quelle</h3><a class="fs" target="_blank" href="anlagen.html?doc=symbole&p=${s.p}">📄 Modul 4 Anlage 2 · S. ${s.s}</a><p class="small" style="margin-top:6px!important;font-size:12.5px;color:var(--muted)">Lageplan- und Verschlussplansymbole, DB InfraGO, 23.09.2024</p></div>`;
+  $('#itemBody').innerHTML=h;
+  const bp=$('#bigP');bp.onclick=()=>bp.classList.toggle('zoom');
+  $('#itemBody').querySelectorAll('.sib [data-id]').forEach(b=>b.onclick=()=>openItem(b.dataset.id));
+  if(prev)$('#pv').onclick=()=>openItem(prev.id);if(next)$('#nx').onclick=()=>openItem(next.id);
+  if(cur!=='scItem')go('scItem');else $('#scItem').scrollTo({top:0,behavior:'smooth'});}
+
+/* ---------- Abfragen ---------- */
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+/* Bei Weichen, Kreuzungen und Gleissperren steht die Nummer im Symbol – im Quiz deshalb ohne Nummer fragen */
+const full=s=>(s.g==='wei'?s.n.replace(/\s+(\d+|[IV]+)$/,''):s.n)+(s.z&&!/^\(/.test(s.z)?' – '+zline(s).replace(/,$/,''):'');
+/* Falschantworten: aus derselben Gruppe, sonst aus dem Bereich; nie gleicher Text */
+function wrong(s,n){const same=shuffle(SYM.filter(x=>x.g===s.g&&full(x)!==full(s)));const b=BEREICHE.find(x=>x[2]&&x[2].includes(s.g));
+  const near=shuffle(SYM.filter(x=>x.g!==s.g&&b[2].includes(x.g)));const out=[];for(const x of [...same,...near]){if(out.length>=n)break;if(!out.some(o=>full(o)===full(x)))out.push(x);}return out;}
+function mkQ(){return shuffle(SYM).slice(0,10).map((s,i)=>({s,typ:i%3===2?'pic':'name'}));}
+let QZ=null;
+$('#quizBtn').onclick=()=>{QZ={qs:mkQ(),i:0,ok:0};showQ();go('scQuiz');};
+function showQ(){const q=QZ.qs[QZ.i];if(!q){$('#quizBody').innerHTML=`<div class="qcard glass"><div class="qtext">Geschafft: ${QZ.ok} von ${QZ.qs.length} richtig.</div><button class="btn" id="again">Nochmal</button></div>`;$('#again').onclick=()=>{QZ={qs:mkQ(),i:0,ok:0};showQ();};return;}
+  const s=q.s;const opts=shuffle([s,...wrong(s,3)]);let h=`<div class="qcard glass pane"><div class="qtop"><span>Frage ${QZ.i+1} von ${QZ.qs.length}</span><span>${QZ.ok} richtig</span></div>`;
+  if(q.typ==='name')h+=`<div class="qtext">Was zeigt dieses Symbol?</div>${tile(s,'q')}<div class="opts">${opts.map(o=>`<button class="opt" data-id="${o.id}">${esc(full(o))}</button>`).join('')}</div>`;
+  else h+=`<div class="qtext">Welches Symbol ist das?<br><span style="font-weight:500;font-size:15px">${esc(full(s))}</span></div><div class="opts pics">${opts.map(o=>`<button class="opt" data-id="${o.id}">${tile(o)}</button>`).join('')}</div>`;
+  h+=`<div id="sol"></div></div>`;$('#quizBody').innerHTML=h;
+  $('#quizBody').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if($('#quizBody').querySelector('.opt.ok'))return;const good=b.dataset.id===s.id;if(good)QZ.ok++;
+    $('#quizBody').querySelectorAll('.opt').forEach(x=>{if(x.dataset.id===s.id)x.classList.add('ok');else if(x===b)x.classList.add('bad');});
+    $('#sol').innerHTML=`<div class="sol">${good?'Richtig.':'Richtig wäre: <b>'+esc(full(s))+'</b>.'} <a class="fs" href="#" id="toItem">Ansehen</a></div><button class="btn" id="next">Weiter</button>`;
+    $('#toItem').onclick=e=>{e.preventDefault();openItem(s.id);};$('#next').onclick=()=>{QZ.i++;showQ();};});}
+
+/* ---------- Tastatur und Theme ---------- */
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&!['ArrowDown','ArrowUp','Enter','Escape'].includes(e.key))return;
+  if(e.key==='Escape'){const z=document.querySelector('.paper.zoom');if(z){z.classList.remove('zoom');return;}if(cur!=='scList')go('scList',true);return;}
+  if(cur==='scItem'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){const b=$(e.key==='ArrowLeft'?'#pv':'#nx');if(b&&!b.disabled)b.click();return;}
+  if(cur!=='scList')return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!rows.length)return;sel=Math.max(0,Math.min(rows.length-1,sel+(e.key==='ArrowDown'?1:-1)));rows.forEach((r,i)=>r.classList.toggle('kb',i===sel));rows[sel].scrollIntoView({block:'nearest',behavior:'smooth'});}
+  if(e.key==='Enter'&&sel>=0){e.preventDefault();openItem(rows[sel].dataset.id);}});
+$('#themeBtn').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'':'dark';};
+/* Schnittstelle für die App: Zurück-Taste, Leisten-Abstände, Hell/Dunkel; Quelle öffnet die Anlagen der App */
+function appBack(){const z=document.querySelector('.paper.zoom');if(z){z.classList.remove('zoom');return true;}
+  if(cur!=='scList'){go('scList',true);return true;}
+  if(query){$('#q').value='';query='';$('#q').blur();renderList();return true;}
+  return false;}
+function appInsets(t,b){const r=document.documentElement.style;r.setProperty('--top',t+'px');r.setProperty('--bot',b+'px');}
+function appTheme(t){document.documentElement.dataset.theme=t;}
+if(HASAPP)$('#itemBody').addEventListener('click',e=>{const a=e.target.closest('a.fs[href^="anlagen.html"]');if(!a)return;e.preventDefault();
+  const u=new URLSearchParams(a.getAttribute('href').split('?')[1]);Android.anl(u.get('doc'),+u.get('p')||1);});
+renderList();
+const u=new URLSearchParams(location.search).get('s');if(u&&SYM.find(x=>x.id===u))openItem(u);
+</script>
+</body>
+</html>
