@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.19.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.20.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },

@@ -334,8 +334,9 @@ function eventHTML(m){const e=m.ev;const d=new Date(e.date+'T12:00');const dt=da
 function focusHTML(m){const f=m.focus;const end=f.start+f.min*60000;const left=Math.max(0,end-Date.now());const p=1-left/(f.min*60000);const C2=2*Math.PI*21;const joined=f.who.includes(0);
   return `<div class="fm" data-focus="${m.id}"><div class="fr"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" class="bg"/><circle cx="25" cy="25" r="21" class="fg" style="stroke-dasharray:${C2};stroke-dashoffset:${C2*(1-p)}"/></svg><b>${left?fmtDur(Math.ceil(left/1000)).replace(/:\d+$/,'')+'′':'✓'}</b></div>
   <div class="ft"><div class="pt">${I.focus}Gemeinsam lernen</div><b>${esc(f.topic)}</b><span>${left?f.min+' Min · noch '+fmtDur(Math.ceil(left/1000)):'Fertig – '+f.min+' Min gelernt'}</span>
-  <div class="fw">${f.who.map(u=>av(u,22,false)).join('')}<em>${f.who.length} dabei</em></div></div>
-  ${left?`<button class="fj ${joined?'on':''}">${joined?'Verlassen':'Mitmachen'}</button>`:''}</div>`}
+  <div class="fw">${f.who.map(u=>av(u,22,false)).join('')}<em>${f.who.length} dabei</em></div>
+  ${(f.cards||[]).length?`<div class="fpl">${f.cards.length} Karten${Object.keys(f.prog||{}).map(u=>` · ${esc(+u===0?'Du':name(+u))} ${Math.min(f.prog[u].n,f.cards.length)}/${f.cards.length}`).join('')}</div>`:''}</div>
+  <div class="fbs">${left?`<button class="fj ${joined?'on':''}">${joined?'Verlassen':'Mitmachen'}</button>`:''}${(f.cards||[]).length?`<button class="fk">Karten lernen</button>`:''}</div></div>`}
 
 /* ---------- Knöpfe in Nachrichten ---------- */
 function wire(w,m){
@@ -349,7 +350,9 @@ function wire(w,m){
   if(m.t==='quiz')w.querySelector('.go').onclick=()=>playQuiz(m);
   if(m.t==='event'){w.querySelector('.evs').onclick=()=>{if(savedEv.has(m.id))return;savedEv.add(m.id);toast('„'+m.ev.title+'“ steht jetzt in deinem Kalender');refresh(m)};
     w.querySelectorAll('.rsvp button').forEach(b=>b.onclick=()=>{const r=m.ev.rsvp;const k=b.dataset.v;const had=r[k].includes(0);['yes','maybe','no'].forEach(x=>r[x]=r[x].filter(u=>u!==0));if(!had)r[k].push(0);refresh(m)})}
-  if(m.t==='focus'){const b=w.querySelector('.fj');if(b)b.onclick=()=>{const f=m.focus;if(f.who.includes(0)){f.who=f.who.filter(u=>u!==0);me.focusing=false;toast('Du hast die Lernzeit verlassen')}else{f.who.push(0);me.focusing=true;toast('Du lernst mit – viel Erfolg!')}refresh(m);renderHead()}}}
+  if(m.t==='focus'){const b=w.querySelector('.fj');if(b)b.onclick=()=>{const f=m.focus;if(f.who.includes(0)){f.who=f.who.filter(u=>u!==0);me.focusing=false;toast('Du hast die Lernzeit verlassen')}else{f.who.push(0);me.focusing=true;toast('Du lernst mit – viel Erfolg!')}refresh(m);renderHead()}
+    // Karten lernen: wer noch nicht dabei ist, macht damit automatisch mit (über „Mitmachen“, damit es auch am Server ankommt)
+    const kb=w.querySelector('.fk');if(kb)kb.onclick=e=>{e.stopPropagation();if(!m.focus.who.includes(0)&&b)b.click();studyFocus(m)}}}
 function wireCard(el,c){el.querySelector('.fl').onclick=e=>{e.stopPropagation();el.classList.toggle('open');el.querySelector('.fl').textContent=el.classList.contains('open')?'Antwort verbergen':'Antwort zeigen';
     const B=el.closest('.cbody');if(el.classList.contains('open')&&B)setTimeout(()=>{const r=el.getBoundingClientRect(),b=B.getBoundingClientRect();if(r.bottom>b.bottom)B.scrollBy({top:r.bottom-b.bottom+14,behavior:'smooth'})},220)};
   const sv=el.querySelector('.sv');if(sv)sv.onclick=e=>{e.stopPropagation();if(saved.has(c.id))return;saved.add(c.id);sv.classList.add('done');sv.textContent='✓ Gespeichert';toast('In deinen Karten gespeichert – Stapel „'+c.deck+'“')}}
@@ -418,12 +421,16 @@ function renderReply(){const W=$('replyWrap');
   if(editing)W.innerHTML=`<div class="replybar glass"><span class="tx"><b>Nachricht bearbeiten</b><span>${esc(editing.text)}</span></span><button id="rX">${I.x}</button></div>`;
   else if(reply)W.innerHTML=`<div class="replybar glass" style="--qc:${NCOL[(U[reply.f]?.c||0)%NCOL.length]}"><span class="tx"><b>${reply.f===0?'Dir antworten':'Antwort an '+esc(U[reply.f]?.fn)}</b><span>${esc(preview(reply))}</span></span><button id="rX">${I.x}</button></div>`;
   else W.innerHTML='';
-  const x=$('rX');if(x)x.onclick=()=>{if(editing)$('msg').value='';reply=null;editing=null;renderReply();syncComp()}}
+  const x=$('rX');if(x)x.onclick=()=>{if(editing)clearMsg();reply=null;editing=null;renderReply();syncComp()}}
+/* Eingabe leeren (Fehler 10.12.2026, iPhone: ein Wort blieb hängen und ließ sich nicht mehr löschen).
+   Die Tastatur hält das letzte Wort noch als Vorschlag; leert man das Feld einfach, schreibt sie es wieder hinein.
+   Darum erst den Vorschlag abschließen (Fokus kurz weg), dann leeren und das Feld wieder fokussieren – Tastatur bleibt offen. */
+function clearMsg(){const m=$('msg'),had=document.activeElement===m;if(had)m.blur();m.value='';if(had)m.focus({preventScroll:true})}
 function syncComp(){$('comp').classList.toggle('typing-on',!!$('msg').value.trim())}
 $('msg').oninput=()=>{syncComp();if($('msg').value.length===1&&cur&&!cur.grp&&cur.with===1)maybeLenaTypes()};
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&prefs.enter){e.preventDefault();sendText()}};
 $('msg').onfocus=()=>emo(false);
-function sendText(){const t=$('msg').value.trim();if(!t)return;$('msg').value='';syncComp();
+function sendText(){const t=$('msg').value.trim();if(!t)return;clearMsg();syncComp();
   if(editing){editing.text=t;editing.edited=true;refresh(editing);editing=null;renderReply();toast('Bearbeitet');return}
   const r=reply?reply.id:undefined;reply=null;renderReply();sendMine({t:'text',text:t,reply:r})}
 function push(m,c=cur){m.id=m.id||mid++;c.msgs.push(m);if(c!==cur||shown!=='pChat'||(cur.grp&&gtab!==0)){if(c===cur)renderHead();return}
@@ -656,11 +663,43 @@ function eventMaker(){openSheet(`<div class="stitle">Termin teilen</div><div cla
   $('evGo').onclick=()=>{const m={t:'event',ev:{title:$('evT').value.trim(),date:$('evD').value||isoIn(2),time:$('evH').value,loc:$('evL').value.trim(),rsvp:{yes:[0],maybe:[],no:[]}}};closeSheet();sendMine(m);savedEv.add(m.id)}})}
 
 /* Gemeinsam lernen */
-function focusMaker(){let min=25;openSheet(`<div class="stitle">Gemeinsam lernen</div><div class="stext">Eine Fokus-Zeit für alle: Wer mitmacht, bekommt den Status „Lernt gerade“ und wird nicht gestört. Am Ende zählt die Zeit für „Gelernt diese Woche“.</div>
+/* Wunsch 10.12.2026: ein Modul oder die Karten der Gruppe mitschicken – alle arbeiten dieselben Karten ab,
+   jeder sieht, wie weit die anderen sind (Fortschritt über „score“ am Server, keine neue Tabelle nötig). */
+function focusMaker(){let min=25,src='';const gc=cur&&cur.grp?groupCards(cur):[];const decks=DECKS();
+  const nOf=d=>CARDS.filter(c=>c.deck===d).length;
+  openSheet(`<div class="stitle">Gemeinsam lernen</div><div class="stext">Wählt ein Modul – alle arbeiten dieselben Karten ab und sehen, wie weit die anderen sind. Wer mitmacht, bekommt den Status „Lernt gerade“.</div>
+  <div class="lbl">Welche Karten?</div><div class="chips" id="foS"><button data-s="" class="on">Ohne Karten</button>${gc.length?`<button data-s="g">Karten dieser Gruppe (${gc.length})</button>`:''}${decks.map(d=>`<button data-s="d:${esc(d)}">${esc(d)} (${nOf(d)})</button>`).join('')}</div>
   <div class="lbl">Was lernt ihr?</div><input class="inp" id="foT" placeholder="z. B. Signale wiederholen" value="">
   <div class="lbl">Wie lange?</div><div class="seg in" id="foM"><div class="lens"></div><button>25 Min</button><button>45 Min</button><button>60 Min</button></div>
   <button class="btn pri" id="foGo" style="margin-top:18px">Starten</button>`,()=>{seg($('foM'),0,i=>min=[25,45,60][i]);
-  $('foGo').onclick=()=>{const m={t:'focus',focus:{topic:$('foT').value.trim()||'Gemeinsam lernen',min,start:Date.now(),who:[0]}};me.focusing=true;closeSheet();sendMine(m)}})}
+  let auto=true;$('foT').oninput=()=>{auto=!$('foT').value.trim()};
+  document.querySelectorAll('#foS button').forEach(b=>b.onclick=()=>{src=b.dataset.s;document.querySelectorAll('#foS button').forEach(x=>x.classList.toggle('on',x===b));
+    if(auto)$('foT').value=src.startsWith('d:')?src.slice(2):src==='g'?'Karten der Gruppe':''});
+  $('foGo').onclick=()=>{const ids=src==='g'?gc:src?CARDS.filter(c=>c.deck===src.slice(2)).map(c=>c.id):[];
+    if(ids.length>200)toast('Die ersten 200 Karten kommen mit');
+    const m={t:'focus',focus:{topic:$('foT').value.trim()||'Gemeinsam lernen',min,start:Date.now(),who:[0],cards:ids.slice(0,200),prog:{}}};
+    me.focusing=true;closeSheet();sendMine(m);if(m.focus.cards.length)setTimeout(()=>studyFocus(m),420)}})}
+/* Karten der Lernzeit abarbeiten: umdrehen, gewusst / nicht gewusst. Stand bleibt (Pause = Blatt schließen). */
+function studyFocus(m){const f=m.focus,ids=(f.cards||[]).filter(i=>CARDS[i]);if(!ids.length){toast('In dieser Lernzeit sind keine Karten');return}
+  const P=f.prog||(f.prog={});const mine=P[0]||{n:0,ok:0,w:[]};let k=mine.n>=ids.length?0:mine.n,ok=mine.n>=ids.length?0:mine.ok||0;const wrong=new Set(mine.n>=ids.length?[]:mine.w||[]);
+  const save=()=>{P[0]={n:k,ok,w:[...wrong]};if(typeof window.onFocusProg==='function')window.onFocusProg(m,P[0])};
+  const others=()=>Object.keys(P).filter(u=>+u!==0).map(u=>`<span>${esc(name(+u))} ${Math.min(P[u].n,ids.length)}/${ids.length}</span>`).join('');
+  const step=()=>{const c=CARDS[ids[k]];$('sb').innerHTML=`<div class="qz fz"><div class="fzh"><b>${esc(f.topic)}</b><span>Karte ${k+1} von ${ids.length}</span></div>
+    <div class="fbar"><i style="width:${k/ids.length*100}%"></i></div>${others()?`<div class="fpl">${others()}</div>`:''}
+    <div class="qc glass"><div class="deck">${esc(c.deck)}</div><div class="q">${red(c.q)}</div><div id="qa"></div></div>
+    <div class="btns" id="qb"><button class="btn ghost" id="qPause">Pause</button><button class="btn pri" id="qShow">Antwort zeigen</button></div></div>`;
+    $('qPause').onclick=()=>{closeSheet();refresh(m)};
+    $('qShow').onclick=()=>{$('qa').innerHTML=`<div class="a">${ansHTML(c)}</div>`;$('qb').innerHTML=`<button class="btn ghost" id="qNo">Nicht gewusst</button><button class="btn pri" id="qYes">Gewusst</button>`;
+      $('qNo').onclick=()=>next(false);$('qYes').onclick=()=>next(true)}};
+  const next=v=>{if(v)ok++;else wrong.add(ids[k]);k++;save();k<ids.length?step():fin()};
+  const fin=()=>{const pct=ok/ids.length;
+    $('sb').innerHTML=`<div class="qz fz"><div class="fzh"><b>${esc(f.topic)}</b><span>Geschafft</span></div><div class="fbar"><i style="width:100%"></i></div>
+      <div class="score"><b>${ok}/${ids.length}</b><span>${pct>=.8?'Stark! ':pct>=.5?'Gut gemacht. ':'Dranbleiben – '}gewusst</span></div>${others()?`<div class="fpl">${others()}</div>`:''}
+      <div class="btns"><button class="btn ghost" id="qSave">Nicht gewusste speichern (${wrong.size})</button><button class="btn pri" id="qEnd">Fertig</button></div></div>`;
+    if(pct>=.8)confetti();
+    $('qSave').onclick=()=>{const n=saveMany([...wrong]);toast(n?n+' Karten zum Üben gespeichert':'Schon gespeichert');$('qSave').disabled=true};
+    $('qEnd').onclick=()=>{closeSheet();refresh(m)}};
+  openSheet('<div></div>',step)}
 setInterval(()=>{if(shown!=='pChat'||!cur)return;cur.msgs.forEach(m=>{if(m.t==='focus'){const el=$('cbody').querySelector(`[data-focus="${m.id}"]`);if(el){const n=document.createElement('div');n.innerHTML=focusHTML(m);el.replaceWith(n.firstChild);const w=$('cbody').querySelector(`.m[data-id="${m.id}"]`);w&&wire(w,m)}}})},1000);
 
 /* ---------- Gruppen-Reiter ---------- */

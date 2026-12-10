@@ -57,12 +57,36 @@ let UIDR=[null],UID={};
 function ux(id){if(!id)return -1;if(S&&id===S.uid)return 0;if(UID[id]===undefined){UID[id]=UIDR.length;UIDR.push(id)}return UID[id]}
 const uu=i=>i===0?S.uid:UIDR[i];
 function hashC(id){let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))|0;return Math.abs(h)}
-const PSEL='id,first_name,last_name,status,status_msg,show_online,read_receipts,show_learn,approved,is_admin,banned_until,teacher';
+const PSEL='id,first_name,last_name,avatar_path,status,status_msg,show_online,read_receipts,show_learn,approved,is_admin,banned_until,teacher';
+/* Profilbilder (Wunsch 10.12.2026): öffentlicher Speicher „avatars“, Ordner = eigene Kennung (server/supabase-chat.sql) */
+const avUrl=p=>p?SB.url+'/storage/v1/object/public/avatars/'+p.split('/').map(encodeURIComponent).join('/'):undefined;
+/* Bild quadratisch zuschneiden (Mitte), 320 px, JPEG – klein genug für schnelle Listen */
+function squareJpeg(file){return new Promise((res,rej)=>{if(!file)return rej(new Error('Kein Bild'));const u=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{const s=Math.min(img.naturalWidth,img.naturalHeight),n=Math.min(320,s),cv=document.createElement('canvas');cv.width=cv.height=n;
+    cv.getContext('2d').drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,n,n);URL.revokeObjectURL(u);
+    cv.toBlob(b=>b?res(b):rej(new Error('Bild ging nicht')),'image/jpeg',.85)};
+  img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Das ist kein Bild'))};img.src=u})}
+async function setAvatar(file){
+  try{const blob=await squareJpeg(file);const path=S.uid+'/p'+Date.now()+'.jpg';
+    const r=await fetch(SB.url+'/storage/v1/object/avatars/'+path,{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+await token(),'Content-Type':'image/jpeg','x-upsert':'true'},body:blob});
+    if(!r.ok)throw new Error('Hochladen ging nicht ('+r.status+')');
+    const old=myRow&&myRow.avatar_path;
+    await api('profiles?id=eq.'+S.uid,{method:'PATCH',body:{avatar_path:path}});
+    if(myRow)myRow.avatar_path=path;me.img=avUrl(path);
+    // altes Bild vom Server nehmen (nur das eigene)
+    if(old&&old!==path&&old.startsWith(S.uid+'/'))fetch(SB.url+'/storage/v1/object/avatars/'+old,{method:'DELETE',headers:{apikey:SB.key,Authorization:'Bearer '+await token()}}).catch(()=>{});
+    toast('Profilbild gespeichert');return true}
+  catch(e){toast(e.offline?'Keine Verbindung – Bild nicht gespeichert':e.message);return false}}
+async function dropAvatar(){const old=myRow&&myRow.avatar_path;if(!old)return;
+  try{await api('profiles?id=eq.'+S.uid,{method:'PATCH',body:{avatar_path:null}});myRow.avatar_path=null;me.img=undefined;
+    if(old.startsWith(S.uid+'/'))fetch(SB.url+'/storage/v1/object/avatars/'+old,{method:'DELETE',headers:{apikey:SB.key,Authorization:'Bearer '+await token()}}).catch(()=>{});
+    toast('Profilbild entfernt')}catch(e){toast('Entfernen ging nicht')}}
 let myRow=null;
 function putProfile(p){const i=ux(p.id);const o=U[i]||(U[i]={});delete o.ghost;  // echtes Profil da: kein Platzhalter mehr (sonst bleibt ein angenommener Kontakt unsichtbar)
   Object.assign(o,{fn:p.first_name||(i===0?'':'?'),ln:p.last_name||'',c:hashC(p.id)%10,st:p.status||'av',on:true,msg:p.status_msg||'',admin:!!p.is_admin,teacher:!!p.teacher,
     pend:!p.approved||undefined,ban:p.banned_until&&new Date(p.banned_until)>new Date()?'gesperrt':undefined,
     show:p.show_online!==false,receipts:p.read_receipts!==false,learn:p.show_learn!==false,blocked:BLK.has(p.id)||undefined});
+  if('avatar_path' in p)o.img=avUrl(p.avatar_path);
   if(i===0)myRow=p;return i}
 
 /* ---------- Zeit ---------- */
@@ -264,7 +288,7 @@ function retryPending(){for(const c of C)for(const m of (PEND[c.id]||[]))if(m.fa
 function sendTo(c,m){m.f=0;m.time=now();m.r=-1;m.at=new Date().toISOString();m.id=++tmpId;push(m,c);sendRow(c,m)}
 sendMine=function(m){if(!['text','card','deck','evs'].includes(m.t)){toast('Kommt mit dem nächsten Update');return}
   if(m.t==='deck'&&m.deck.ids.length>400)toast('Die ersten 400 Karten werden geschickt');sendTo(cur,m)};
-sendText=function(){const t=$('msg').value.trim();if(!t||!cur)return;$('msg').value='';syncComp();
+sendText=function(){const t=$('msg').value.trim();if(!t||!cur)return;clearMsg();syncComp();
   if(editing){const m=editing;editing=null;renderReply();if(isTmp(m.id)){toast('Kurz warten, bis die Nachricht gesendet ist');return}
     const prev=m.text;m.text=t;m.edited=true;refresh(m);
     api('messages?id=eq.'+m.id,{method:'PATCH',body:{body:t,edited_at:new Date().toISOString()}}).then(()=>toast('Bearbeitet'))
@@ -457,7 +481,13 @@ function saveStatus(){clearTimeout(saveT);saveT=setTimeout(()=>api('profiles?id=
   show_online:me.show!==false,read_receipts:me.receipts!==false,show_learn:me.learn!==false}}).catch(()=>toast('Status nicht gespeichert')),600)}
 const _statusSheet=statusSheet;
 statusSheet=function(){_statusSheet();
-  const pr=document.querySelector('#sb .prof');if(pr){const l=pr.querySelector('label');if(l)l.replaceWith(document.createRange().createContextualFragment(av(0,80)));const s=[...pr.children].find(x=>x.tagName==='SPAN'&&x.textContent.includes('Profilbild'));if(s)s.remove()}
+  // Profilbild: wählen (Galerie/Kamera), quadratisch zuschneiden, hochladen; „Entfernen“, wenn eins da ist
+  const pr=document.querySelector('#sb .prof');if(pr){const f=$('meImg'),s=[...pr.children].find(x=>x.tagName==='SPAN'&&x.textContent.includes('Profilbild'));
+    if(f)f.onchange=async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;if(s)s.textContent='Wird hochgeladen …';
+      if(await setAvatar(file)){statusSheet();renderList(false)}else if(s)s.textContent='Profilbild ändern'};
+    if(s){s.style.cursor='pointer';s.onclick=()=>f&&f.click();
+      if(myRow&&myRow.avatar_path){const d=document.createElement('button');d.className='link';d.textContent='Profilbild entfernen';d.style.cssText='font-size:13px;color:var(--muted);margin-top:2px';
+        d.onclick=async()=>{await dropAvatar();statusSheet();renderList(false)};s.after(d)}}}
   const exs=$('exSeg');if(exs){const lb=exs.previousElementSibling;exs.remove();if(lb&&lb.classList.contains('lbl'))lb.remove()}
   document.querySelectorAll('#sb [data-st],#sb .tog').forEach(b=>b.addEventListener('click',saveStatus));
   $('smsg').addEventListener('input',saveStatus);
@@ -529,7 +559,10 @@ $('code').maxLength=OTP_LEN;
 $('code').oninput=()=>{const v=$('code').value.replace(/\D/g,'').slice(0,OTP_LEN);$('code').value=v;$('r2').disabled=v.length<OTP_LEN;if(v.length===OTP_LEN)verify()};
 $('r2').onclick=verify;
 $('r3').onclick=async()=>{const fn=$('fn').value.trim().slice(0,40),ln=$('ln').value.trim().slice(0,40);busy($('r3'),true,'Speichern …');regErr(3,'');
-  try{await api('profiles?id=eq.'+S.uid,{method:'PATCH',body:{first_name:fn,last_name:ln}});await afterLogin()}
+  try{await api('profiles?id=eq.'+S.uid,{method:'PATCH',body:{first_name:fn,last_name:ln}});
+    // bei der Anmeldung gewähltes Profilbild gleich hochladen (freiwillig; klappt es nicht, geht es später unter „Profil“)
+    if(me.img&&String(me.img).startsWith('data:'))try{const b=await (await fetch(me.img)).blob();await setAvatar(b)}catch(_){}
+    await afterLogin()}
   catch(e){regErr(3,friendly(e))}finally{busy($('r3'),false);chk3()}};
 $('r4').onclick=async()=>{busy($('r4'),true,'Sehe nach …');try{await afterLogin();if(!registered)toast(U[0].ban?'Das Konto ist noch gesperrt':'Noch nicht freigeschaltet – schau später nochmal')}catch(e){toast(friendly(e))}finally{busy($('r4'),false)}};
 $('lBack').onclick=()=>{if(APP)Android.close();else toast('In der App geht es hier zurück zur Startseite')};

@@ -42,7 +42,12 @@ function applyActs(m){const A=AX[m.id]||[],by=k=>A.filter(x=>x.k===k);
   if(m.t==='event'){const r={yes:[],maybe:[],no:[]};by('rsvp').forEach(x=>r[x.v]&&r[x.v].push(x.u));m.ev.rsvp=r}
   if(m.t==='quiz'){const r={};by('score').forEach(x=>r[x.u]=+x.v||0);m.quiz.res=r}
   if(m.t==='focus'){const w=[m.f];by('join').forEach(x=>{if(x.v===false)return;if(!w.includes(x.u))w.push(x.u)});
-    by('join').forEach(x=>{if(x.v===false){const i=w.indexOf(x.u);if(i>=0)w.splice(i,1)}});m.focus.who=w}}
+    by('join').forEach(x=>{if(x.v===false){const i=w.indexOf(x.u);if(i>=0)w.splice(i,1)}});m.focus.who=w;
+    // Fortschritt beim gemeinsamen Abarbeiten der Karten (k „score“, v {n, ok}); eigene Liste „nicht gewusst“ bleibt auf dem Gerät
+    const old=m.focus.prog||{},P={};by('score').forEach(x=>{if(x.v&&typeof x.v==='object')P[x.u]={n:+x.v.n||0,ok:+x.v.ok||0,w:x.u===0&&old[0]?old[0].w:[]}});
+    if(old[0]&&(!P[0]||P[0].n<old[0].n))P[0]=old[0];m.focus.prog=P}}
+/* Fortschritt beim gemeinsamen Lernen melden: gesammelt, höchstens alle 1,5 s ein Aufruf */
+const FPT={};window.onFocusProg=(m,p)=>{clearTimeout(FPT[m.id]);FPT[m.id]=setTimeout(()=>{if(!isTmp(m.id))act(m,'score',{n:p.n,ok:p.ok})},1500)};
 const act=(m,k,v)=>{if(isTmp(m.id)){toast('Kurz warten, bis die Nachricht gesendet ist');return Promise.resolve(false)}
   const A=AX[m.id]=(AX[m.id]||[]).filter(x=>!(x.u===0&&x.k===k));if(v!==null)A.push({u:0,k,v});
   return rpc('msg_act',{m:m.id,kk:k,vv:v}).then(()=>true).catch(e=>{toast('Nicht gespeichert: '+e.message);return false})};
@@ -55,7 +60,8 @@ const _toMsg=toMsg;toMsg=function(r){const m=_toMsg(r),d=r.data||{};
   else if(r.kind==='poll'&&d.q&&Array.isArray(d.opts)){m.t='poll';m.poll={q:d.q,multi:!!d.multi,opts:d.opts.map(t=>({t:String(t),v:[]}))}}
   else if(r.kind==='quiz'&&Array.isArray(d.cards)&&d.cards.length){m.t='quiz';m.quiz={title:d.title||'Gruppen-Quiz',cards:d.cards.map((c,k)=>addMC(c,r.id+':q'+k)),res:{}}}
   else if(r.kind==='event'&&d.ev&&d.ev.date){m.t='event';m.ev={title:d.ev.title||'Termin',date:d.ev.date,time:d.ev.time||'',loc:d.ev.loc||'',rsvp:{yes:[],maybe:[],no:[]}}}
-  else if(r.kind==='focus'&&d.min){m.t='focus';m.focus={topic:d.topic||'Gemeinsam lernen',min:+d.min,start:Date.parse(r.created_at),who:[]}}
+  else if(r.kind==='focus'&&d.min){m.t='focus';m.focus={topic:d.topic||'Gemeinsam lernen',min:+d.min,start:Date.parse(r.created_at),who:[],prog:{},
+    cards:Array.isArray(d.cards)?d.cards.filter(c=>c&&c.q).map((c,k)=>addMC(c,r.id+':f'+k)):[]}}
   applyActs(m);return m};
 
 /* Beim Abgleich auch die Stimmen usw. holen; geänderte Nachrichten im offenen Chat neu zeichnen */
@@ -82,7 +88,8 @@ const _sendRow=sendRow;sendRow=async function(c,m){
     else if(m.t==='poll')Object.assign(body,{body:m.poll.q.slice(0,300),data:{q:m.poll.q.slice(0,300),multi:!!m.poll.multi,opts:m.poll.opts.map(o=>o.t.slice(0,120)).slice(0,8)}});
     else if(m.t==='quiz')Object.assign(body,{body:m.quiz.title.slice(0,200),data:{title:m.quiz.title.slice(0,200),cards:m.quiz.cards.slice(0,50).map(i=>pack(CARDS[i]))}});
     else if(m.t==='event')Object.assign(body,{body:m.ev.title.slice(0,200),data:{ev:{title:m.ev.title.slice(0,200),date:m.ev.date,time:/^\d\d:\d\d$/.test(m.ev.time||'')?m.ev.time:'',loc:(m.ev.loc||'').slice(0,200)}}});
-    else if(m.t==='focus')Object.assign(body,{body:m.focus.topic.slice(0,200),data:{topic:m.focus.topic.slice(0,200),min:m.focus.min}});
+    else if(m.t==='focus')Object.assign(body,{body:m.focus.topic.slice(0,200),data:{topic:m.focus.topic.slice(0,200),min:m.focus.min,
+      cards:(m.focus.cards||[]).slice(0,200).map(i=>CARDS[i]).filter(Boolean).map(pack)}});
     const rows=await api('messages',{method:'POST',prefer:'return=representation',body});
     const row=rows[0];PEND[c.id]=PEND[c.id].filter(x=>x!==m);
     const old=m.id;m.id=row.id;m.at=row.created_at;m.time=hm(row.created_at);m.r=1;

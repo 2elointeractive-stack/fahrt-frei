@@ -15,7 +15,7 @@ const K={
     try{const [mc,rows,sent]=await Promise.all([rpc('my_contact'),rpc('my_contacts'),rpc('sent_names')]);
       if(mc){me.code=fmt(mc.code);me.findMail=mc.find_by_mail!==false}
       Object.values(U).forEach(p=>{if(p){delete p.rel;delete p.via;delete p.when}});
-      (sent||[]).forEach(p=>{const i=ux(p.id);if(!U[i])U[i]={fn:p.first_name||'?',ln:p.last_name||'',c:hashC(p.id)%10,st:'off',on:false,pend:true,ghost:true}});
+      (sent||[]).forEach(p=>{const i=ux(p.id);if(!U[i])U[i]={fn:p.first_name||'?',ln:p.last_name||'',c:hashC(p.id)%10,st:'off',on:false,pend:true,ghost:true,img:p.avatar_path?avUrl(p.avatar_path):undefined}});
       (rows||[]).forEach(r=>{const i=ux(r.other),p=U[i];if(!p)return;
         p.rel=r.status==='accepted'?'contact':(r.dir==='in'?'in':'out');p.via=VIA[r.via]||'Code';p.when=ago(r.created_at)});
       K.sig=JSON.stringify(rows);
