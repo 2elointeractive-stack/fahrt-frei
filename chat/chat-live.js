@@ -31,9 +31,15 @@ async function authCall(path,body,bearer){
 let refreshing=null;
 async function token(){
   if(!S)throw Object.assign(new Error('Nicht angemeldet'),{auth:true});
+  /* Die Android-App erneuert die Anmeldung im Hintergrund selbst (ChatNotify) – danach gilt nur noch IHR Erneuerungs-Schlüssel.
+     Darum zuerst die neueste Anmeldung holen und bei einem Fehlschlag noch einmal nachsehen, statt gleich abzumelden (10.12.2026). */
+  takeSess();
   if(Date.now()>S.exp){
-    refreshing=refreshing||authCall('token?grant_type=refresh_token',{refresh_token:S.rt}).then(setSess).finally(()=>{refreshing=null});
-    try{await refreshing}catch(e){if(!e.offline){signedOut('Bitte melde dich neu an.');throw Object.assign(new Error('Bitte neu anmelden'),{auth:true})}throw e}}
+    const once=()=>refreshing=refreshing||authCall('token?grant_type=refresh_token',{refresh_token:S.rt}).then(setSess).finally(()=>{refreshing=null});
+    try{await once()}catch(e){if(e.offline)throw e;
+      const rt=S.rt;takeSess();
+      if(S.rt!==rt){if(Date.now()<=S.exp)return S.at;try{await once()}catch(e2){if(e2.offline)throw e2;signedOut('Bitte melde dich neu an.');throw Object.assign(new Error('Bitte neu anmelden'),{auth:true})}}
+      else{signedOut('Bitte melde dich neu an.');throw Object.assign(new Error('Bitte neu anmelden'),{auth:true})}}}
   return S.at}
 async function api(path,{method='GET',body,prefer}={}){
   const call=async()=>{const h={apikey:SB.key,Authorization:'Bearer '+await token(),'Content-Type':'application/json'};if(prefer)h.Prefer=prefer;
@@ -111,7 +117,7 @@ function loadCards(){let a=[];if(APP)try{a=JSON.parse(Android.cards()||'[]')}cat
 const pack=c=>{const o={deck:c.deck,kind:c.kind,q:c.q,a:c.a};if(c.mn)o.mn=c.mn;if(c.look){o.look=c.look;o.lm=c.lm}return o};
 /* In die App speichern; gibt die Zahl der neu gespeicherten Karten zurück */
 function storeCards(list){list=list.filter(c=>c&&!HAVE.has(ckey(c)));if(!list.length)return 0;let n=0;
-  if(APP)try{try{Android.recvFrom(cur&&cur.name||"")}catch(_){}n=Android.saveCards(JSON.stringify(list.map(pack)))}catch(e){toast('Speichern hat nicht geklappt');return 0}
+  if(APP)try{try{Android.recvFrom(cur?cName(cur):"")}catch(_){}n=Android.saveCards(JSON.stringify(list.map(pack)))}catch(e){toast('Speichern hat nicht geklappt');return 0}
   list.forEach(c=>HAVE.add(ckey(c)));return n}
 /* „Gespeichert“ = steht schon in den eigenen Karten (gleiche Frage und Antwort) */
 class AppSaved extends Set{has(i){const c=CARDS[i];return super.has(i)||!!(c&&HAVE.has(ckey(c)))}
@@ -139,12 +145,15 @@ async function loadReacts(ids,replace){ids=ids.filter(i=>!isTmp(i));
 async function loadAll(){
   const [pr,ch,ms,bl]=await Promise.all([api('profiles?select='+PSEL),api('chats?select='+CSEL),api('messages?select='+MSEL+'&order=id.desc&limit=600'),api('blocks?select=blocked')]);
   BLK=new Set(bl.map(b=>b.blocked));myRow=null;pr.forEach(putProfile);
-  syncChats(ch);RAW={};ms.forEach(r=>{(RAW[r.chat_id]=RAW[r.chat_id]||new Map()).set(r.id,r);lastId=Math.max(lastId,r.id)});
+  /* Nur die neuesten 600 kommen neu – ältere, schon geladene Nachrichten behalten (sonst standen sie nach 5 min als „gelöscht“ da, 10.12.2026) */
+  const minId=ms.length>=600?Math.min(...ms.map(r=>r.id)):0,OLD=RAW;RAW={};
+  if(minId)for(const k in OLD)for(const [id,r] of OLD[k])if(id<minId)(RAW[k]=RAW[k]||new Map()).set(id,r);
+  syncChats(ch);ms.forEach(r=>{(RAW[r.chat_id]=RAW[r.chat_id]||new Map()).set(r.id,r);lastId=Math.max(lastId,r.id)});
   await loadReacts(ms.map(r=>r.id),true);lastFull=Date.now();await loadState();seenNow()}
 
 /* Nachrichtenliste eines Chats aus den Server-Zeilen bauen (mit Tages-Trennern, Reaktionen, Haken) */
-function buildList(c){const hid=new Set(LOC.hidden);
-  const rows=[...(RAW[c.id]||new Map()).values()].filter(r=>!hid.has(r.id)).sort((a,b)=>a.id-b.id);
+function buildList(c){const hid=new Set(LOC.hidden),clr=(LOC.chats[c.id]||{}).clr||0;
+  const rows=[...(RAW[c.id]||new Map()).values()].filter(r=>!hid.has(r.id)&&r.id>clr).sort((a,b)=>a.id-b.id);
   const L=[];let last='';
   for(const r of rows){const d=dayLabel(r.created_at);if(d!==last){L.push({d});last=d}const m=toMsg(r);if(RX[r.id])m.react=RX[r.id];L.push(m)}
   for(const m of PEND[c.id]||[])L.push(m);
@@ -174,20 +183,27 @@ function applyChat(c,first){
     if(APP&&!visible&&me.st!=='dnd')try{const who=(U[m.f]||{}).fn||'Jemand';Android.notify(String(c.id),c.grp?cName(c):who,(c.grp?who+': ':'')+preview(m))}catch(e){}}}
 
 /* ---------- Abgleich: neue Nachrichten, Lesestand, Bearbeitungen ---------- */
-function schedule(){clearTimeout(pollT);if(!registered)return;pollT=setTimeout(()=>poll(),!visible?45000:shown==='pChat'?4000:9000)}
+/* Takt (10.12.2026, „Nachricht kam verzögert, Zahl am Chat-Knopf fehlte oder kam sehr spät“):
+   offener Chat 2,5 s, Chat-Liste 4 s, App offen aber Chat zu 6 s (vorher 45 s – daher die späte Zahl), App im Hintergrund 45 s. */
+/* Android meldet den Vordergrund selbst (window.APPFG aus Anlagen.kt – eine versteckte WebView gilt sonst evtl. als „hidden“), der Browser über visibilityState */
+const fg=()=>typeof window.APPFG==='boolean'?window.APPFG:(typeof document.visibilityState!=='string'||document.visibilityState==='visible');
+function schedule(){clearTimeout(pollT);if(!registered)return;pollT=setTimeout(()=>poll(),visible?(shown==='pChat'?2500:4000):fg()?6000:45000)}
+document.addEventListener('visibilitychange',()=>{if(fg()&&registered&&S){poll()}});
 async function poll(){
   if(!S||!registered||polling)return;polling=true;
   try{
     if(Date.now()-lastFull>300000){await loadAll();C.forEach(c=>applyChat(c))}
     else{
       const oc=cur&&shown==='pChat'?cur:null;
-      const tasks=[api('chats?select='+CSEL),api('messages?select='+MSEL+'&id=gt.'+lastId+'&order=id.asc&limit=300')];
+      // mit Überlappung abfragen: gleichzeitig gesendete Nachrichten können eine kleinere Nummer haben, aber später gespeichert sein (10.12.2026)
+      const tasks=[api('chats?select='+CSEL),api('messages?select='+MSEL+'&id=gt.'+Math.max(0,lastId-30)+'&order=id.asc&limit=300')];
       if(oc)tasks.push(api('messages?select=id,edited_at&chat_id=eq.'+oc.id+'&order=id.desc&limit=80'));
       const [ch,nm,win]=await Promise.all(tasks);
       syncChats(ch);
       if(nm.some(r=>!U[ux(r.sender)]))(await api('profiles?select='+PSEL)).forEach(putProfile);
+      const fresh=nm.filter(r=>!(RAW[r.chat_id]&&RAW[r.chat_id].has(r.id)));   // wegen der Überlappung: Reaktionen nur für wirklich neue (sonst doppelt gezählt)
       nm.forEach(r=>{(RAW[r.chat_id]=RAW[r.chat_id]||new Map()).set(r.id,r);lastId=Math.max(lastId,r.id)});
-      if(nm.length)await loadReacts(nm.map(r=>r.id));
+      if(fresh.length)await loadReacts(fresh.map(r=>r.id));
       if(oc&&win){const R=RAW[oc.id]||(RAW[oc.id]=new Map());const ids=new Set(win.map(w=>w.id));
         const minId=win.length?Math.min(...win.map(w=>w.id)):Infinity;
         for(const id of [...R.keys()])if(id>=minId&&!ids.has(id))R.delete(id);   // zurückgezogen
@@ -211,12 +227,16 @@ async function sendRow(c,m){
   else if(m.t==='deck'){const ids=m.deck.ids.slice(0,400);Object.assign(body,{kind:'deck',body:m.deck.name.slice(0,120),data:{name:m.deck.name.slice(0,120),cards:ids.map(i=>pack(CARDS[i]))}})}
   try{const rows=await api('messages',{method:'POST',prefer:'return=representation',body});
     const row=rows[0];PEND[c.id]=PEND[c.id].filter(x=>x!==m);
-    const old=m.id;m.id=row.id;m.at=row.created_at;m.time=hm(row.created_at);m.r=1;
+    const old=m.id;m.id=row.id;m.at=row.created_at;m.time=hm(row.created_at);m.r=1;m.offline=false;
     (RAW[c.id]||(RAW[c.id]=new Map())).set(row.id,row);
+    // Hat eine Abfrage die Zeile schon geholt (langsames Netz), stand die Nachricht doppelt da → die zweite Blase weg (10.12.2026)
+    const dup=c.msgs.filter(x=>x!==m&&x.id===row.id);
+    if(dup.length){c.msgs=c.msgs.filter(x=>!dup.includes(x));document.querySelectorAll('#cbody .m[data-id="'+row.id+'"]').forEach(e=>e.remove())}
     const el=document.querySelector('#cbody .m[data-id="'+old+'"]');if(el)el.dataset.id=row.id;
     if(cur===c)refresh(m);markRead(c);if(shown==='pList')renderList(false)}
-  catch(e){m.failed=true;toast(e.offline?'Nicht gesendet – keine Verbindung. Wird nachgeholt.':'Nicht gesendet: '+e.message)}}
-function retryPending(){for(const c of C)for(const m of (PEND[c.id]||[]))if(m.failed)sendRow(c,m)}
+  catch(e){m.failed=true;m.offline=!!e.offline;toast(e.offline?'Nicht gesendet – keine Verbindung. Wird nachgeholt.':'Nicht gesendet: '+e.message)}}
+/* nur Verbindungsfehler automatisch nachholen – „blockiert“/„Wartung“ kam sonst alle paar Sekunden neu (10.12.2026) */
+function retryPending(){for(const c of C)for(const m of (PEND[c.id]||[]))if(m.failed&&m.offline)sendRow(c,m)}
 function sendTo(c,m){m.f=0;m.time=now();m.r=-1;m.at=new Date().toISOString();m.id=++tmpId;push(m,c);sendRow(c,m)}
 sendMine=function(m){if(!['text','card','deck','evs'].includes(m.t)){toast('Kommt mit dem nächsten Update');return}
   if(m.t==='deck'&&m.deck.ids.length>400)toast('Die ersten 400 Karten werden geschickt');sendTo(cur,m)};
@@ -247,7 +267,7 @@ setReact=function(m,e,only){if(isTmp(m.id))return;m.react=m.react||{};const had=
   (add?api('reactions',{method:'POST',prefer:'resolution=merge-duplicates',body:{message_id:m.id,user_id:S.uid,emoji:e}})
       :api('reactions?message_id=eq.'+m.id+'&user_id=eq.'+S.uid,{method:'DELETE'})).catch(()=>toast('Reaktion nicht gespeichert'))};
 reactWho=function(m,e){const L=Object.entries(m.react||{}).flatMap(([k,us])=>us.map(u=>[k,u]));
-  openSheet('<div class="stitle">Reaktionen</div><div class="group glass" style="margin-top:10px">'+L.map(([k,u])=>'<button class="row" data-u="'+u+'" data-k="'+k+'">'+av(u,36)+'<span class="tx"><b>'+(u===0?'Du':esc(name(u)))+'</b>'+(u===0?'<span>Tippen zum Entfernen</span>':'')+'</span><span style="font-size:24px">'+k+'</span></button>').join('')+'</div>',()=>{
+  openSheet('<div class="stitle">Reaktionen</div><div class="group glass" style="margin-top:10px">'+L.map(([k,u])=>'<button class="row" data-u="'+u+'" data-k="'+esc(k)+'">'+av(u,36)+'<span class="tx"><b>'+(u===0?'Du':esc(name(u)))+'</b>'+(u===0?'<span>Tippen zum Entfernen</span>':'')+'</span><span style="font-size:24px">'+esc(k)+'</span></button>').join('')+'</div>',()=>{
   document.querySelectorAll('#sb [data-u="0"]').forEach(b=>b.onclick=()=>{closeSheet();setReact(m,b.dataset.k)})})};
 
 /* Löschen: für alle (zurückziehen) oder nur auf diesem Handy ausblenden */
@@ -291,17 +311,37 @@ profileSheet=function(u){const p=U[u];if(!p)return;const c=C.find(x=>!x.grp&&x.w
   $('pRep').onclick=()=>reportSheet(u,null)})};
 rowMenu=function(c){openSheet('<div class="prof">'+cAv(c,60)+'<b>'+esc(cName(c))+'</b></div><div class="group glass" style="margin-top:12px">'+
   row('rPin',I.pin,'',c.pinned?'Nicht mehr anheften':'Oben anheften','')+row('rRead',I.ok.replace('class="ok"',''),'u',c.unread?'Als gelesen markieren':'Als ungelesen markieren','')+
-  row('rMute',I.mute,'g',c.muted?'Ton wieder an':'Stummschalten','')+row('rArch',I.arch,'b',c.archived?'Aus dem Archiv holen':'Archivieren','Bleibt erhalten, nur aus dem Blick')+'</div>',()=>{
-  const keep=()=>{LOC.chats[c.id]={pinned:c.pinned,archived:c.archived};saveLoc()};
+  row('rMute',I.mute,'g',c.muted?'Ton wieder an':'Stummschalten','')+row('rArch',I.arch,'b',c.archived?'Aus dem Archiv holen':'Archivieren','Bleibt erhalten, nur aus dem Blick')+'</div>'+
+  '<div class="group glass" style="margin-top:12px">'+row('rDel',I.trash,'r',c.grp?'Gruppe verlassen und löschen':'Chat löschen',c.grp?'Verschwindet aus deiner Liste':'Nur auf diesem Gerät · bei neuer Nachricht ist er leer wieder da','','danger')+'</div>',()=>{
+  const keep=()=>{LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{pinned:c.pinned,archived:c.archived});saveLoc()};
+  $('rDel').onclick=()=>delChat(c);
   $('rPin').onclick=()=>{c.pinned=!c.pinned;keep();closeSheet();renderList(false);toast(c.pinned?'Oben angeheftet':'Nicht mehr angeheftet')};
   $('rRead').onclick=()=>{closeSheet();if(c.unread)markRead(c);else c.unread=1;renderList(false);home()};
   $('rMute').onclick=()=>{closeSheet();setMute(c,!c.muted)};
   $('rArch').onclick=()=>{c.archived=!c.archived;keep();closeSheet();renderList(true);toast(c.archived?'Archiviert':'Zurück in der Liste')}})};
 
+/* ---------- Chat löschen (Wunsch 10.12.2026) ----------
+   Direkt-Chat: nur bei mir – alle Nachrichten bis jetzt werden ausgeblendet (LOC.chats[id].clr = höchste Nummer),
+   der Chat verschwindet aus der Liste und kommt mit der nächsten neuen Nachricht wieder (wie „Für mich löschen“).
+   Gruppe: verlassen (Server) – danach ist sie ohnehin weg. Kein Server-Umbau nötig. */
+const goneChat=c=>!!(LOC.chats[c.id]||{}).clr&&!c.msgs.some(m=>m.id)&&!(PEND[c.id]||[]).length;
+function delChat(c){
+  if(c.grp){confirm2('„'+cName(c)+'“ verlassen und löschen?','Die Gruppe verschwindet aus deiner Liste, du bekommst keine Nachrichten mehr daraus. Gespeicherte Karten und Termine bleiben bei dir.','Verlassen',
+    ()=>rpc('leave_group',{c:c.id}).then(async()=>{if(cur===c){cur=null;go('pList')}toast('Gruppe gelöscht');try{await regroup()}catch(e){}}).catch(gfail));return}
+  confirm2('Chat mit '+cName(c)+' löschen?','Alle Nachrichten verschwinden auf diesem Gerät. '+cName(c)+' behält den Verlauf. Schreibt ihr euch wieder, ist der Chat zurück.','Löschen',()=>{
+    const ids=[...(RAW[c.id]||new Map()).keys()].filter(i=>!isTmp(i));
+    LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{clr:Math.max(lastId,...ids,0),pinned:false,archived:false});c.pinned=c.archived=false;saveLoc();
+    if(c.unread)try{markRead(c)}catch(e){}
+    c.msgs=buildList(c);c.unread=0;if(cur===c){cur=null;go('pList')}renderList(false);home();toast('Chat gelöscht')})}
+/* Gelöschte Chats (ohne neue Nachricht) in keiner Liste zeigen. chat-liste.js setzt renderList erst nach dieser Datei → danach einhängen */
+(function(){const wrap=f=>{if(f.__g)return f;const w=function(){const all=C;C=all.filter(c=>!goneChat(c));try{return f.apply(this,arguments)}finally{C=all}};w.__g=1;return w};
+  const inst=()=>{renderList=wrap(renderList);fwdSheet=wrap(fwdSheet);shareSheet=wrap(shareSheet)};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inst);else setTimeout(inst)})();
+
 /* Neuer Chat: nur Leute, die freigeschaltet sind (der Server zeigt keine anderen) */
 startDm=async function(u){closeSheet();let c=C.find(x=>!x.grp&&x.with===u);
   try{if(!c){const id=await rpc('start_dm',{other:uu(u)});syncChats(await api('chats?select='+CSEL));c=chatOf(id);if(c)c.msgs=buildList(c)}
-    if(!c)return;c.archived=false;LOC.chats[c.id]={pinned:c.pinned,archived:false};saveLoc();renderList(false);openChat(c.id)}
+    if(!c)return;c.archived=false;LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{pinned:c.pinned,archived:false});saveLoc();renderList(false);openChat(c.id)}
   catch(e){toast('Chat ließ sich nicht öffnen: '+e.message)}};
 pickPerson=function(){const P=people().sort((a,b)=>name(a).localeCompare(name(b),'de'));
   openSheet('<div class="stitle">Neuer Chat</div>'+(P.length?'<div class="group glass" style="margin-top:10px">'+P.map(u=>'<button class="row" data-u="'+u+'">'+av(u,36)+'<span class="tx"><b>'+esc(name(u))+'</b>'+(U[u].msg?'<span>'+esc(U[u].msg)+'</span>':'')+'</span><span class="chev">›</span></button>').join('')+'</div>':'<div class="stext">Noch ist niemand außer dir freigeschaltet.</div>'),()=>{

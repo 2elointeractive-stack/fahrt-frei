@@ -132,4 +132,9 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location
   document.addEventListener('visibilitychange', () => {
     if (fresh && document.hidden) { fresh = false; sessionStorage.setItem('ff.toast', 'Neue Version geladen'); location.reload(); }
   });
+  /* Mitteilung angetippt (sw.js notificationclick) → diesen Chat öffnen */
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const id = e.data && e.data.openChat; if (id == null) return;
+    ChatWeb.open(`typeof openChatId==='function'&&openChatId(${JSON.stringify(String(id))})`);
+  });
 }

@@ -87,14 +87,17 @@ const Signals = {
     if (v.ton) { badge = 'Hörsignal'; hint = 'Länge der Striche = Länge der Töne, Punkte = kurze Töne (Darstellung wie in der 301).'; }
     if (!hint && !v.nt && !v.licht && !v.ton && !v.zg && !s.ms && v.l === 'Formsignal') hint = 'Für dieses Signal gibt die 301 kein eigenes Nachtzeichen an.';
     stage = h(`<div class="sgstage${this.night ? ' dark' : ''}"><img src="${path}" alt=""><span class="sgbadge${own ? ' own' : ''}">${esc(badge)}</span></div>`);
-    im = stage.querySelector('img'); stage.onclick = () => Zoom.open(path, `${s.n} · ${badge}`);
+    let zp = path; im = stage.querySelector('img'); stage.onclick = () => Zoom.open(zp, `${s.n} · ${badge}`);
     col.append(stage);
-    if (s.v.length > 1) { const seg = Seg(s.v.map(x => x.l), this.vi, (i) => { this.vi = i; this.altI = -1; if (!s.v[i].nt && !s.v[i].licht) this.night = false; render(3, false); }); seg.classList.add('mt12'); col.append(seg); }
+    /* Ohne eigenes Nachtzeichen (auch Lichtsignale) gibt es keinen Nacht-Modus – sonst bleibt der dunkle Hintergrund stehen */
+    if (s.v.length > 1) { const seg = Seg(s.v.map(x => x.l), this.vi, (i) => { this.vi = i; this.altI = -1; if (!s.v[i].nt) this.night = false; render(3, false); }); seg.classList.add('mt12'); col.append(seg); }
     const list = this.night && v.nt ? (v.ntalt || []) : this.night ? [] : (v.alt || []);
     if (list.length) {
       const base = this.night && v.nt ? v.nt : v.d, r = h(`<div class="bleed sgalts"></div>`);
-      [{ i: base, c: 'Regelbild' }, ...list].forEach((al, j) => r.append(press(h(`<div class="${this.altI === j - 1 ? 'sgalt on' : 'glass sgalt'}" style="--r:16px"><div class="wimg"><img loading="lazy" src="${this.img(al.i)}" alt=""></div><span>${esc(al.c)}</span></div>`),
-        () => { this.altI = j - 1; render(3, false); })));
+      /* Nur das große Bild und die Markierung tauschen – kein Neuaufbau der Seite (der ließ es flackern) */
+      [{ i: base, c: 'Regelbild' }, ...list].forEach((al, j) => r.append(press(h(`<div class="${this.altI === j - 1 ? 'sgalt on' : 'glass sgalt'}" style="--r:16px"><div class="wimg"><img src="${this.img(al.i)}" alt=""></div><span>${esc(al.c)}</span></div>`),
+        (el) => { this.altI = j - 1; zp = this.img(al.i); im.src = zp;
+          [...r.children].forEach((t, k) => { t.classList.toggle('on', k === j); t.classList.toggle('glass', k !== j); }); })));
       col.append(r);
     }
     if (hint) col.append(h(`<div class="sghint">${esc(hint)}</div>`));

@@ -4,12 +4,15 @@
 (function () {
   'use strict';
   window.WEBAPP = 1;
+  /* Animationen immer an, wie in der Android-App (siehe app.js, Fehler 10.12.2026: „bei iOS fehlen die Animationen“) */
+  { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /prefers-reduced-motion/.test(q) ? mm('not all') : mm(q); }
   const get = (k, d) => { try { const v = localStorage.getItem('ff.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const set = (k, v) => localStorage.setItem('ff.' + k, JSON.stringify(v));
   const root = location.pathname.replace(/\/(data\/helfer|chat)\/[^/]*$/, '/');
   /* Läuft die Seite als Blatt in der Web-App (iframe)? Dann gehen Schließen, Anlagen usw. an die App (sheet.js) */
   let P = null; try { if (window.parent !== window && window.parent.WebSheet) P = window.parent; } catch (e) {}
-  const changed = () => { if (P) P.WebSheet.dirty = true; };
+  /* Gleich in die App übernehmen (auch wenn der Chat unsichtbar im Hintergrund läuft), Seite beim Schließen neu zeichnen */
+  const changed = () => { if (P) { P.WebSheet.dirty = true; try { P.syncFromStore(); } catch (e) {} } };
   let base = null;
   /* Mitgelieferte Karten (einmal, synchron – der Chat fragt synchron wie bei Android) */
   function baseCards() {
@@ -41,7 +44,83 @@
     document.body.dataset.design = id;
   }
   addEventListener('load', theme);
+  /* ---- QR-Code (Byte-Modus, Fehlerkorrektur M, Version 1–6) – gleiche Regeln wie ZXing, also dasselbe Bild wie in der Android-App ---- */
+  function qrMatrix(text, force) {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    const AN = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:', alnum = text.length > 0 && [...text].every(ch => AN.includes(ch));   // wie ZXing: nur Großbuchstaben/Ziffern → kompakter Modus
+    // [EC je Block, Blöcke, Datenwörter je Block] für Stufe M
+    const T = [null, [10, 1, 16], [16, 1, 28], [26, 1, 44], [18, 2, 32], [24, 2, 43], [16, 4, 27]], AL = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34]];
+    const need = alnum ? 4 + 9 + Math.floor(text.length / 2) * 11 + (text.length % 2) * 6 : 12 + bytes.length * 8;
+    let v = 1; while (v <= 6 && T[v][1] * T[v][2] * 8 < need) v++;
+    if (v > 6) throw new Error('zu lang');
+    const [ecn, nb, dn] = T[v], cap = nb * dn, bits = [];
+    const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    if (alnum) { put(2, 4); put(text.length, 9); for (let i = 0; i < text.length; i += 2)
+      i + 1 < text.length ? put(AN.indexOf(text[i]) * 45 + AN.indexOf(text[i + 1]), 11) : put(AN.indexOf(text[i]), 6); }
+    else { put(4, 4); put(bytes.length, 8); bytes.forEach(b => put(b, 8)); }
+    put(0, Math.min(4, cap * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    for (let p = 0; data.length < cap; p ^= 1) data.push(p ? 0x11 : 0xEC);
+    // Reed-Solomon über GF(256)
+    const EX = [], LG = []; for (let i = 0, x = 1; i < 255; i++) { EX[i] = x; LG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+    const mul = (a, b) => a && b ? EX[(LG[a] + LG[b]) % 255] : 0;
+    let gen = [1]; for (let i = 0; i < ecn; i++) { const g = new Array(gen.length + 1).fill(0); gen.forEach((c, j) => { g[j] ^= c; g[j + 1] ^= mul(c, EX[i]); }); gen = g; }
+    const blocks = [], ecs = [];
+    for (let b = 0; b < nb; b++) { const d = data.slice(b * dn, (b + 1) * dn), r = d.concat(new Array(ecn).fill(0));
+      for (let i = 0; i < dn; i++) { const f = r[i]; if (f) for (let j = 0; j < gen.length; j++) r[i + j] ^= mul(gen[j], f); }
+      blocks.push(d); ecs.push(r.slice(dn)); }
+    const words = []; for (let i = 0; i < dn; i++) blocks.forEach(d => words.push(d[i])); for (let i = 0; i < ecn; i++) ecs.forEach(e => words.push(e[i]));
+    const n = 17 + 4 * v, M = [], F = [];   // M: dunkel?, F: Funktionsfeld (keine Daten)
+    for (let y = 0; y < n; y++) { M.push(new Array(n).fill(false)); F.push(new Array(n).fill(false)); }
+    const fn = (x, y, d) => { M[y][x] = d; F[y][x] = true; };
+    for (const [fx, fy] of [[0, 0], [n - 7, 0], [0, n - 7]])
+      for (let dy = -1; dy <= 7; dy++) for (let dx = -1; dx <= 7; dx++) { const x = fx + dx, y = fy + dy; if (x < 0 || y < 0 || x >= n || y >= n) continue;
+        const k = Math.max(Math.abs(dx - 3), Math.abs(dy - 3)); fn(x, y, k !== 2 && k !== 4); }
+    for (let i = 8; i < n - 8; i++) { fn(i, 6, i % 2 === 0); fn(6, i, i % 2 === 0); }
+    const al = AL[v]; for (const ay of al) for (const ax of al) { if (F[ay][ax]) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) fn(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+    const fmtCells = []; for (let i = 0; i < 9; i++) { fmtCells.push([8, i], [i, 8]); } for (let i = 0; i < 8; i++) fmtCells.push([n - 1 - i, 8], [8, n - 1 - i]);
+    fmtCells.forEach(([x, y]) => { if (!F[y][x]) fn(x, y, false); }); fn(8, n - 8, true);
+    // Daten im Zickzack von unten rechts
+    const pos = []; for (let r = n - 1, up = true; r > 0; r -= 2, up = !up) { if (r === 6) r = 5;
+      for (let k = 0; k < n; k++) { const y = up ? n - 1 - k : k; for (const x of [r, r - 1]) if (!F[y][x]) pos.push([x, y]); } }
+    const dbits = []; words.forEach(w => { for (let i = 7; i >= 0; i--) dbits.push((w >>> i) & 1); });
+    const MK = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x, y) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(y / 2) + Math.floor(x / 3)) % 2 === 0, (x, y) => (x * y) % 2 + (x * y) % 3 === 0,
+      (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0, (x, y) => ((x * y) % 3 + (x + y) % 2) % 2 === 0];
+    const build = (m) => { const G = M.map(r => r.slice());
+      pos.forEach(([x, y], i) => { G[y][x] = !!dbits[i] !== MK[m](x, y); });
+      let d = m; for (let i = 0; i < 10; i++) d = (d << 1) ^ ((d >>> 9) * 0x537); const f = ((m << 10) | d) ^ 0x5412, bit = (i) => ((f >>> i) & 1) === 1;
+      for (let i = 0; i <= 5; i++) G[i][8] = bit(i); G[7][8] = bit(6); G[8][8] = bit(7); G[8][7] = bit(8); for (let i = 9; i < 15; i++) G[8][14 - i] = bit(i);
+      for (let i = 0; i < 8; i++) G[8][n - 1 - i] = bit(i); for (let i = 8; i < 15; i++) G[n - 15 + i][8] = bit(i); G[n - 8][8] = true;
+      return G; };
+    const penalty = (G) => { let p = 0, dark = 0; const at = (x, y, h) => h ? G[y][x] : G[x][y];
+      for (const h of [true, false]) for (let a = 0; a < n; a++) { let run = 1; for (let b = 1; b <= n; b++) { if (b < n && at(b, a, h) === at(b - 1, a, h)) run++; else { if (run >= 5) p += 3 + run - 5; run = 1; } } }
+      for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) { const c = G[y][x]; if (c === G[y][x + 1] && c === G[y + 1][x] && c === G[y + 1][x + 1]) p += 3; }
+      const PAT = [1, 0, 1, 1, 1, 0, 1], white = (h, a, f, t) => { if (f < 0 || t > n) return false; for (let i = f; i < t; i++) if (at(i, a, h)) return false; return true; };
+      let k = 0; for (const h of [true, false]) for (let a = 0; a < n; a++) for (let b = 0; b + 6 < n; b++)
+        if (PAT.every((q, i) => at(b + i, a, h) === !!q) && (white(h, a, b - 4, b) || white(h, a, b + 7, b + 11))) k++;
+      p += k * 40; G.forEach(r => r.forEach(c => { if (c) dark++; }));
+      return p + Math.floor(Math.abs(dark * 2 - n * n) * 10 / (n * n)) * 10; };
+    if (force != null) return build(force);
+    let best = null, bp = Infinity; for (let m = 0; m < 8; m++) { const G = build(m), q = penalty(G); if (q < bp) { bp = q; best = G; } }
+    return best;
+  }
+  function qrSvg(text) {
+    const m = qrMatrix(text), n = m.length, s = 8, c = '#0b1020', mid = n / 2;
+    const inF = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+    let o = `<svg viewBox="0 0 ${n * s} ${n * s}">`;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x] && !inF(x, y))
+      o += `<rect class="m" style="--d:${Math.round(Math.hypot(x - mid, y - mid) * 22)}ms" x="${x * s + .6}" y="${y * s + .6}" width="${s - 1.2}" height="${s - 1.2}" rx="2" fill="${c}"/>`;
+    o += '<g class="fd">';
+    for (const [fx, fy] of [[0, 0], [n - 7, 0], [0, n - 7]])
+      o += `<rect x="${fx * s + s / 2}" y="${fy * s + s / 2}" width="${6 * s}" height="${6 * s}" rx="${s * 1.4}" fill="none" stroke="${c}" stroke-width="${s}"/><rect x="${(fx + 2) * s}" y="${(fy + 2) * s}" width="${3 * s}" height="${3 * s}" rx="${s * .8}" fill="${c}"/>`;
+    return o + '</g></svg>';
+  }
+  window.qrMatrix = qrMatrix;   // für den Vergleichstest mit ZXing
+
   let calBefore = null, fromName = '';
+  const recvAdd = (k, t, s, deck = '') => set('recv', [{ k, t, s, from: fromName, at: Date.now(), deck, nw: true }].concat(get('recv', [])).slice(0, 30));
 
   window.Android = {
     /* Anmeldung des Chats merken (auch über Neustarts) */
@@ -56,7 +135,7 @@
     saveCards(json) {
       let arr; try { arr = JSON.parse(json); } catch (e) { return 0; }
       const own = allCards(), key = (q, a) => q.trim() + '\u0001' + a.trim(), have = new Set(own.map(c => key(c.q, c.a)));
-      const recv = get('recv', []); let n = 0; const now = Date.now();
+      let n = 0; const now = Date.now(), decks = [];
       for (const o of (arr || []).slice(0, 1000)) {
         const q = String(o.q || '').trim().slice(0, 2000), a = String(o.a || '').trim().slice(0, 8000);
         if (!q || !a || have.has(key(q, a))) continue; have.add(key(q, a));
@@ -64,9 +143,15 @@
         let deck = String(o.deck || '').trim().replace(/\s+/g, ' ').slice(0, 60); if (!deck || ['Alle', 'Unsicher', 'Wortgenau'].includes(deck)) deck = 'Aus Chats';
         const c = { id: 'own|' + now + '|' + n, deck, kind, q, a, mn: String(o.mn || '').slice(0, 500), ed: true };
         if (['list', 'lines', 'table', 'mind'].includes(o.look)) { c.look = o.look; c.lm = String(o.lm || '').slice(0, 4000); }
-        own.push(c); recv.push({ id: c.id, from: fromName, t: now }); n++;
+        own.push(c); if (!decks.includes(deck)) decks.push(deck); n++;
       }
-      if (n) { set('cards', own); set('recv', recv); changed(); } return n;
+      if (n) {
+        set('cards', own);
+        /* für „Meine Sachen › Mit dir geteilt“ – gleiches Format wie Recv.add in der Android-App */
+        recvAdd('cards', decks.length === 1 ? `„${decks[0]}“` : `${decks.length} Module`, n === 1 ? '1 Karte' : `${n} Karten`, decks[0] || '');
+        changed();
+      }
+      return n;
     },
     /* Termine: eigenen Kalender lesen, empfangene übernehmen, rückgängig */
     cal: () => JSON.stringify(get('cal', [])),
@@ -83,7 +168,7 @@
         if (type === 'lek') e.n = parseInt(o.n) || 0; if (type === 'ex') e.sub = String(o.sub || '');
         n++;
       }
-      set('cal', cal); if (n) changed(); return n;
+      set('cal', cal); if (n) { recvAdd('cal', n === 1 ? '1 Termin' : `${n} Termine`, 'in den Kalender übernommen'); changed(); } return n;
     },
     calUndo() { if (!calBefore) return false; set('cal', calBefore); calBefore = null; changed(); return true; },
     /* Sperre der ganzen App (Admin) – die Web-App zeigt dann den Sperr-Bildschirm */
@@ -92,13 +177,20 @@
     unread(n) { set('unread', n | 0); if (P && P.onUnread) P.onUnread(n | 0); try { if (navigator.setAppBadge) n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {} },
     seen() {}, reqSeen() {}, emojiAnim() {},
     notify(id, title, body) {
-      try { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification(title, { body, tag: 'chat-' + id }); } catch (e) {}
+      // Banner in der App bzw. Mitteilung über den Service Worker (sheet.js) – new Notification() gibt es auf dem iPhone nicht
+      try { if (P && P.chatBanner) P.chatBanner(id, title, body); } catch (e) {}
     },
     share(t) {
       if (navigator.share) navigator.share({ text: t }).catch(() => {});
       else { try { navigator.clipboard.writeText(t); } catch (e) {} }
     },
     openUrl: (u) => { if (/^https:\/\/gtvbmnlmlhcucsmwhgfu\.supabase\.co\//.test(u)) window.open(u, '_blank', 'noopener'); },
+    /* Kontakt-QR wie Qr.svg (Android, ZXing): echter, scanbarer Code – vorher zeigte das iPhone nur ein Muster (10.12.2026) */
+    qrSvg: (t) => { try { return qrSvg(String(t)); } catch (e) { return ''; } },
+    /* Kamera-Scan gibt es im Browser nicht → Code-Feld (Kontakt hinzufügen) */
+    scanQr() { const f = () => { const i = document.getElementById('kIn'); if (i) i.focus(); };
+      if (document.getElementById('kIn')) f(); else if (typeof window.addSheet === 'function') { window.addSheet(1); setTimeout(f, 420); }
+      try { toast('Code eintippen – Scannen geht in der Android-App'); } catch (e) {} },
     close: () => { if (P) P.WebSheet.closeFrom(window); else location.href = root + '#start'; },
     /* Helfer, Symbole, Anlagen (Helper.kt, WebSheet.Bridge) */
     theme: () => light() ? '' : 'dark',

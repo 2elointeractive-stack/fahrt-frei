@@ -1,6 +1,7 @@
 /* Aussehen der Antwort bei eigenen Karten (CardLook.kt): Frei, Aufzählung, Linien, Tabelle, Mindmap.
    Die Antwort bleibt reiner Text (c.a); Zusatzangaben (Tabelle: Kopfzeile, Breiten, Schrift; Mindmap: Seiten) in c.lm. */
 'use strict';
+const keepKid = (k) => k.t.trim() || k.det.some(d => d.trim());   // Unterpunkt ohne Titel, aber mit Details bleibt (wie LKid.keep)
 const Looks = {
   IDS: ['free', 'list', 'lines', 'table', 'mind'],
   NAMES: ['Frei', 'Aufzählung', 'Linien', 'Tabelle', 'Mindmap'],
@@ -20,14 +21,16 @@ class LookModel {
   toText() {
     switch (this.kind) {
       case 'list': return this.items.filter(i => i.t.trim()).map(i => (i.sub ? '  ◦ ' : '') + i.t.trim()).join('\n');
-      case 'table': return this.rows.filter(r => r.some(x => x.trim())).map(r => { const a = r.map(x => x.trim()); while (a.length && !a[a.length - 1]) a.pop(); return a.join(' | '); }).join('\n');
-      case 'mind': return [this.root.trim()].concat(this.kids.filter(k => k.t.trim()).flatMap(k => ['- ' + k.t.trim()].concat(k.det.filter(d => d.trim()).map(d => '  - ' + d.trim())))).join('\n').trim();
+      // wie CardLook.kt: mind. ein „|“ je Zeile (sonst teilt split2 „Zug: fährt“ in zwei Zellen), „|“ im Feld → „/“
+      case 'table': { const full = this.rows.some(r => r.some(x => x.trim()));   // leere Kopfzeile bleibt stehen (wie CardLook.kt)
+        return this.rows.filter((r, i) => (this.head && i === 0 && full) || r.some(x => x.trim())).map(r => { const a = r.map(x => x.trim().replace(/\|/g, '/')); while (a.length && !a[a.length - 1]) a.pop(); if (a.length < 2) a.push(''); return a.join(' | ').trimEnd() || '|'; }).join('\n'); }
+      case 'mind': return [this.root.trim()].concat(this.kids.filter(keepKid).flatMap(k => ['- ' + k.t.trim()].concat(k.det.filter(d => d.trim()).map(d => '  - ' + d.trim())))).join('\n').trim();
       default: return this.text.trim();
     }
   }
   meta() {
     if (this.kind === 'table') return JSON.stringify({ head: this.head, w: this.w, fs: this.fs });
-    if (this.kind === 'mind') return JSON.stringify({ sides: this.kids.filter(k => k.t.trim()).map(k => k.side).join('') });
+    if (this.kind === 'mind') return JSON.stringify({ sides: this.kids.filter(keepKid).map(k => k.side).join('') });
     return '';
   }
   static of(kind, t, q, meta = '') {
@@ -35,15 +38,15 @@ class LookModel {
     if (kind === 'list') { L.forEach(l => m.items.push({ t: l.replace(BUL, '').trim(), sub: /^\s{2,}|^\s*◦/.test(l) })); if (!m.items.length) m.items.push({ t: '', sub: false }); }
     else if (kind === 'table') {
       const rows = L.map(l => l.includes('|') ? l.split('|').map(x => x.trim()) : split2(l.replace(BUL, '')));
-      const n = Math.min(5, Math.max(2, ...rows.map(r => r.length), 2));
+      const n = Math.min(5, Math.max(2, ...rows.map(r => r.length), Array.isArray(mo.w) ? mo.w.length : 2));   // leere letzte Spalte bleibt (wie CardLook.kt)
       rows.forEach(r => { while (r.length < n) r.push(''); while (r.length > n) { const x = r.pop(); r[r.length - 1] += ' ' + x; } });
       m.rows = rows.length ? rows : [['', ''], ['', '']];
       m.head = !!mo.head; m.fs = Math.max(0, Math.min(3, mo.fs ?? 1));
       if (Array.isArray(mo.w) && mo.w.length === n) m.w = mo.w.slice(); else m.evenWidths();
     } else if (kind === 'mind') {
       if (L.length) {
-        if (L.some(l => l.startsWith('- '))) { m.root = L[0].replace(/^[-•]\s*/, '');
-          for (const l of L.slice(1)) { if (/^\s{2,}-/.test(l) && m.kids.length) m.kids[m.kids.length - 1].det.push(l.replace(BUL, '')); else m.kids.push({ t: l.replace(BUL, ''), det: [], side: 'l' }); } }
+        if ('sides' in mo || L.some(l => l.startsWith('- '))) { const noRoot = L[0].startsWith('- '); m.root = noRoot ? '' : L[0].trim();
+          for (const l of noRoot ? L : L.slice(1)) { if (/^\s{2,}-/.test(l) && m.kids.length) m.kids[m.kids.length - 1].det.push(l.replace(BUL, '')); else m.kids.push({ t: l.replace(BUL, ''), det: [], side: 'l' }); } }
         else { m.root = q.trim().replace(/\?$/, '') || L[0];
           (q.trim() ? L : L.slice(1)).forEach(l => { const p = split2(l.replace(BUL, '')); m.kids.push({ t: p[0], det: p[1] ? [p[1]] : [], side: 'l' }); }); }
       }
@@ -69,7 +72,14 @@ function lookView(m, redF = esc, tune = false, onTune = null) {
     const el = h(`<div class="lk-mind"><svg class="mstem"></svg><div class="mroot">${redF(m.root.trim() || 'Oberpunkt')}</div><div class="mcols"><div class="mc l"></div><div class="mc r"></div></div></div>`);
     kids.forEach(k => el.querySelector(k.side === 'l' ? '.mc.l' : '.mc.r').append(h(`<div class="mnode"><b>${redF(k.t)}</b>${k.det.filter(d => d.trim()).map(d => `<span>${redF('– ' + d)}</span>`).join('')}</div>`)));
     // Stamm und Äste nachzeichnen, sobald die Kästchen stehen (wie MindView.dispatchDraw)
-    const draw = () => { if (!el.isConnected) return; const svg = el.firstChild, R = el.getBoundingClientRect(), root = el.querySelector('.mroot').getBoundingClientRect();
+    /* Während die Karte sich umdreht (rotateY), ist sie optisch schmal/verzerrt → erst zeichnen, wenn sie wieder flach liegt
+       (sonst fehlten die Linien ganz, Fehler 10.12.2026). ResizeObserver merkt Drehungen nicht – daher nachfragen. */
+    let tries = 0;
+    const draw = () => { if (!el.isConnected) { if (tries++ < 120) requestAnimationFrame(draw); return; }
+      const R0 = el.getBoundingClientRect();
+      if (el.offsetWidth && Math.abs(R0.width - el.offsetWidth) > 1) { if (tries++ < 240) requestAnimationFrame(draw); return; }
+      tries = 0;
+      const svg = el.firstChild, R = R0, root = el.querySelector('.mroot').getBoundingClientRect();
       const cx = R.width / 2, top = root.bottom - R.top, rr = 7; let maxY = top, d = '';
       el.querySelectorAll('.mnode').forEach(n => { const b = n.getBoundingClientRect(), y = Math.min(b.top - R.top + 16, b.top - R.top + b.height / 2), left = n.parentElement.classList.contains('l');
         const ex = left ? b.right - R.left : b.left - R.left, dir = left ? -1 : 1; maxY = Math.max(maxY, y);

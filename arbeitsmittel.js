@@ -53,7 +53,7 @@ const AmPage = {
       const box = panel(22);
       (t.pts || []).forEach((p, i) => {
         if (i) box.append(h(`<i class="amhr"></i>`));
-        box.append(h(`<div class="ampt${p.w ? ' w' : ''}"><i style="${p.w ? '' : `background:color-mix(in srgb,${this.farbe(m)} 50%,transparent)`}"></i><div>${p.w ? '<em>WICHTIG</em>' : ''}<p>${esc(p.t)}</p>${p.f ? `<span>📖 ${esc(AmData.fs(p.f))}</span>` : ''}</div></div>`));
+        box.append(h(`<div class="ampt${p.w ? ' w' : ''}"><i style="${p.w ? '' : `background:${this.farbe(m)};background:color-mix(in srgb,${this.farbe(m)} 50%,transparent)`}"></i><div>${p.w ? '<em>WICHTIG</em>' : ''}<p>${esc(p.t)}</p>${p.f ? `<span>📖 ${esc(AmData.fs(p.f))}</span>` : ''}</div></div>`));
       });
       col.append(box);
     });

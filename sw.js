@@ -1,4 +1,4 @@
-const V = '8d420b638e4d';   // von werkzeuge\web_sw.ps1 geschrieben
+const V = 'f71c90c7e7f6';   // von werkzeuge\web_sw.ps1 geschrieben
 /* Offline-Betrieb der Web-App: das Grundgerüst (sw-files.json) wird beim Installieren gespeichert,
    Bilder und Anlagen-Seiten beim ersten Ansehen. Der Chat (Supabase) geht immer direkt ins Internet. */
 'use strict';
@@ -44,5 +44,16 @@ self.addEventListener('fetch', (e) => {
     } catch (err) {
       return new Response('', { status: 504, statusText: 'offline' });
     }
+  })());
+});
+
+/* Mitteilung „Neue Nachricht" antippen: App nach vorn holen und den Chat öffnen (sheet.js chatBanner, 10.12.2026) */
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const chat = (e.notification.data || {}).chat || '';
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) { try { await c.focus(); c.postMessage({ openChat: chat }); return; } catch (err) { } }
+    await self.clients.openWindow('./#chat');
   })());
 });

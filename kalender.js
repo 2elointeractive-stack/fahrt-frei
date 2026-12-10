@@ -306,7 +306,7 @@ const CalPage = {
   evRow(e, onTap) {
     const d = Data.daysTo(e.date), sub = Data.subOf(e);
     const [txt, col] = e.type === 'lek' ? [`LEK<br>${e.n}`, 'accent'] : e.type === 'ex' ? ['Prü-<br>fung', 'red'] : [String(dOf(e.date).getDate()), 'green'];
-    const r = h(`<div class="glass calev" style="--r:18px"><span class="nb${e.type === 'own' ? ' big' : ''}" style="color:var(--${col});background:color-mix(in srgb,var(--${col}) 13%,transparent)">${txt}</span>
+    const r = h(`<div class="glass calev" style="--r:18px"><span class="nb${e.type === 'own' ? ' big' : ''}" style="color:var(--${col});background:rgba(255,255,255,.08);background:color-mix(in srgb,var(--${col}) 13%,transparent)">${txt}</span>
       <div class="tx"><b>${esc(Data.headOf(e))}</b>${sub ? `<span>${esc(sub)}</span>` : ''}<span>${Data.fmt(e.date)}${e.time ? ' · ' + esc(Data.timeRange(e)) : ''}</span></div></div>`);
     if (e.cd && Data.cdOn) { const bb = badgeEl(d); bb.classList.add('mt6'); r.querySelector('.tx').append(bb); }
     return press(r, onTap);

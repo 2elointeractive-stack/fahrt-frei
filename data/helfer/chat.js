@@ -295,9 +295,23 @@ const metaOut=(m,mine)=>meta(m,mine).replace('class="meta"','class="meta out"');
 const PHOTO='<svg viewBox="0 0 120 80"><rect x="4" y="6" width="112" height="68" rx="6" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.5)"/><path d="M14 58h30M14 48h52M14 38h40M14 28h60M14 18h34" stroke="rgba(255,255,255,.75)" stroke-width="3" stroke-linecap="round"/><circle cx="92" cy="40" r="14" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="3"/><path d="M84 40h16M92 32v16" stroke="rgba(255,255,255,.7)" stroke-width="3"/></svg>';
 function reacts(m){if(!m.react)return '';const ks=Object.keys(m.react).filter(k=>m.react[k].length);if(!ks.length)return '';
   return `<div class="reacts">${ks.map(k=>`<button data-r="${k}" class="${m.react[k].includes(0)?'mine':''}">${k}${m.react[k].length>1?`<small>${m.react[k].length}</small>`:''}</button>`).join('')}</div>`}
+/* Antwort im Aussehen der Karte (Aufzählung, Linien, Tabelle, Mindmap) – liest das gleiche Textformat wie looks.js / CardLook.kt.
+   Vorher stand im Chat der Rohtext mit „|“ und „- “ (Fehler 10.12.2026). */
+function ansHTML(c){const t=String(c.a||''),L=t.split('\n').filter(l=>l.trim());let mo={};try{mo=JSON.parse(c.lm||'{}')||{}}catch(e){}
+  const BUL=/^\s*[-•◦]\s*/;
+  switch(c.look){
+    case 'list':return `<div class="ka-list">${L.map(l=>`<div class="${/^\s{2,}|^\s*◦/.test(l)?'sub':''}"><i></i><span>${red(l.replace(BUL,'').trim())}</span></div>`).join('')}</div>`;
+    case 'lines':return `<div class="ka-lines">${L.map(l=>`<div>${red(l)}</div>`).join('')}</div>`;
+    case 'table':{const rows=L.map(l=>l.includes('|')?l.split('|').map(x=>x.trim()):[l.trim()]);const n=Math.min(5,Math.max(2,...rows.map(r=>r.length)));
+      return `<div class="ka-table">${rows.map((r,i)=>`<div class="kr${mo.head&&i===0?' kh':''}" lang="de">${Array.from({length:n},(_,j)=>`<div style="flex:${(mo.w&&mo.w.length===n?mo.w[j]:100/n)} 1 0">${red(r[j]||'')}</div>`).join('')}</div>`).join('')}</div>`}
+    case 'mind':{if(!L.length)return '';const noRoot=L[0].startsWith('- ');const kids=[];
+      for(const l of noRoot?L:L.slice(1)){if(/^\s{2,}-/.test(l)&&kids.length)kids[kids.length-1].d.push(l.replace(BUL,''));else kids.push({t:l.replace(BUL,''),d:[]})}
+      return `<div class="ka-mind">${noRoot?'':`<div class="root">${red(L[0].trim())}</div>`}${kids.map(k=>`<div class="kid"><b>${red(k.t)}</b>${k.d.map(d=>`<span>– ${red(d)}</span>`).join('')}</div>`).join('')}</div>`}
+  }
+  return red(t)}
 function cardHTML(c,mine,extra=''){const s=saved.has(c.id);
   return `<div class="kc"><span class="stripe"></span><div class="top">${I.card}<span>${esc(c.deck)}</span><span class="kind">${kindName(c.kind)}</span></div>
-  <div class="q">${red(c.q)}</div><div class="a"><div><div class="line"></div>${red(c.a)}</div></div>
+  <div class="q">${red(c.q)}</div><div class="a"><div><div class="line"></div>${ansHTML(c)}</div></div>
   <div class="bar"><button class="fl">Antwort zeigen</button>${mine?'':`<button class="sv ${s?'done':''}">${s?'✓ Gespeichert':'Speichern'}</button>`}</div>${extra}</div>`}
 function deckHTML(m,mine){const ids=m.deck.ids;const left=ids.filter(i=>!saved.has(i)).length;const qs=ids.slice(0,2).map(i=>`<li>${esc(plain(CARDS[i].q))}</li>`).join('');
   return `<div class="deckm"><div class="stack"><i></i><i></i><div class="kc mini"><span class="stripe"></span><div class="top">${I.deck}<span>${esc(m.deck.name)}</span><span class="kind">${ids.length} Karten</span></div><ul>${qs}</ul>${ids.length>2?`<div class="more">+ ${ids.length-2} weitere</div>`:''}</div></div>
@@ -616,7 +630,7 @@ function playQuiz(m){const ids=m.quiz.cards;let k=0,ok=0;const res=[];
   const step=()=>{const c=CARDS[ids[k]];$('sb').innerHTML=`<div class="qz"><div class="qp">${ids.map((_,i)=>`<i class="${i<k?(res[i]?'d':'w'):''}"></i>`).join('')}</div>
     <div class="qc glass"><div class="deck">${esc(c.deck)} · Frage ${k+1} von ${ids.length}</div><div class="q">${red(c.q)}</div><div id="qa"></div></div>
     <div class="btns" id="qb"><button class="btn pri" id="qShow">Antwort zeigen</button></div></div>`;
-    $('qShow').onclick=()=>{$('qa').innerHTML=`<div class="a">${red(c.a)}</div>`;$('qb').innerHTML=`<button class="btn ghost" id="qNo">Nicht gewusst</button><button class="btn pri" id="qYes">Gewusst</button>`;
+    $('qShow').onclick=()=>{$('qa').innerHTML=`<div class="a">${ansHTML(c)}</div>`;$('qb').innerHTML=`<button class="btn ghost" id="qNo">Nicht gewusst</button><button class="btn pri" id="qYes">Gewusst</button>`;
       $('qNo').onclick=()=>next(false);$('qYes').onclick=()=>next(true)}};
   const next=v=>{res.push(v);if(v)ok++;k++;k<ids.length?step():fin()};
   const fin=()=>{m.quiz.res[0]=ok;const pct=ok/ids.length;const rank=Object.values(m.quiz.res).filter(s=>s>ok).length+1;

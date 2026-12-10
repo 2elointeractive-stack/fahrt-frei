@@ -44,7 +44,7 @@ const WebSheet = (() => {
       if (!this.box || !this.isOpen || this.locked) return;
       this.isOpen = false; this.shown(false);
       try { this.win.document.activeElement && this.win.document.activeElement.blur(); } catch (e) {}
-      if (WebSheet.dirty) { WebSheet.dirty = false; setTimeout(() => render(App.cur, false), 380); }
+      if (WebSheet.dirty) { WebSheet.dirty = false; syncFromStore(); setTimeout(() => render(App.cur, false), 380); }
       if (now) { this.box.hidden = true; this.paint(1); } else this.slide(false);
       if (!all.some(s => s.isOpen)) HelpDockShow(true);
     }
@@ -92,6 +92,8 @@ const WebSheet = (() => {
     top() { return all.filter(s => s.isOpen).sort((a, b) => (+b.box.style.zIndex) - (+a.box.style.zIndex))[0]; },
   };
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { const s = W.top(); if (s) s.back(); } });
+  /* App im Hintergrund = Blatt nicht sichtbar (wie onPause in Anlagen.kt): sonst galten Nachrichten als gelesen und es kam kein Banner */
+  document.addEventListener('visibilitychange', () => all.forEach(s => { if (s.ready) s.shown(s.isOpen && !document.hidden); }));
   return W;
 })();
 /* Der schwebende Helfer-Knopf verschwindet, solange eine ganze Seite offen ist (HelpDock.show) */
@@ -118,6 +120,29 @@ const Gate = {
 };
 /* für die Seiten in den Blättern (bridge.js greift über window.parent darauf zu; const steht sonst nicht an window) */
 Object.assign(window, { WebSheet, AnlWeb, SymWeb, ChatWeb, Gate, Themes });
+
+/* Neue Nachricht, während der Chat zu ist (wie die Android-Mitteilung bei offener App, 10.12.2026):
+   Banner oben gleitet herein, antippen öffnet den Chat. Ist die App im Hintergrund, eine echte Mitteilung (wenn erlaubt). */
+function chatBanner(id, title, body) {
+  if (document.hidden) {
+    try { if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker)
+      navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, tag: 'chat-' + id, icon: 'img/icon-192.png', badge: 'img/icon-192.png', data: { chat: id } })); } catch (e) {}
+    return;
+  }
+  if (ChatWeb.isOpen) return;
+  document.querySelectorAll('.cbanner').forEach(e => e.remove());
+  const b = h(`<button class="cbanner glass"><b></b><span></span></button>`);
+  b.querySelector('b').textContent = title; b.querySelector('span').textContent = body;
+  document.body.append(b); requestAnimationFrame(() => b.classList.add('on'));
+  const off = () => { b.classList.remove('on'); setTimeout(() => b.remove(), 450); };
+  b.onclick = () => { off(); ChatWeb.open(`typeof openChatId==='function'&&openChatId(${JSON.stringify(String(id))})`); };
+  setTimeout(off, 4500);
+}
+/* Mitteilungen erlauben: beim ersten Öffnen des Chats fragen (iPhone: nur in der Home-Bildschirm-App und nur nach Antippen möglich) */
+function askNotify() {
+  try { if ('Notification' in window && Notification.permission === 'default' && !Store.get('notifAsked', false)) { Store.set('notifAsked', true); Notification.requestPermission().catch(() => {}); } } catch (e) {}
+}
+Object.assign(window, { chatBanner });
 
 /* Ungelesene Nachrichten: Zahl an der Sprechblase auf der Startseite */
 function onUnread(n) {

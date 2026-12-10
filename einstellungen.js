@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.14.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.15.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -195,7 +195,8 @@ const Backup = {
   /* Android speichert Zahlen mit Typ: diese Schlüssel sind Long bzw. Float, alle anderen Zahlen Int */
   LONG: ['learnlast', 'learnfirst', 'helpseen', 'legalAt'], FLOAT: ['dockDy'],
   /* Web-eigene Schlüssel, die nicht in die Datei gehören (Anmeldung, Sitzung) */
-  SKIP: ['chatSess', 'chatOn', 'appLock'],
+  // bleibt beim Laden einer Sicherung erhalten (Zustimmung zu den Bedingungen liegt bei Android getrennt – sonst kam „Bevor es losgeht“ erneut)
+  SKIP: ['chatSess', 'chatOn', 'appLock', 'legalV', 'legalAt'],
   make() {
     Store.set('cal', Data.cal);   // Kalender immer mitnehmen
     const data = {};

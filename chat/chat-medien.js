@@ -81,18 +81,21 @@ const _sendRow=sendRow;sendRow=async function(c,m){
         data:m.t==='voice'?{dur:m.dur,wave:m.wave.map(h=>Math.round(h*100)/100)}:m.t==='photo'?{w:m.w||null,h:m.h||null}:null})}
     else if(m.t==='poll')Object.assign(body,{body:m.poll.q.slice(0,300),data:{q:m.poll.q.slice(0,300),multi:!!m.poll.multi,opts:m.poll.opts.map(o=>o.t.slice(0,120)).slice(0,8)}});
     else if(m.t==='quiz')Object.assign(body,{body:m.quiz.title.slice(0,200),data:{title:m.quiz.title.slice(0,200),cards:m.quiz.cards.slice(0,50).map(i=>pack(CARDS[i]))}});
-    else if(m.t==='event')Object.assign(body,{body:m.ev.title.slice(0,200),data:{ev:{title:m.ev.title.slice(0,200),date:m.ev.date,time:m.ev.time||'',loc:(m.ev.loc||'').slice(0,200)}}});
+    else if(m.t==='event')Object.assign(body,{body:m.ev.title.slice(0,200),data:{ev:{title:m.ev.title.slice(0,200),date:m.ev.date,time:/^\d\d:\d\d$/.test(m.ev.time||'')?m.ev.time:'',loc:(m.ev.loc||'').slice(0,200)}}});
     else if(m.t==='focus')Object.assign(body,{body:m.focus.topic.slice(0,200),data:{topic:m.focus.topic.slice(0,200),min:m.focus.min}});
     const rows=await api('messages',{method:'POST',prefer:'return=representation',body});
     const row=rows[0];PEND[c.id]=PEND[c.id].filter(x=>x!==m);
     const old=m.id;m.id=row.id;m.at=row.created_at;m.time=hm(row.created_at);m.r=1;
     (RAW[c.id]||(RAW[c.id]=new Map())).set(row.id,row);
+    // doppelte Blase vermeiden, wenn eine Abfrage die Zeile schon geholt hat (wie sendRow in chat-live.js)
+    const dup=c.msgs.filter(x=>x!==m&&x.id===row.id);
+    if(dup.length){c.msgs=c.msgs.filter(x=>!dup.includes(x));document.querySelectorAll('#cbody .m[data-id="'+row.id+'"]').forEach(e=>e.remove())}
     const el=document.querySelector('#cbody .m[data-id="'+old+'"]');if(el)el.dataset.id=row.id;
     // eigene Stimme/Zusage, die schon vor dem Senden gesetzt war (Termin: „Dabei“), nachtragen
     if(m.t==='event'&&m.ev.rsvp.yes.includes(0))act(m,'rsvp','yes');
     if(m.path&&m.blob&&m.t==='photo'&&!m.src)wantSrc(m);
     if(cur===c)refresh(m);markRead(c);if(shown==='pList')renderList(false)}
-  catch(e){m.failed=true;toast(e.offline?'Nicht gesendet – keine Verbindung. Wird nachgeholt.':'Nicht gesendet: '+e.message)}};
+  catch(e){m.failed=true;m.offline=!!e.offline;toast(e.offline?'Nicht gesendet – keine Verbindung. Wird nachgeholt.':'Nicht gesendet: '+e.message)}};
 
 /* Fotos: verkleinern, gleich zeigen, dann hochladen */
 function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),img=new Image();
@@ -112,8 +115,13 @@ const _att=attachSheet;attachSheet=function(){_att();const b=$('aF');if(b)b.oncl
 $('clip').onclick=()=>attachSheet();   // chat.js hat die alte Fassung fest verbunden
 
 /* Dateien öffnen: App → Android-Ansicht (PDF-Programm), Browser → neuer Tab */
-function openFile(m){if(!m.path){toast('Wird noch hochgeladen …');return}toast('Datei wird geöffnet …');
-  signed(m.path).then(u=>{if(typeof Android!=='undefined'&&Android.openUrl)Android.openUrl(u,m.text||'Datei.pdf');else window.open(u,'_blank','noopener')}).catch(e=>toast('Öffnen ging nicht: '+e.message))}
+/* iPhone-Web-App: Safari lässt neue Fenster nur direkt beim Antippen zu – darum das Fenster sofort öffnen
+   und die (erst danach erzeugte) Adresse nachreichen (10.12.2026). Android: unverändert über Android.openUrl. */
+function openSigned(path,name){const pre=window.WEBAPP?window.open('about:blank','_blank'):null;
+  return signed(path).then(u=>{if(pre){pre.location.href=u;return}
+    if(typeof Android!=='undefined'&&Android.openUrl)Android.openUrl(u,name);else window.open(u,'_blank','noopener')})
+    .catch(e=>{try{pre&&pre.close()}catch(_){}toast('Öffnen ging nicht: '+e.message)})}
+function openFile(m){if(!m.path){toast('Wird noch hochgeladen …');return}toast('Datei wird geöffnet …');openSigned(m.path,m.text||'Datei.pdf')}
 window.openChatFile=openFile;
 
 /* ---------- Sprachnachrichten: echtes Mikrofon ---------- */
@@ -165,7 +173,7 @@ const _wv=wireVoice;wireVoice=function(w,m){if(!m.path&&!(m.blob&&!m.blob.then))
 const _vote=vote;vote=function(m,i){_vote(m,i);const mine=m.poll.opts.map((o,k)=>o.v.includes(0)?k:-1).filter(k=>k>=0);act(m,'vote',mine.length?mine:null)};
 const _wire=wire;wire=function(w,m){_wire(w,m);if(m.del)return;
   if(m.t==='file'){const f=w.querySelector('.file');if(f){f.style.cursor='pointer';f.onclick=e=>{e.stopPropagation();openFile(m)}}}
-  if(m.t==='photo'){const p=w.querySelector('.ph img');if(p&&m.path)p.onclick=e=>{e.stopPropagation();signed(m.path).then(u=>{if(typeof Android!=='undefined'&&Android.openUrl)Android.openUrl(u,'Foto.jpg');else window.open(u,'_blank','noopener')})}}
+  if(m.t==='photo'){const p=w.querySelector('.ph img');if(p&&m.path)p.onclick=e=>{e.stopPropagation();openSigned(m.path,'Foto.jpg')}}
   if(m.t==='event'){w.querySelectorAll('.rsvp button').forEach(b=>{const o=b.onclick;b.onclick=()=>{o();const r=m.ev.rsvp,k=['yes','maybe','no'].find(x=>r[x].includes(0));act(m,'rsvp',k||null)}});
     const ev=w.querySelector('.evs');if(ev&&typeof Android!=='undefined'&&Android.calAdopt)ev.onclick=()=>{if(savedEv.has(m.id))return;
       const n=Android.calAdopt(JSON.stringify([{ev:{title:m.ev.title,date:m.ev.date,time:m.ev.time||'',loc:m.ev.loc||'',type:'own'}}]));

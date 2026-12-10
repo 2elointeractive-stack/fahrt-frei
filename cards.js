@@ -30,7 +30,7 @@ const Words = {
   view(r) {
     const c = { green: 'var(--green)', yellow: 'var(--yellow)', red: 'var(--red)' }[r.level];
     const head = { green: '✓ Wortlaut korrekt', yellow: '≈ Knapp daneben – Wortlaut nicht korrekt', red: '✕ Wortlaut nicht korrekt' }[r.level];
-    const diff = (w) => w.length ? w.map(([t, dev]) => dev ? `<mark style="background:color-mix(in srgb,${c} 28%,transparent)">${esc(t)}</mark>` : esc(t)).join(' ') : '–';
+    const diff = (w) => w.length ? w.map(([t, dev]) => dev ? `<mark style="background:rgba(255,128,128,.28);background:color-mix(in srgb,${c} 28%,transparent)">${esc(t)}</mark>` : esc(t)).join(' ') : '–';
     return h(`<div class="glass wres" style="--r:22px"><b style="color:${c}">${head}</b>${r.ok ? '' : `
       <div class="lb2">Richtiger Wortlaut:</div><p>${diff(r.right)}</p><div class="lb2">Deine Antwort:</div><p>${diff(r.mine)}</p>
       <div class="lb2">Markiert = hier weicht deine Antwort ab. Satzzeichen und Groß/Klein zählen nicht – nur die Wörter und ihre Reihenfolge.</div>`}</div>`);
@@ -308,14 +308,32 @@ const Cards = {
     Sheet.open((col) => {
       col.append(h(`<h2 class="shh">${c ? 'Karte bearbeiten' : 'Eigene Karte'}</h2>`));
       let le = null;
-      const mr = h(`<div class="chips"></div>`); const fill = () => { mr.innerHTML = ''; decks.forEach(d => mr.append(chip(d, d === mod, () => { mod = d; fill(); le && le.refresh(); }))); }; fill();
-      col.append(labeled('Modul', mr), labeled('Art', Seg(['Normal', 'Wortlaut', 'Definition'], kind, (i) => { kind = i; })));
+      /* Modul wählen – oder gleich hier ein neues anlegen (Wunsch 10.12.: nicht erst raus, Modul anlegen, Karte verschieben) */
+      const mr = h(`<div class="chips"></div>`), nb = h(`<div class="newdeck" hidden></div>`), nf = field('Name des neuen Moduls'); nf.enterKeyHint = 'done';
+      const fill = () => { mr.innerHTML = ''; decks.forEach(d => mr.append(chip(d, d === mod, () => { mod = d; nb.hidden = true; fill(); le && le.refresh(); })));
+        mr.append(chip('＋ Neues Modul', !nb.hidden, () => { nb.hidden = false; fill(); nf.focus(); })); };
+      const make = () => {
+        const n = nf.value.trim().replace(/\s+/g, ' ');
+        if (!n) { toast('Bitte einen Namen eintragen'); return false; }
+        if (['Alle', 'Unsicher', 'Wortgenau'].includes(n)) { toast('Dieser Name ist schon vergeben'); return false; }
+        const have = decks.find(d => d.toLowerCase() === n.toLowerCase());
+        if (!have) { Content.addDeck(n, Content.decks().length % DECK_COLS.length); decks.push(n); toast(`Modul „${n}“ angelegt ✓`); }
+        mod = have || n; nf.value = ''; nb.hidden = true; fill(); le && le.refresh();
+        requestAnimationFrame(() => { mr.scrollLeft = mr.scrollWidth; });
+        return true;
+      };
+      nf.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); make(); } });
+      nb.append(nf, btn('Anlegen', 'auto', make)); fill();
+      const mw = h(`<div></div>`); mw.append(mr, nb);
+      col.append(labeled('Modul', mw), labeled('Art', Seg(['Normal', 'Wortlaut', 'Definition'], kind, (i) => { kind = i; })));
       const q = field('Frage', c ? c.q : '', true); q.rows = 2;
       const mn = field('Eselsbrücke (freiwillig)', c ? c.mn || '' : '');
       // Aussehen der Antwort mit Vorschau-Karte (looks.js, Vorschau karten-layout.html)
       le = new LookEd(col, c, q, () => mod);
       col.append(labeled('Frage', q)); le.addAnswer(); col.append(labeled('Eselsbrücke', mn));
       col.append(btn(c ? 'Änderung speichern' : 'Speichern', 'mt14', () => {
+        // Name im „Neues Modul“-Feld eingetippt, aber nicht „Anlegen“ gedrückt → jetzt anlegen (wie CardsPage.kt)
+        if (!nb.hidden && nf.value.trim() && !make()) return;
         const qs = q.value.trim(), as = le.answer, nl = le.look, nmeta = nl ? le.meta : '', nm = mn.value.trim();
         if (!qs || !as) return toast('Bitte Frage und Antwort eintragen');
         let t = c; if (!t) { t = { id: 'own|' + Date.now(), deck: mod, kind: 'normal', q: '', a: '' }; Content.cards.push(t); }

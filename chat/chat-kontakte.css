@@ -155,6 +155,8 @@
 .wt{width:6px;height:6px;border-radius:50%;background:#e7a64a;display:inline-block;flex:none}
 .kx{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;flex:none;color:var(--muted);background:rgba(var(--fg),.06)}
 .kx svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+/* „Entfernen“ bei Deine Kontakte: Wort statt Symbol → Pille in Textbreite (war im runden 34-px-Knopf abgeschnitten, 10.12.) */
+.kx[data-rm]{width:auto;padding:0 13px;border-radius:17px;font-size:13px;font-weight:600;white-space:nowrap;color:var(--red,#ff6b6b)}
 
 /* Anfragen in der Übersicht: eine Glasfläche, runde Knöpfe rechts */
 .kreq{margin-bottom:18px}

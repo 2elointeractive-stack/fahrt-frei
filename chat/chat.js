@@ -294,10 +294,26 @@ function body(m,mine,tail){const T=tail?' tail':'';const fw=m.fwd?`<span class="
 const metaOut=(m,mine)=>meta(m,mine).replace('class="meta"','class="meta out"');
 const PHOTO='<svg viewBox="0 0 120 80"><rect x="4" y="6" width="112" height="68" rx="6" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.5)"/><path d="M14 58h30M14 48h52M14 38h40M14 28h60M14 18h34" stroke="rgba(255,255,255,.75)" stroke-width="3" stroke-linecap="round"/><circle cx="92" cy="40" r="14" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="3"/><path d="M84 40h16M92 32v16" stroke="rgba(255,255,255,.7)" stroke-width="3"/></svg>';
 function reacts(m){if(!m.react)return '';const ks=Object.keys(m.react).filter(k=>m.react[k].length);if(!ks.length)return '';
-  return `<div class="reacts">${ks.map(k=>`<button data-r="${k}" class="${m.react[k].includes(0)?'mine':''}">${k}${m.react[k].length>1?`<small>${m.react[k].length}</small>`:''}</button>`).join('')}</div>`}
+  return `<div class="reacts">${ks.map(k=>`<button data-r="${esc(k)}" class="${m.react[k].includes(0)?'mine':''}">${esc(k)}${m.react[k].length>1?`<small>${m.react[k].length}</small>`:''}</button>`).join('')}</div>`}
+/* Antwort im Aussehen der Karte (Aufzählung, Linien, Tabelle, Mindmap) – liest das gleiche Textformat wie looks.js / CardLook.kt.
+   Vorher stand im Chat der Rohtext mit „|“ und „- “ (Fehler 10.12.2026). */
+function ansHTML(c){const t=String(c.a||''),L=t.split('\n').filter(l=>l.trim());let mo={};try{mo=JSON.parse(c.lm||'{}')||{}}catch(e){}
+  const BUL=/^\s*[-•◦]\s*/;
+  switch(c.look){
+    case 'list':return `<div class="ka-list">${L.map(l=>`<div class="${/^\s{2,}|^\s*◦/.test(l)?'sub':''}"><i></i><span>${red(l.replace(BUL,'').trim())}</span></div>`).join('')}</div>`;
+    case 'lines':return `<div class="ka-lines">${L.map(l=>`<div>${red(l)}</div>`).join('')}</div>`;
+    case 'table':{const rows=L.map(l=>l.includes('|')?l.split('|').map(x=>x.trim()):[l.trim()]);const n=Math.min(5,Math.max(2,...rows.map(r=>r.length)));
+      // Breiten kommen aus fremden Nachrichten → nur echte Zahlen 1–100 (sonst ließe sich HTML einschleusen)
+      const wOf=j=>{const v=Number(Array.isArray(mo.w)&&mo.w.length===n?mo.w[j]:NaN);return v>=1&&v<=100?v:100/n};
+      return `<div class="ka-table">${rows.map((r,i)=>`<div class="kr${mo.head&&i===0?' kh':''}" lang="de">${Array.from({length:n},(_,j)=>`<div style="flex:${wOf(j)} 1 0">${red(r[j]||'')}</div>`).join('')}</div>`).join('')}</div>`}
+    case 'mind':{if(!L.length)return '';const noRoot=L[0].startsWith('- ');const kids=[];
+      for(const l of noRoot?L:L.slice(1)){if(/^\s{2,}-/.test(l)&&kids.length)kids[kids.length-1].d.push(l.replace(BUL,''));else kids.push({t:l.replace(BUL,''),d:[]})}
+      return `<div class="ka-mind">${noRoot?'':`<div class="root">${red(L[0].trim())}</div>`}${kids.map(k=>`<div class="kid"><b>${red(k.t)}</b>${k.d.map(d=>`<span>– ${red(d)}</span>`).join('')}</div>`).join('')}</div>`}
+  }
+  return red(t)}
 function cardHTML(c,mine,extra=''){const s=saved.has(c.id);
   return `<div class="kc"><span class="stripe"></span><div class="top">${I.card}<span>${esc(c.deck)}</span><span class="kind">${kindName(c.kind)}</span></div>
-  <div class="q">${red(c.q)}</div><div class="a"><div><div class="line"></div>${red(c.a)}</div></div>
+  <div class="q">${red(c.q)}</div><div class="a"><div><div class="line"></div>${ansHTML(c)}</div></div>
   <div class="bar"><button class="fl">Antwort zeigen</button>${mine?'':`<button class="sv ${s?'done':''}">${s?'✓ Gespeichert':'Speichern'}</button>`}</div>${extra}</div>`}
 function deckHTML(m,mine){const ids=m.deck.ids;const left=ids.filter(i=>!saved.has(i)).length;const qs=ids.slice(0,2).map(i=>`<li>${esc(plain(CARDS[i].q))}</li>`).join('');
   return `<div class="deckm"><div class="stack"><i></i><i></i><div class="kc mini"><span class="stripe"></span><div class="top">${I.deck}<span>${esc(m.deck.name)}</span><span class="kind">${ids.length} Karten</span></div><ul>${qs}</ul>${ids.length>2?`<div class="more">+ ${ids.length-2} weitere</div>`:''}</div></div>
@@ -312,7 +328,7 @@ function quizHTML(m){const q=m.quiz;const rs=Object.entries(q.res).sort((a,b)=>b
   <button class="btn ${done?'ghost':'pri'} sm go">${done?'Nochmal spielen':'Mitmachen'}</button></div>`}
 function eventHTML(m){const e=m.ev;const d=new Date(e.date+'T12:00');const dt=daysTo(e.date);const s=savedEv.has(m.id);const r=e.rsvp;const mineR=['yes','maybe','no'].find(k=>r[k].includes(0));
   const when=dt<0?'vorbei':dt===0?'heute':dt===1?'morgen':'in '+dt+' Tagen';
-  return `<div class="evm"><div class="evh"><div class="evd"><small>${d.toLocaleDateString('de-DE',{month:'short'}).replace('.','')}</small><b>${d.getDate()}</b></div><div class="evt"><div class="pt">${I.cal}Termin · ${when}</div><b>${esc(e.title)}</b><span>${fmtDate(e.date)}${e.time?' · '+e.time+' Uhr':''}${e.loc?' · '+esc(e.loc):''}</span></div></div>
+  return `<div class="evm"><div class="evh"><div class="evd"><small>${d.toLocaleDateString('de-DE',{month:'short'}).replace('.','')}</small><b>${d.getDate()}</b></div><div class="evt"><div class="pt">${I.cal}Termin · ${when}</div><b>${esc(e.title)}</b><span>${esc(fmtDate(e.date))}${e.time?' · '+esc(e.time)+' Uhr':''}${e.loc?' · '+esc(e.loc):''}</span></div></div>
   <div class="rsvp">${[['yes','Dabei'],['maybe','Vielleicht'],['no','Nicht dabei']].map(([k,l])=>`<button data-v="${k}" class="${mineR===k?'on':''}">${l}<small>${r[k].length}</small></button>`).join('')}</div>
   <button class="evs ${s?'done':''}">${s?'✓ In deinem Kalender':'In meinen Kalender'}</button></div>`}
 function focusHTML(m){const f=m.focus;const end=f.start+f.min*60000;const left=Math.max(0,end-Date.now());const p=1-left/(f.min*60000);const C2=2*Math.PI*21;const joined=f.who.includes(0);
@@ -356,7 +372,7 @@ function heart(m,w){if(m.del)return;setReact(m,'❤️',true);const h=document.c
 function setReact(m,e,only){m.react=m.react||{};const had=(m.react[e]||[]).includes(0);Object.keys(m.react).forEach(k=>m.react[k]=m.react[k].filter(u=>u!==0));
   if(!had||only){(m.react[e]=m.react[e]||[]).push(0)}refresh(m)}
 function reactWho(m,e){const L=Object.entries(m.react).flatMap(([k,us])=>us.map(u=>[k,u]));
-  openSheet(`<div class="stitle">Reaktionen</div><div class="group glass" style="margin-top:10px">${L.map(([k,u])=>`<button class="row" data-u="${u}" data-k="${k}">${av(u,36)}<span class="tx"><b>${u===0?'Du':esc(name(u))}</b>${u===0?'<span>Tippen zum Entfernen</span>':''}</span><span style="font-size:24px">${k}</span></button>`).join('')}</div>`,()=>{
+  openSheet(`<div class="stitle">Reaktionen</div><div class="group glass" style="margin-top:10px">${L.map(([k,u])=>`<button class="row" data-u="${u}" data-k="${esc(k)}">${av(u,36)}<span class="tx"><b>${u===0?'Du':esc(name(u))}</b>${u===0?'<span>Tippen zum Entfernen</span>':''}</span><span style="font-size:24px">${esc(k)}</span></button>`).join('')}</div>`,()=>{
     document.querySelectorAll('#sb [data-u="0"]').forEach(b=>b.onclick=()=>{m.react[b.dataset.k]=m.react[b.dataset.k].filter(u=>u!==0);closeSheet();refresh(m)})})}
 
 /* Lang-drücken-Menü */
@@ -616,7 +632,7 @@ function playQuiz(m){const ids=m.quiz.cards;let k=0,ok=0;const res=[];
   const step=()=>{const c=CARDS[ids[k]];$('sb').innerHTML=`<div class="qz"><div class="qp">${ids.map((_,i)=>`<i class="${i<k?(res[i]?'d':'w'):''}"></i>`).join('')}</div>
     <div class="qc glass"><div class="deck">${esc(c.deck)} · Frage ${k+1} von ${ids.length}</div><div class="q">${red(c.q)}</div><div id="qa"></div></div>
     <div class="btns" id="qb"><button class="btn pri" id="qShow">Antwort zeigen</button></div></div>`;
-    $('qShow').onclick=()=>{$('qa').innerHTML=`<div class="a">${red(c.a)}</div>`;$('qb').innerHTML=`<button class="btn ghost" id="qNo">Nicht gewusst</button><button class="btn pri" id="qYes">Gewusst</button>`;
+    $('qShow').onclick=()=>{$('qa').innerHTML=`<div class="a">${ansHTML(c)}</div>`;$('qb').innerHTML=`<button class="btn ghost" id="qNo">Nicht gewusst</button><button class="btn pri" id="qYes">Gewusst</button>`;
       $('qNo').onclick=()=>next(false);$('qYes').onclick=()=>next(true)}};
   const next=v=>{res.push(v);if(v)ok++;k++;k<ids.length?step():fin()};
   const fin=()=>{m.quiz.res[0]=ok;const pct=ok/ids.length;const rank=Object.values(m.quiz.res).filter(s=>s>ok).length+1;

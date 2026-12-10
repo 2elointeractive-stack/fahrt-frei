@@ -51,4 +51,4 @@
 .bar4 i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent-grad);transition:width 1s cubic-bezier(.2,.9,.25,1)}
 .mem.lrn4 .tx>span{color:#a98bf2;font-weight:600}
 
-@media (prefers-reduced-motion:reduce){.l3now .ring.lrn::before{animation:none}}
+@media not all{.l3now .ring.lrn::before{animation:none}}

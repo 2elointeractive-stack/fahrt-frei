@@ -6,9 +6,10 @@
 <title>Fahrt frei – Anlagen (Vorschau)</title>
 <link rel="stylesheet" href="noto.css">
 <style>
+@supports (transition-timing-function:linear(0,1)){html:root{--spring:linear(0,.06 2%,.23 5%,.5 9.5%,.78 15%,.95 21%,1.03 27%,1.05 32%,1.04 38%,1.01 48%,.995 60%,1)}}
 :root{
   --ease-in:cubic-bezier(.2,.9,.25,1);
-  --spring:linear(0,.06 2%,.23 5%,.5 9.5%,.78 15%,.95 21%,1.03 27%,1.05 32%,1.04 38%,1.01 48%,.995 60%,1);
+  --spring:cubic-bezier(.3,1.32,.5,1);   /* linear() erst ab iOS 17.2 – echte Feder unten per @supports */
   --page:#dfe5ee;--bg:#eef2f8;--blob1:rgba(120,160,255,.42);--blob2:rgba(100,214,180,.36);--blob3:rgba(255,196,150,.34);
   --text:#15213a;--muted:rgba(21,33,58,.64);--faint:rgba(21,33,58,.42);--fg:21,33,58;
   --g-top:rgba(255,255,255,.74);--g-bot:rgba(255,255,255,.46);

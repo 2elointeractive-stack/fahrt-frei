@@ -1,7 +1,9 @@
 
 :root{
   --ease-in:cubic-bezier(.2,.9,.25,1);
-  --spring:linear(0,.06 2%,.23 5%,.5 9.5%,.78 15%,.95 21%,1.03 27%,1.05 32%,1.04 38%,1.01 48%,.995 60%,1);
+  /* Feder: linear() kennt Safari erst ab iOS 17.2 – ohne Ersatz fiel dort JEDE Bewegung mit var(--spring) weg (10.12.2026).
+     Ersatz mit leichtem Nachfedern, die echte Feder nur wo unterstützt (@supports unten) */
+  --spring:cubic-bezier(.3,1.32,.5,1);
   --page:#dfe5ee;--bg:#eef2f8;--blob1:rgba(120,160,255,.42);--blob2:rgba(100,214,180,.36);--blob3:rgba(255,196,150,.34);
   --text:#15213a;--muted:rgba(21,33,58,.64);--faint:rgba(21,33,58,.42);--fg:21,33,58;
   --g-top:rgba(255,255,255,.74);--g-bot:rgba(255,255,255,.46);
@@ -142,3 +144,5 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
 .pnum{display:flex;align-items:center;gap:8px;padding:8px 14px 12px;flex:none}
 .pnum input[type=range]{flex:1;accent-color:var(--accent)}
 .pnum span{font-size:12.5px;color:var(--muted);min-width:70px;text-align:right;font-variant-numeric:tabular-nums}
+
+@supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,.06 2%,.23 5%,.5 9.5%,.78 15%,.95 21%,1.03 27%,1.05 32%,1.04 38%,1.01 48%,.995 60%,1)}}

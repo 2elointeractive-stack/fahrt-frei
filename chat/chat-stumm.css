@@ -10,4 +10,4 @@
 /* Glocke beim Öffnen: kurzes, ruhiges Ausschwingen */
 #sh.on .mu-ic svg{animation:mu-sw .9s cubic-bezier(.2,.9,.25,1) both;transform-origin:50% 15%}
 @keyframes mu-sw{0%{transform:rotate(0)}25%{transform:rotate(-12deg)}55%{transform:rotate(7deg)}80%{transform:rotate(-3deg)}100%{transform:rotate(0)}}
-@media (prefers-reduced-motion:reduce){#sh.on .mu-ic svg{animation:none}}
+@media not all{#sh.on .mu-ic svg{animation:none}}

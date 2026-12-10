@@ -6,7 +6,12 @@ const $ = (s, r = document) => r.querySelector(s);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return document.adoptNode(t.content.firstElementChild); };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ico = (d, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Animationen wie in der Android-App IMMER an (Fehler 10.12.2026: „bei iOS fehlen die Animationen“ – viele iPhones haben
+   „Bewegung reduzieren“ an, dann schaltete die Web-App jede Bewegung ab. Android schaltet nur bei Animationsfaktor 0 ab,
+   dafür gibt es auf dem iPhone keine Entsprechung). matchMedia meldet deshalb „nicht reduzieren“, auch für ui.js, lens.js usw. */
+(() => { const mm = window.matchMedia.bind(window);
+  window.matchMedia = (q) => /prefers-reduced-motion/.test(q) ? mm('not all') : mm(q); })();
+const reduce = false;
 
 const ICON = {
   TAB: ['M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -29,6 +34,13 @@ const Store = {
   get(k, d) { try { const v = localStorage.getItem('ff.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { localStorage.setItem('ff.' + k, JSON.stringify(v)); },
 };
+/* Der Chat (bridge.js) speichert übernommene Karten und Termine direkt in den Speicher. Die App muss sie dann
+   neu einlesen – sonst überschreibt sie sie beim nächsten Speichern mit ihrer alten Liste (Fehler 10.12.: „nichts gespeichert“). */
+function syncFromStore() {
+  if (Content.base) Content.load(Content.base);   // Content/Data sind const – nicht über window. prüfen
+  const c = Store.get('cal', null); if (c) Data.cal = c;
+}
+window.syncFromStore = syncFromStore;
 
 /* ---------- Datum (Data.kt) ---------- */
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -94,18 +106,33 @@ const Content = {
      Neue mitgelieferte Karten (spätere Lernkartei) kommen dazu, gelöschte (cardsDel) bleiben weg. */
   load(base) {
     this.base = base;   // mitgelieferte Karten (zum Zurückholen)
-    const saved = Store.get('cards', null), del = new Set(Store.get('cardsDel', []));
-    let list = saved || base.map(c => Object.assign({}, c));
-    if (saved) { const have = new Set(saved.map(c => c.id).filter(Boolean)); base.forEach(c => { if (!have.has(c.id) && !del.has(c.id)) list.push(Object.assign({}, c)); }); }
-    const ren = Store.get('deckRen', {});
-    list.forEach(c => { if (!c.orig && c.id && !c.id.startsWith('own|')) c.orig = c.id.split('|')[0]; if (c.id && !c.ed && ren[c.orig]) c.deck = ren[c.orig]; });
+    const saved = Store.get('cards', null), del = new Set(Store.get('cardsDel', [])), ren = Store.get('deckRen', {}), dd = new Set(Store.get('decksDel', []));
+    let list;
+    if (!saved) list = base.map(c => Object.assign({}, c));
+    else {
+      /* Abgleich mit der Lernkartei wie Content.syncKartei (Android), Fehler 10.12.2026:
+         ungeänderte Karten bekommen den neuen Inhalt (korrigierter Wortlaut!), geänderte nur Signalbilder/Tasten/Markierung
+         (fehlen in Android-Sicherungen), aus der Kartei entfernte fallen weg. Lernstand (seen/weak) bleibt.
+         Online startet ohne Lernkartei (karten.json = []) – dann wird nichts entfernt. */
+      const ids = new Set(base.map(c => c.id)), have = new Map(saved.filter(c => c.id).map(c => [c.id, c])), merged = [];
+      const keep = saved.filter(c => !(base.length && c.id && !c.id.startsWith('own|') && !c.ed && !ids.has(c.id)));
+      base.forEach(k => { const c = have.get(k.id);
+        if (!c) { if (!del.has(k.id) && !dd.has(ren[k.deck] || k.deck)) merged.push(Object.assign({}, k, { orig: k.deck })); return; }
+        if (c.ed) Object.assign(c, { h: k.h, sig: k.sig, keys: k.keys });
+        else Object.assign(c, { deck: k.deck, kind: k.kind, q: k.q, a: k.a, h: k.h, sig: k.sig, keys: k.keys });
+        c.orig = k.deck; merged.push(c); });
+      list = merged.concat(keep.filter(c => !c.id || !ids.has(c.id)));
+    }
+    // umbenannte Module: nur Karten der Lernkartei (ein späteres eigenes Modul gleichen Namens bleibt, wie Android)
+    const bids = new Set(base.map(c => c.id));
+    list.forEach(c => { if (!c.orig && c.id && bids.has(c.id)) c.orig = c.deck; if (c.id && bids.has(c.id) && ren[c.deck]) c.deck = ren[c.deck]; });
     this.cards = list;
     this.sigWeak = Store.get('sigweak301', []);
   },
   save() { Store.set('cards', this.cards); },
   KIND: { definition: ['Definition', 'Wort für Wort'], wortlaut: ['Wortlaut', 'Genau so wiedergeben'] },
   rank(d) { const i = DECKS.indexOf(d); if (i >= 0) return i * 10; if (d === 'Modul 1' || d === 'Modul 2') return 1; return 200 + (parseInt(d.replace(/\D/g, '')) || 99); },
-  extra: () => Store.get('decksExtra', []),
+  extra: () => Store.get('decksOwn', Store.get('decksExtra', [])),
   decks() {
     const ex = this.extra(), all = [...new Set(this.cards.map(c => c.deck).concat(ex))];
     return all.sort((a, b) => { const r = (d) => { const k = this.rank(d); return k >= 200 && ex.includes(d) ? 1000 + ex.indexOf(d) : k; }; return r(a) - r(b) || a.localeCompare(b); });
@@ -116,13 +143,13 @@ const Content = {
   setAbbr(d, s) { const o = Store.get('deckAbbr', {}), v = String(s || '').trim().slice(0, 4); if (v) o[d] = v; else delete o[d]; Store.set('deckAbbr', o); },
   colIdx(d) { const o = Store.get('deckCol', {}); const i = o[d]; if (i >= 0 && i < DECK_COLS.length) return i; const k = DECKS.indexOf(d); return (k >= 0 ? k : Math.abs(javaHash(d))) % DECK_COLS.length; },
   setCol(d, i) { const o = Store.get('deckCol', {}); if (i == null) delete o[d]; else o[d] = i; Store.set('deckCol', o); },
-  addDeck(n, col) { Store.set('decksExtra', this.extra().concat(n)); this.setCol(n, col); },
+  addDeck(n, col) { Store.set('decksOwn', this.extra().concat(n)); this.setCol(n, col); },
   renameDeck(old, nw, col) {
     if (nw !== old) {
       const o = Store.get('deckRen', {}); for (const k in o) if (o[k] === old) o[k] = nw;
       if (this.cards.some(c => c.orig === old)) o[old] = nw; Store.set('deckRen', o);
       this.cards.forEach(c => { if (c.deck === old) c.deck = nw; });
-      Store.set('decksExtra', this.extra().map(x => x === old ? nw : x));
+      Store.set('decksOwn', this.extra().map(x => x === old ? nw : x));
       const a = Store.get('deckAbbr', {}); if (a[old]) { a[nw] = a[old]; delete a[old]; Store.set('deckAbbr', a); }
       this.setCol(old, null);
     }
@@ -132,9 +159,9 @@ const Content = {
     const gone = this.cards.map((c, i) => [i, c]).filter(([, c]) => c.deck === d), ex = this.extra().includes(d), col = Store.get('deckCol', {})[d];
     this.cards = this.cards.filter(c => c.deck !== d);
     const ids = gone.map(([, c]) => c.id).filter(id => id && !id.startsWith('own|'));
-    Store.set('cardsDel', [...new Set(Store.get('cardsDel', []).concat(ids))]); Store.set('decksExtra', this.extra().filter(x => x !== d)); this.save();
+    Store.set('cardsDel', [...new Set(Store.get('cardsDel', []).concat(ids))]); Store.set('decksOwn', this.extra().filter(x => x !== d)); this.save();
     return () => { gone.forEach(([i, c]) => this.cards.splice(Math.min(i, this.cards.length), 0, c));
-      Store.set('cardsDel', Store.get('cardsDel', []).filter(x => !ids.includes(x))); if (ex) Store.set('decksExtra', this.extra().concat(d)); if (col != null) this.setCol(d, col); this.save(); };
+      Store.set('cardsDel', Store.get('cardsDel', []).filter(x => !ids.includes(x))); if (ex) Store.set('decksOwn', this.extra().concat(d)); if (col != null) this.setCol(d, col); this.save(); };
   },
   deleteCard(c) {
     const i = this.cards.indexOf(c); this.cards.splice(i, 1);
@@ -238,6 +265,7 @@ const Home = {
     hero.append(t.empty ? press(h(`<button class="btn">Erste Karte anlegen</button>`), () => { Cards.openManage(); go(1); })
       : press(h(`<button class="btn">Jetzt lernen</button>`), () => { Cards.openDeck(t.deck); go(1); }));
     col.append(hero);
+    Home.key = Data.upcoming(2).map(e => e.id).join();   // Stand für den Minuten-Takt (Termin vorbei → neu zeichnen)
     Data.upcoming(2).forEach((e, i) => {
       const cd = Data.cdOn ?`<span class="cd" style="color:${kindColor(e.type)}">${Data.left(Data.daysTo(e.date))}</span>` : '';
       col.append(press(h(`<div class="next soft"><i class="bar" style="background:${kindColor(e.type)}"></i>
@@ -249,7 +277,7 @@ const Home = {
     const sw = Content.sigWeak.length;
     const tile = (i, c1, c2, title, sub, f) => press(h(`<div class="tile tinted" style="--hero-a:${c1};--hero-b:${c1}"><div class="chip" style="background:linear-gradient(180deg,${c1},${c2})">${ico(ICON.TAB[i])}</div><h4>${title}</h4><p>${sub}</p></div>`), f);
     const tiles = h(`<div class="tiles"></div>`);
-    tiles.append(tile(3, '#e88b6a', '#c9603f', 'Signale', sw > 0 ? `${sw} unsicher – üben` : 'Bilder, Begriffe, Wortlaut', () => go(3)),
+    tiles.append(tile(3, '#e88b6a', '#c9603f', 'Signale', sw > 0 ? `${sw} unsicher – üben` : 'Bilder, Begriffe, Wortlaut', () => sw > 0 ? Signals.startWeak() : go(3)),   // wie HomePage.kt: unsichere gleich üben
       tile(4, '#4fd0a6', '#1e9e78', 'Spurplan', 'Tasten und Melder', () => go(4)));
     col.append(tiles);
 
@@ -273,7 +301,7 @@ const Home = {
     box.append(mh, list); col.append(box);
 
     const mine = h(`<div class="glass" style="margin-top:10px"></div>`);
-    const nw = Store.get('recv', []).filter(r => !r.seen).length;
+    const nw = Recv.newCount();   // Merker heißt „nw“ (wie Android Recv) – mit !r.seen blieb „1 neu“ für immer stehen
     mine.append(press(h(`<div class="lrow"><div class="lead">${ico(ICON.BOX)}</div><div class="tx"><b>Meine Sachen</b><span>${Content.cards.length} Karten · Speicherstand</span></div>${nw > 0 ? `<span class="tag">${nw} neu</span>` : ''}${ico(ICON.CHEV, 'i chev')}</div>`), () => go(MINE)));
     col.append(mine);
     stagger(col);
@@ -329,6 +357,9 @@ App.pages = [Home, soon('Karten'), soon('Üben'), soon('Signale'), soon('Spurpla
 
 /* Seite neu aufbauen; top = false behält die Scroll-Stelle (wie a.rebuild(top = false)) */
 function render(i, top = true) {
+  /* Nur die aktuelle Seite zeichnen. Verzögerte Aufrufe (Umschalter nach der Linsen-Animation, Quiz-Ende …) holten sonst
+     eine andere Seite zurück in den Vordergrund, obwohl man schon weiter war (Fehler 10.12.2026: Üben blieb „hängen“). */
+  if (i !== App.cur) return;
   const pg = $('#pages'); let el = pg.querySelector(`.page[data-i="${i}"]`);
   if (!el) { el = h(`<section class="page" data-i="${i}"><div class="col"></div></section>`); pg.append(el); }
   const keep = el.scrollTop, col = el.firstChild; col.innerHTML = '';
@@ -341,7 +372,7 @@ function render(i, top = true) {
 /* Seiten 6–8 (Kalender, Suche, Meine Sachen) gehören zur Startseite: Leiste bleibt auf „Start“ */
 const HASH = ['start', 'karten', 'ueben', 'signale', 'spurplan', 'arbeitsmittel', 'kalender', 'suche', 'meine'];
 function go(i) {
-  if (i === 'chat') { ChatWeb.open(); return; }
+  if (i === 'chat') { ChatWeb.open(); askNotify(); return; }
   if (window.CalPage) CalPage.closeSel();
   App.cur = i; Tabs.select(i > 5 ? 0 : i); render(i);
   history.replaceState(null, '', '#' + HASH[i]);
@@ -390,7 +421,11 @@ const Tabs = {
 
 /* ---------- Start ---------- */
 (async function boot() {
-  const [cards, rows] = await Promise.all([fetch('data/karten.json').then(r => r.json()), fetch('data/termine.json').then(r => r.json())]);
+  const data = Promise.all([fetch('data/karten.json').then(r => r.json()), fetch('data/termine.json').then(r => r.json())]);
+  /* Erst starten, wenn ALLE Skripte geladen sind: kommen die Daten schneller (Offline-Speicher), fehlten sonst
+     themes.js/start.js … – die App blieb leer (Fehler „AppLock/Themes is not defined“, 10.12. auf Android) */
+  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
+  const [cards, rows] = await data;
   /* erst nach dem Laden: dann sind alle Skripte da (themes.js, sheet.js …) */
   Themes.update(); setInterval(() => { if (Themes.mode === 'auto' && Themes.update()) { render(App.cur, false); WebSheet.restyle(); } }, 60000);
   Content.load(cards);
@@ -409,5 +444,7 @@ const Tabs = {
     if (!Store.get('name', '')) setTimeout(() => Welcome.open(), 600);
     else setTimeout(() => { if (!Sheet.el) OpenHint.open(); }, 700);
   }));
-  setInterval(() => { if (App.cur === 0 && !document.hidden) { /* Termin vorbei → nächster rückt nach */ const k = Data.upcoming(2).map(e => e.id).join(); if (k !== Home.key) { Home.key = k; } } }, 60000);
+  setInterval(() => { if (App.cur === 0 && !document.hidden) { /* Termin vorbei → nächster rückt nach */ const k = Data.upcoming(2).map(e => e.id).join(); if (k !== Home.key) { Home.key = k;
+    // wie HomePage.refreshNext: „Als Nächstes“ neu zeichnen – aber nicht beim ersten Mal und nicht mitten in einem offenen Blatt
+    if (!Sheet.el && !WebSheet.all.some(s => s.isOpen)) render(0, false); } } }, 60000);
 })();

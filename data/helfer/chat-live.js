@@ -143,8 +143,8 @@ async function loadAll(){
   await loadReacts(ms.map(r=>r.id),true);lastFull=Date.now();await loadState();seenNow()}
 
 /* Nachrichtenliste eines Chats aus den Server-Zeilen bauen (mit Tages-Trennern, Reaktionen, Haken) */
-function buildList(c){const hid=new Set(LOC.hidden);
-  const rows=[...(RAW[c.id]||new Map()).values()].filter(r=>!hid.has(r.id)).sort((a,b)=>a.id-b.id);
+function buildList(c){const hid=new Set(LOC.hidden),clr=(LOC.chats[c.id]||{}).clr||0;
+  const rows=[...(RAW[c.id]||new Map()).values()].filter(r=>!hid.has(r.id)&&r.id>clr).sort((a,b)=>a.id-b.id);
   const L=[];let last='';
   for(const r of rows){const d=dayLabel(r.created_at);if(d!==last){L.push({d});last=d}const m=toMsg(r);if(RX[r.id])m.react=RX[r.id];L.push(m)}
   for(const m of PEND[c.id]||[])L.push(m);
@@ -291,17 +291,37 @@ profileSheet=function(u){const p=U[u];if(!p)return;const c=C.find(x=>!x.grp&&x.w
   $('pRep').onclick=()=>reportSheet(u,null)})};
 rowMenu=function(c){openSheet('<div class="prof">'+cAv(c,60)+'<b>'+esc(cName(c))+'</b></div><div class="group glass" style="margin-top:12px">'+
   row('rPin',I.pin,'',c.pinned?'Nicht mehr anheften':'Oben anheften','')+row('rRead',I.ok.replace('class="ok"',''),'u',c.unread?'Als gelesen markieren':'Als ungelesen markieren','')+
-  row('rMute',I.mute,'g',c.muted?'Ton wieder an':'Stummschalten','')+row('rArch',I.arch,'b',c.archived?'Aus dem Archiv holen':'Archivieren','Bleibt erhalten, nur aus dem Blick')+'</div>',()=>{
-  const keep=()=>{LOC.chats[c.id]={pinned:c.pinned,archived:c.archived};saveLoc()};
+  row('rMute',I.mute,'g',c.muted?'Ton wieder an':'Stummschalten','')+row('rArch',I.arch,'b',c.archived?'Aus dem Archiv holen':'Archivieren','Bleibt erhalten, nur aus dem Blick')+'</div>'+
+  '<div class="group glass" style="margin-top:12px">'+row('rDel',I.trash,'r',c.grp?'Gruppe verlassen und löschen':'Chat löschen',c.grp?'Verschwindet aus deiner Liste':'Nur bei dir · bei neuer Nachricht ist er wieder da','','danger')+'</div>',()=>{
+  const keep=()=>{LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{pinned:c.pinned,archived:c.archived});saveLoc()};
+  $('rDel').onclick=()=>delChat(c);
   $('rPin').onclick=()=>{c.pinned=!c.pinned;keep();closeSheet();renderList(false);toast(c.pinned?'Oben angeheftet':'Nicht mehr angeheftet')};
   $('rRead').onclick=()=>{closeSheet();if(c.unread)markRead(c);else c.unread=1;renderList(false);home()};
   $('rMute').onclick=()=>{closeSheet();setMute(c,!c.muted)};
   $('rArch').onclick=()=>{c.archived=!c.archived;keep();closeSheet();renderList(true);toast(c.archived?'Archiviert':'Zurück in der Liste')}})};
 
+/* ---------- Chat löschen (Wunsch 10.12.2026) ----------
+   Direkt-Chat: nur bei mir – alle Nachrichten bis jetzt werden ausgeblendet (LOC.chats[id].clr = höchste Nummer),
+   der Chat verschwindet aus der Liste und kommt mit der nächsten neuen Nachricht wieder (wie „Für mich löschen“).
+   Gruppe: verlassen (Server) – danach ist sie ohnehin weg. Kein Server-Umbau nötig. */
+const goneChat=c=>!!(LOC.chats[c.id]||{}).clr&&!c.msgs.some(m=>m.id)&&!(PEND[c.id]||[]).length;
+function delChat(c){
+  if(c.grp){confirm2('„'+cName(c)+'“ verlassen und löschen?','Die Gruppe verschwindet aus deiner Liste, du bekommst keine Nachrichten mehr daraus. Gespeicherte Karten und Termine bleiben bei dir.','Verlassen',
+    ()=>rpc('leave_group',{c:c.id}).then(async()=>{if(cur===c){cur=null;go('pList')}await regroup();toast('Gruppe gelöscht')}).catch(gfail));return}
+  confirm2('Chat mit '+cName(c)+' löschen?','Alle Nachrichten verschwinden bei dir. '+cName(c)+' behält den Verlauf. Schreibt ihr euch wieder, ist der Chat zurück.','Löschen',()=>{
+    const ids=[...(RAW[c.id]||new Map()).keys()].filter(i=>!isTmp(i));
+    LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{clr:Math.max(lastId,...ids,0),pinned:false,archived:false});c.pinned=c.archived=false;saveLoc();
+    if(c.unread)try{markRead(c)}catch(e){}
+    c.msgs=buildList(c);c.unread=0;if(cur===c){cur=null;go('pList')}renderList(false);home();toast('Chat gelöscht')})}
+/* Gelöschte Chats (ohne neue Nachricht) in keiner Liste zeigen. chat-liste.js setzt renderList erst nach dieser Datei → danach einhängen */
+(function(){const wrap=f=>{if(f.__g)return f;const w=function(){const all=C;C=all.filter(c=>!goneChat(c));try{return f.apply(this,arguments)}finally{C=all}};w.__g=1;return w};
+  const inst=()=>{renderList=wrap(renderList);fwdSheet=wrap(fwdSheet);shareSheet=wrap(shareSheet)};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inst);else setTimeout(inst)})();
+
 /* Neuer Chat: nur Leute, die freigeschaltet sind (der Server zeigt keine anderen) */
 startDm=async function(u){closeSheet();let c=C.find(x=>!x.grp&&x.with===u);
   try{if(!c){const id=await rpc('start_dm',{other:uu(u)});syncChats(await api('chats?select='+CSEL));c=chatOf(id);if(c)c.msgs=buildList(c)}
-    if(!c)return;c.archived=false;LOC.chats[c.id]={pinned:c.pinned,archived:false};saveLoc();renderList(false);openChat(c.id)}
+    if(!c)return;c.archived=false;LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{pinned:c.pinned,archived:false});saveLoc();renderList(false);openChat(c.id)}
   catch(e){toast('Chat ließ sich nicht öffnen: '+e.message)}};
 pickPerson=function(){const P=people().sort((a,b)=>name(a).localeCompare(name(b),'de'));
   openSheet('<div class="stitle">Neuer Chat</div>'+(P.length?'<div class="group glass" style="margin-top:10px">'+P.map(u=>'<button class="row" data-u="'+u+'">'+av(u,36)+'<span class="tx"><b>'+esc(name(u))+'</b>'+(U[u].msg?'<span>'+esc(U[u].msg)+'</span>':'')+'</span><span class="chev">›</span></button>').join('')+'</div>':'<div class="stext">Noch ist niemand außer dir freigeschaltet.</div>'),()=>{
