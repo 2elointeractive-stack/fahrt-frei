@@ -1,4 +1,4 @@
-/* Üben: Quiz, LEKs (aus dem Kalender) und Abschlussprüfung (ExamPage.kt, QuizPage.kt, Run.kt, Pool.kt) */
+/* Üben: gemischte Fragen aus gewählten Modulen und Bereichen; LEK-Ergebnisse (für den Kalender) (ExamPage.kt, Run.kt, Pool.kt) */
 'use strict';
 
 /* ---------- Daten, die Üben braucht (Data.kt) ---------- */
@@ -25,7 +25,7 @@ const AmData = {
   list: [], ready: fetch('data/am.json').then(r => r.json()).then(l => { AmData.list = l; setTimeout(() => { AmData.redraw(); }, 0); }).catch(() => {}),
   redraw() { try {
     if (typeof SEARCH !== 'undefined' && App.cur === SEARCH) SearchPage.fill(false);   // nur die Treffer neu (Tastatur bleibt offen)
-    else if (App.cur === 2 && Exam.tab === 0 && !Exam.run && !Quiz.run && !document.querySelector('.shwrap')) render(2, false);
+    else if (App.cur === 2 && !Exam.run && Exam.pb && Exam.pb.isConnected) Exam.fill();   // nur die Auswahl, Seite bleibt stehen
   } catch (e) { } },
   fs: (f) => f ? `${f.r} · ${f.s}` + (f.p > 0 ? ` · S. ${f.p}` : '') : '',
   toQ(m, f) { const idx = shuffle(f.a.map((_, i) => i)); return { q: f.q, o: idx.map(i => f.a[i]), r: idx.indexOf(f.r || 0), e: f.f ? 'Fundstelle: ' + this.fs(f.f) : '', ref: m.n, grp: 'Arbeitsmittel' }; },
@@ -216,125 +216,109 @@ function countUp(to, ms, f) {
   requestAnimationFrame(step);
 }
 
-/* ---------- Quiz (QuizPage.kt) ---------- */
+/* ---------- Üben (Wunsch 10.12.2026): eine Seite – Module und Kategorien wählen, die Fragen kommen gemischt ----------
+   LEK-Termine und -Ergebnisse stehen jetzt im Kalender (Eintrag öffnen → „Ergebnis eintragen“); Probeprüfung/Abschluss entfallen. */
 const Quiz = {
-  pick: 'next', mods: new Set(), count: 0, run: null,
-  picks() {
-    const nx = Data.nextLek(), done = [...new Set(Data.leks().filter(e => Data.lekDone(e)).map(e => e.n))].sort((a, b) => a - b);
-    return [
-      nx && { id: 'next', t: `Nächste LEK · Modul ${nx.n}`, s: `${Data.fmt(nx.date)} · ${Data.inDays(Data.daysTo(nx.date))}` + (Pool.modsWithCards([nx.n]).length ? '' : ' · noch keine Karten'), mods: [nx.n] },
-      done.length && { id: 'sofar', t: `Alles bisher · Modul ${done.join(', ')}`, s: 'Wiederholen, was schon dran war', mods: done },
-      { id: 'weak', t: 'Nur Unsichere', s: `${Content.cards.filter(c => c.weak).length} unsichere Karten`, mods: [], weak: true },
-      { id: 'am', t: 'Arbeitsmittel', s: `${AmData.allQuestions().length} Fragen zu Büchern, Befehlen und Vordrucken`, mods: [] },
-    ].filter(Boolean);
-  },
-  body(col) {
-    col.append(sec('Schnell auswählen', 's0')); this.pb = h(`<div></div>`); col.append(this.pb);
-    col.append(sec('Oder Module selbst wählen')); this.mf = h(`<div class="flow8"></div>`); col.append(this.mf);
-    col.append(sec('Anzahl Fragen'), Seg(['10', '20', '30'], this.count, (i) => { this.count = i; }));
-    const pc = panel(22, 'mt22'); pc.append(h(`<div class="qpts"><div class="tx"><b>Deine Punkte</b><span>+10 pro richtige Antwort, Bonus für Serien</span></div><b class="v tnum">${Data.points.toLocaleString('de-DE')}</b></div>`)); col.append(pc);
-    col.append(btn('Quiz starten', 'mt18', () => this.start()));
-    const have = Pool.modsWithCards([...Array(12)].map((_, i) => i + 1));
-    col.append(notice(have.length
-      ? `Die Fragen kommen aus deinen Karten (Lernkartei) und den Arbeitsmitteln. Karten gibt es gerade zu Modul ${have.join(', ')}. Für andere Module legst du Karten unter „Karten“ mit + an.`
-      : 'Die Fragen kommen aus deinen Karten und den Arbeitsmitteln. Du hast noch keine Karten zu den Modulen – leg sie unter „Karten“ mit + an oder lass sie dir im Chat schicken. Arbeitsmittel-Fragen gehen schon.'));
-    this.applyPick();
-  },
-  fillPicks() {
-    const box = this.pb; if (!box) return; box.innerHTML = '';
-    this.picks().forEach(p => {
-      const on = this.pick === p.id;
-      box.append(press(h(`<div class="glass qpick${on ? ' on' : ''}" style="--r:20px"><div class="tx"><b>${esc(p.t)}</b><span>${esc(p.s)}</span></div><span class="ck">${on ? '✓' : ''}</span></div>`),
-        () => { this.pick = this.pick === p.id ? null : p.id; this.applyPick(); }));
-    });
-  },
-  applyPick() {
-    const p = this.picks().find(x => x.id === this.pick);
-    if (!p && this.pick) this.pick = null;
-    if (p) { this.mods = new Set(p.mods); }
-    this.fillPicks(); this.fillMods();
-  },
-  fillMods() {
-    const f = this.mf; if (!f) return; f.innerHTML = '';
-    for (let i = 1; i <= 12; i++) f.append(chip('Modul ' + i, this.mods.has(i), () => { if (this.mods.has(i)) this.mods.delete(i); else this.mods.add(i); this.pick = null; this.fillPicks(); this.fillMods(); }));
-  },
-  start() {
-    const weak = this.pick === 'weak', am = this.pick === 'am';
-    if (!weak && !am && !this.mods.size) return toast('Wähle mindestens ein Modul');
-    const n = [10, 20, 30][this.count];
-    const set = weak ? this.weakSet() : am ? shuffle(AmData.allQuestions()) : Pool.forMods([...this.mods], n);
-    if (!set.length) return toast(weak ? 'Gerade ist nichts unsicher – stark!' : am ? 'Die Arbeitsmittel laden noch – gleich nochmal versuchen' : `Zu Modul ${[...this.mods].sort((a, b) => a - b).join(', ')} gibt es noch keine Karten. Leg sie unter „Karten“ mit + an.`);
-    if (set.length < n && !weak) toast(`Es gibt ${set.length} passende Fragen – alle sind dabei`);
-    this.run = new Runner(set.slice(0, n), 'Quiz', () => { this.run = null; render(2); });
-    render(2);
-  },
+  run: null,   // ältere Stellen fragen Quiz.run ab – läuft jetzt alles über Exam.run
   /* Nur Unsichere: die unsicheren Karten als Fragen (Wortlaut/Definition und lange Antworten zum Eintippen) */
   weakSet() {
     return shuffle(Content.cards.filter(c => c.weak).map(c => Pool.fromCard(c) || (plain(c.a).trim() ? { q: 'Schreib die Antwort aus dem Kopf: ' + plain(c.q), wl: plain(c.a).trim(), ex: c.ex, mn: c.mn, ref: c.ref, grp: c.deck } : null)).filter(Boolean));
   },
 };
 
-/* ---------- Üben (ExamPage.kt) ---------- */
 const Exam = {
-  tab: -1, lekSel: null, run: null,
+  SRC: [['sig', 'Signale'], ['tm', 'Tasten & Melder'], ['am', 'Arbeitsmittel']],
+  sel: new Set(Store.get('uebenSel', [])), count: Store.get('uebenN', 0), pick: null, run: null,
+  saveSel() { Store.set('uebenSel', [...this.sel]); },
+  label(k) { return (this.SRC.find(s => s[0] === k) || [k, k])[1]; },
+  /* Fragen je Bereich: Karteikarten eines Moduls/Stapels oder Lerninhalte der App */
+  qs(k, n) {
+    if (k === 'sig') return Signals.questions(n);
+    if (k === 'tm') return shuffle(Spurplan.questions(n * 2)).slice(0, n);
+    if (k === 'am') return shuffle(AmData.allQuestions());
+    return shuffle(Content.cards.filter(c => c.deck === k)).map(c => Pool.fromCard(c)).filter(Boolean);
+  },
+  picks() {
+    const nx = Data.nextLek(), done = [...new Set(Data.leks().filter(e => Data.lekDone(e)).map(e => Pool.deckOf(e.n)))].filter(d => Content.cards.some(c => c.deck === d));
+    const nw = Content.cards.filter(c => c.weak).length + Content.sigWeak.length;
+    return [
+      nx && { id: 'next', t: `Für LEK ${nx.n}`, s: `${Pool.deckOf(nx.n)} · ${Data.fmt(nx.date)} · ${Data.inDays(Data.daysTo(nx.date))}` + (Content.cards.some(c => c.deck === Pool.deckOf(nx.n)) ? '' : ' · noch keine Karten'), keys: [Pool.deckOf(nx.n)] },
+      done.length && { id: 'sofar', t: 'Alles bisher', s: done.join(', '), keys: done },
+      { id: 'weak', t: 'Nur Unsichere', s: nw ? `${nw} Karten und Signale, die noch nicht sitzen` : 'Gerade sitzt alles', keys: [] },
+    ].filter(Boolean);
+  },
+  /* Von außen (Startseite, Kalender, Erinnerung): Modul der LEK vorauswählen */
+  forLek(l) { this.stop(); this.sel = new Set([Pool.deckOf(l.n)]); this.pick = null; this.saveSel(); },
+  stop() { if (this.run) { clearInterval(this.run.timer); this.run = null; } },
+
   build(col) {
-    if (Quiz.run) return Quiz.run.build(col);
     if (this.run) return this.run.build(col);
     Help.ctx = null;
-    const nx = Data.nextLek(); if (this.tab < 0) this.tab = nx ? 1 : 0;
-    col.append(titleRow('Üben'));
-    const seg = Seg(['Quiz', 'LEKs', 'Abschluss'], this.tab, (i) => { this.tab = i; render(2, false); }); seg.classList.add('mb14'); col.append(seg);
-    if (this.tab === 0) Quiz.body(col); else if (this.tab === 1) this.leks(col, nx); else this.final(col);
+    col.append(titleRow('Üben'), h(`<p class="ubsub">Wähle aus, was drankommen soll – die Fragen kommen gemischt.</p>`));
+    col.append(sec('Schnell auswählen', 's0'));
+    this.pb = h(`<div></div>`); col.append(this.pb);
+    col.append(sec('Module'));
+    this.mf = h(`<div class="flow8"></div>`); col.append(this.mf);
+    col.append(sec('Aus der App'));
+    this.af = h(`<div class="flow8"></div>`); col.append(this.af);
+    col.append(sec('Anzahl Fragen'), Seg(['10', '20', '30'], this.count, (i) => { this.count = i; Store.set('uebenN', i); }));
+    const pc = panel(22, 'mt22'); pc.append(h(`<div class="qpts"><div class="tx"><b>Deine Punkte</b><span>+10 pro richtige Antwort, Bonus für Serien</span></div><b class="v tnum">${Data.points.toLocaleString('de-DE')}</b></div>`)); col.append(pc);
+    this.go = btn('Los geht’s', 'mt18', () => this.start()); col.append(this.go);
+    col.append(notice('Alle Fragen kommen aus deinen Karteikarten und den Lerninhalten der App (Signale, Tasten & Melder, Arbeitsmittel) – nichts wird erfunden. LEK-Termine und Ergebnisse stehen im Kalender.'));
+    this.fill();
     stagger(col);
   },
+  /* Auswahl neu zeichnen, ohne die Seite neu aufzubauen (kein Springen, Animationen der Chips bleiben ruhig) */
+  fill() {
+    const ps = this.picks();
+    if (this.pick && !ps.some(p => p.id === this.pick)) this.pick = null;
+    this.pb.innerHTML = '';
+    ps.forEach(p => { const on = this.pick === p.id;
+      this.pb.append(press(h(`<div class="glass qpick${on ? ' on' : ''}" style="--r:20px"><div class="tx"><b>${esc(p.t)}</b><span>${esc(p.s)}</span></div><span class="ck">${on ? '✓' : ''}</span></div>`), () => {
+        if (this.pick === p.id) { this.pick = null; this.sel.clear(); } else { this.pick = p.id; this.sel = new Set(p.keys); }
+        this.saveSel(); this.fill(); })); });
+    const decks = Content.decks();
+    this.mf.innerHTML = '';
+    if (decks.length) decks.forEach(d => this.mf.append(chip(d, this.sel.has(d), () => this.toggle(d))));
+    else this.mf.append(h(`<p class="ubsub" style="margin:0">Noch keine Karteikarten – leg unter „Karten“ welche an oder lass sie dir im Chat schicken.</p>`));
+    this.af.innerHTML = '';
+    this.SRC.forEach(([k, t]) => this.af.append(chip(t, this.sel.has(k), () => this.toggle(k))));
+    const n = this.sel.size;
+    this.go.textContent = this.pick === 'weak' ? 'Los geht’s · Unsichere' : n === 1 ? `Los geht’s · ${this.label([...this.sel][0])}` : n > 1 ? `Los geht’s · ${n} Bereiche gemischt` : 'Los geht’s';
+  },
+  toggle(k) { if (this.sel.has(k)) this.sel.delete(k); else this.sel.add(k); this.pick = null; this.saveSel(); this.fill(); },
+
+  start() {
+    const n = [10, 20, 30][this.count], weak = this.pick === 'weak';
+    let set;
+    if (weak) set = shuffle(Quiz.weakSet().concat(Signals.questions(Math.min(n, Content.sigWeak.length * 2), true))).slice(0, n);
+    else {
+      if (!this.sel.size) return toast('Wähle mindestens ein Modul oder einen Bereich');
+      // gleichmäßig aus allen gewählten Bereichen nehmen, dann mischen
+      const lists = [...this.sel].map(k => this.qs(k, n)), out = [];
+      for (let i = 0; out.length < n && lists.some(l => l.length); i++) { const l = lists[i % lists.length]; if (l.length) out.push(l.shift()); }
+      set = shuffle(out);
+    }
+    if (!set.length) {
+      if (weak) return toast('Gerade ist nichts unsicher – stark!');
+      if ([...this.sel].includes('am') && !AmData.list.length) return toast('Die Arbeitsmittel laden noch – gleich nochmal versuchen');
+      return toast('Dazu gibt es noch keine Fragen. Leg Karten unter „Karten“ mit + an.');
+    }
+    if (set.length < n) toast(`Es gibt ${set.length} passende Fragen – alle sind dabei`);
+    this.run = new Runner(set, 'Üben', () => { this.run = null; render(2); });
+    render(2);
+  },
+
   badge: (text, c) => `<span class="rbadge" style="--c:var(--${c})">${text}</span>`,
   resBadge(r, long) {
     if (!r) return this.badge(long ? 'geschrieben' : '✓', 'muted');
     if (r.ok) return this.badge('✓' + (long ? ' bestanden' : '') + (r.pts && r.max ? ` ${esc(r.pts)}/${esc(r.max)}` : ''), 'green');
     return this.badge('✕' + (long ? ' nicht bestanden' : ''), 'red');
   },
-  cdB(e) { return e.cd && Data.cdOn && !Data.isOver(e) ? cdBadge(Data.daysTo(e.date)) : ''; },
-
-  leks(col, nx) {
-    const all = Data.leks();
-    // Auswahl über die Kennung halten (nach neu eingelesenem Kalender ist es ein neues Objekt)
-    let l = (this.lekSel && all.find(e => e.id === this.lekSel.id)) || nx || all[all.length - 1] || null; this.lekSel = l;
-    if (!l) { const e = panel(24, 'center'); e.append(h(`<div class="muted15">Keine LEK im Kalender.</div>`), btn('LEK eintragen', 'ghost auto mt12', () => openEntry(null, Data.todayIso(), { type: 'lek' }))); col.append(e); return; }
-    const dn = Data.lekDone(l), p = Content.modPct(l.n), tp = Data.lekTopic(l), r = l.res;
-    const hero = panel(24);
-    hero.append(h(`<div class="lkh"><span>${nx && l.id === nx.id ? 'Nächste LEK' : 'LEK'}</span>${dn ? this.resBadge(r, true) : this.cdB(l)}</div>`),
-      h(`<div class="lkn">LEK ${l.n}</div>`));
-    if (tp) hero.append(h(`<div class="lkt">${esc(tp)}</div>`));
-    hero.append(h(`<div class="lkd">Modul ${l.n} · ${Data.fmt(l.date)}${l.time ? ` · ${l.time} Uhr` : ''}</div>`));
-    if (dn) { const m = mrow(r ? 'Ergebnis ändern' : 'Ergebnis eintragen', esc(r ? resText(r) : 'Bestanden? Wie viele Punkte?'), () => this.result(l)); m.classList.add('mt14'); hero.append(m); }
-    else hero.append(h(`<div class="lkp"><span>Vorbereitung Modul ${l.n}</span><b>${p} %</b></div>`), h(`<div class="pbar lkbar"><i style="width:${p}%;background:var(--green)"></i></div>`),
-      h(`<div class="lkm">Meist 12–22 Fragen: Ankreuzen und Lückentext, selten selbst schreiben.</div>`));
-    hero.append(btn('Probe-LEK ' + (dn ? 'wiederholen' : 'starten'), (dn ? 'ghost ' : '') + 'mt14', () => {
-      const qs = Pool.forMods([l.n], 18);
-      if (!qs.length) return toast(`Zu Modul ${l.n} gibt es noch keine Karten. Leg sie unter „Karten“ mit + an.`);
-      this.run = new Runner(qs, 'Probe-LEK ' + l.n, () => { this.run = null; render(2); });
-      this.run.endNote = `${qs.length} Fragen aus deinen Karten zu ${Pool.deckOf(l.n)}` + (qs.length < 12 ? ' – die echte LEK hat meist 12–22.' : '.');
-      render(2);
-    }), btn(`Karten zu Modul ${l.n} lernen`, 'ghost mt10', () => { Cards.openDeck('Modul ' + l.n); go(1); }));
-    const tc = mrow('Termin & Countdown', 'Countdown ' + (l.cd ? 'an' : 'aus'), () => openEntry(l, l.date)); tc.classList.add('mt10'); hero.append(tc);
-    col.append(hero);
-    // Verlauf: wie viele geschrieben, wie viele bestanden
-    const done = all.filter(e => Data.lekDone(e)), ok = done.filter(e => e.res && e.res.ok).length, bad = done.filter(e => e.res && !e.res.ok).length;
-    col.append(sec('Alle LEKs'));
-    if (all.length) col.append(h(`<div class="lksum"><b>${done.length}</b> von ${all.length} geschrieben${ok ? ` · <span class="g">${ok} bestanden</span>` : ''}${bad ? ` · <span class="r">${bad} nicht bestanden</span>` : ''}${done.length - ok - bad > 0 ? ` · ${done.length - ok - bad} ohne Ergebnis` : ''}</div>`));
-    const order = all.filter(e => !Data.lekDone(e)).concat(done.slice().reverse());   // anstehende zuerst, geschriebene danach (neueste oben)
-    order.forEach(x => {
-      const dd = Data.lekDone(x), t = Data.lekTopic(x), sel = x.id === l.id;
-      col.append(press(h(`<div class="${sel ? 'lkrow sel' : 'glass lkrow'}${dd && !sel ? ' dim' : ''}" style="--r:20px"><span class="lkb">LEK<br>${x.n}</span>
-        <div class="tx"><b>LEK ${x.n}</b>${t ? `<span class="one">${esc(t)}</span>` : ''}<span>${Data.fmt(x.date)}</span></div>${dd ? this.resBadge(x.res, false) : this.cdB(x)}</div>`),
-        () => { this.lekSel = x; render(2, false); }));
-    });
-    if (!all.length) col.append(emptyCard('Keine LEKs im Kalender.'));
-  },
-
-  /* Ergebnis einer geschriebenen LEK */
+  /* Ergebnis einer geschriebenen LEK (aus dem Kalender-Eintrag) */
   result(ev) {
     const r = ev.res; let ok = r ? r.ok : true;
+    const after = (msg) => { Data.saveCal(); Sheet.close(); refreshDates(); if (App.cur === CAL) CalPage.show(ev.date, false); toast(msg); };
     Sheet.open((col) => {
       col.append(h(`<div class="shh">Ergebnis LEK ${ev.n}</div>`), labeled('Ergebnis', Seg(['Bestanden', 'Nicht bestanden'], ok ? 0 : 1, (i) => { ok = i === 0; })));
       const pts = field('z. B. 42', r ? r.pts : ''), max = field('z. B. 50', r ? r.max : ''); pts.inputMode = max.inputMode = 'decimal';
@@ -347,48 +331,11 @@ const Exam = {
         // über die Kennung neu suchen: wurde der Kalender inzwischen neu eingelesen (Chat-Übernahme), ginge es am alten Objekt verloren
         const t = Data.cal.find(x => x.id === ev.id) || ev;
         t.res = { ok, pts: pts.value.trim(), max: max.value.trim(), note: note.value.trim() };
-        Data.saveCal(); Sheet.close(); render(2, false); toast('Ergebnis gespeichert');
+        after('Ergebnis gespeichert');
       }));
-      if (r) col.append(btn('Ergebnis entfernen', 'link', () => { const t = Data.cal.find(x => x.id === ev.id) || ev; delete t.res; Data.saveCal(); Sheet.close(); render(2, false); toast('Ergebnis entfernt'); }));
+      if (r) col.append(btn('Ergebnis entfernen', 'link', () => { const t = Data.cal.find(x => x.id === ev.id) || ev; delete t.res; after('Ergebnis entfernt'); }));
     });
   },
-
-  final(col) {
-    const examCard = (sub, label, body) => {
-      const ev = Data.finalOf(sub), c = panel(24);
-      c.append(h(`<div class="exh"><div class="tx"><span>${label}</span><b>${ev ? Data.fmt(ev.date) : 'Kein Termin eingetragen'}</b></div>${ev && ev.cd && Data.cdOn && !Data.isOver(ev) ? cdBadge(Data.daysTo(ev.date), 7) : ''}</div>`));
-      const ch = chip(ev ? 'Termin und Countdown ändern' : 'Termin eintragen', false, () => ev ? openEntry(ev, ev.date) : openEntry(null, Data.todayIso(), { type: 'ex', sub })); ch.classList.add('mt10');
-      c.append(h(`<div></div>`)); c.lastChild.append(ch); body(c); return c;
-    };
-    col.append(examCard('written', 'Schriftliche Prüfung', (c) => {
-      c.append(h(`<div class="parts">${[['1', 'Ankreuzen', ''], ['2', 'Texte schreiben', 'Definitionen u. a.'], ['3', 'Regelbetrieb- / Störfall-Aufgabe', 'Schritt für Schritt – größte Aufgabe']]
-        .map(([n, t, s]) => `<div class="part"><span class="pn">${n}</span><div><b>${t}</b>${s ? `<span>${s}</span>` : ''}</div></div>`).join('')}</div>`),
-      h(`<div class="lkm">Probeprüfung: 24 Fragen zum Ankreuzen (Karten aller Module und Arbeitsmittel) und 4 Definitionen zum Schreiben. Zeitlimit 45 Minuten – das ist eine Übungszeit, nicht die echte Prüfungszeit.</div>`),
-      btn('Probeprüfung starten', 'mt12', () => this.startExam()));
-    }));
-    const o = examCard('oral', 'Mündliche Prüfung', (c) => c.append(h(`<div class="lkm mt8">Üben mit Karten: Frage lesen, laut beantworten, dann umdrehen.</div>`)));
-    o.classList.add('mt14'); col.append(o);
-    col.append(sec('Bisherige Probeprüfungen'));
-    const pr = Data.probes;
-    if (!pr.length) col.append(emptyCard('Noch keine Probeprüfung. Dein Verlauf erscheint hier.'));
-    else { const c = panel(22), last = pr[pr.length - 1]; c.append(probeChart(pr.slice(-8).map(x => x[1])), h(`<div class="hist-l">Letzte: ${last[1]} % am ${Data.fmt(last[0])} · ${pr.length} insgesamt · 60 % = Übungsgrenze in der App</div>`)); col.append(c); }
-  },
-  startExam() {
-    const qs = Pool.exam(AmData.allQuestions());
-    if (!qs.length) return toast('Noch keine Fragen vorhanden');
-    this.run = new Runner(qs, 'Probeprüfung', () => { this.run = null; render(2); });
-    this.run.limitSec = 45 * 60; this.run.endNote = 'Ergebnis ist gespeichert und erscheint unter „Bisherige Probeprüfungen“.';
-    this.run.onDone = (ok, n, grp) => {
-      const pct = Math.round(ok * 100 / n); Data.probes = Data.probes.concat([[Data.todayIso(), pct]]);
-      // Stärkstes und schwächstes Thema (nur Themen mit mindestens 3 Fragen)
-      const rated = Object.entries(grp).filter(([, v]) => v[1] >= 3).map(([k, v]) => [k, Math.floor(v[0] * 100 / v[1])]);
-      const best = rated.length ? rated.reduce((a, b) => b[1] > a[1] ? b : a)[0] : null, worst = rated.length ? rated.reduce((a, b) => b[1] < a[1] ? b : a)[0] : null;
-      Celebrate.show(pct, best, worst);
-    };
-    render(2);
-  },
-  /* Von außen: 0 Quiz, 1 LEKs, 2 Abschluss zeigen; ein laufender Ablauf wird beendet */
-  showTab(t) { this.tab = t; if (this.run || Quiz.run) { clearInterval((this.run || Quiz.run).timer); this.run = null; Quiz.run = null; } },
 };
 Content.modPct = (m) => Content.pct(Content.modCards(m));
 

@@ -44,6 +44,7 @@ const WebSheet = (() => {
     hide(now) {
       if (!this.box || !this.isOpen || this.locked) return;
       this.isOpen = false; this.shown(false);
+      if (this === ChatWeb) Tabs.select(App.cur);   // Chat zu: Linse unten zurück zur offenen Seite
       try { this.win.document.activeElement && this.win.document.activeElement.blur(); } catch (e) {}
       if (WebSheet.dirty) { WebSheet.dirty = false; syncFromStore(); setTimeout(() => render(App.cur, false), 380); }
       if (now) { this.box.hidden = true; this.paint(1); } else this.slide(false);
@@ -166,9 +167,9 @@ async function pushSetup() {
 Object.assign(window, { chatBanner, pushSetup });
 addEventListener('load', () => setTimeout(pushSetup, 2500));
 
-/* Ungelesene Nachrichten: Zahl an der Sprechblase auf der Startseite */
+/* Ungelesene Nachrichten: Zahl am Reiter „Chat“ unten */
 function onUnread(n) {
-  document.querySelectorAll('.ibtn[data-chat]').forEach(b => {
+  document.querySelectorAll('[data-chat]').forEach(b => {
     let s = b.querySelector('.badge'); if (n > 0) { if (!s) { s = h(`<span class="badge"></span>`); b.append(s); } s.textContent = n > 99 ? '99+' : n; } else if (s) s.remove();
   });
 }

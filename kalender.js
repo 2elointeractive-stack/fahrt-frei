@@ -308,7 +308,8 @@ const CalPage = {
     const [txt, col] = e.type === 'lek' ? [`LEK<br>${e.n}`, 'accent'] : e.type === 'ex' ? ['Prü-<br>fung', 'red'] : [String(dOf(e.date).getDate()), 'green'];
     const r = h(`<div class="glass calev" style="--r:18px"><span class="nb${e.type === 'own' ? ' big' : ''}" style="color:var(--${col});background:rgba(255,255,255,.08);background:color-mix(in srgb,var(--${col}) 13%,transparent)">${txt}</span>
       <div class="tx"><b>${esc(Data.headOf(e))}</b>${sub ? `<span>${esc(sub)}</span>` : ''}<span>${Data.fmt(e.date)}${e.time ? ' · ' + esc(Data.timeRange(e)) : ''}</span></div></div>`);
-    if (e.cd && Data.cdOn) { const bb = badgeEl(d); bb.classList.add('mt6'); r.querySelector('.tx').append(bb); }
+    if (e.type === 'lek' && Data.lekDone(e)) r.querySelector('.tx').append(h(`<div class="mt6">${Exam.resBadge(e.res, true)}</div>`));   // Ergebnis steht jetzt hier (nicht mehr unter „Üben“)
+    else if (e.cd && Data.cdOn) { const bb = badgeEl(d); bb.classList.add('mt6'); r.querySelector('.tx').append(bb); }
     return press(r, onTap);
   },
 };
@@ -327,6 +328,15 @@ const EntrySheet = {
     let rem = Math.max(0, REMS.indexOf(e ? e.rem : Data.remDef)), lastAuto = '';
     Sheet.open((col) => {
       col.append(h(`<h2 class="shh">${e ? 'Eintrag bearbeiten' : 'Neuer Eintrag'}</h2>`));
+      // geschriebene LEK: Ergebnis eintragen (früher unter „Üben → LEKs“)
+      if (e && e.type === 'lek' && Data.lekDone(e)) {
+        const r = Data.cal.find(x => x.id === e.id) || e;
+        const m = mrow(r.res ? 'Ergebnis ändern' : 'Ergebnis eintragen', `${Exam.resBadge(r.res, true)} ${esc(r.res ? resText(r.res) : 'Bestanden? Wie viele Punkte?')}`, () => { Sheet.close(); setTimeout(() => Exam.result(r), 330); });
+        m.classList.add('mb14'); col.append(m);
+      } else if (e && e.type === 'lek') {
+        const m = mrow(`Für LEK ${e.n} üben`, `Fragen aus ${esc(Pool.deckOf(e.n))} – gemischt`, () => { Sheet.close(); Exam.forLek(e); go(2); });
+        m.classList.add('mb14'); col.append(m);
+      }
       const name = field('z. B. Lerngruppe, Praxistag, Arzttermin', e ? e.title : '');
       const auto = () => T[type] === 'lek' ? `LEK ${mod} · Modul ${mod}` : T[type] === 'ex' ? (Data.EX_T[EX[ex]] || 'Prüfung') : '';
       /* Titel-Vorschlag für LEK / Prüfung – ein eigener Titel bleibt erhalten */

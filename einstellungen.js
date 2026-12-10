@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.16.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.17.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -135,7 +135,7 @@ const OpenHint = {
       if (Data.cdOn && l && l.cd) facts.append(fact(dl, `Tage bis LEK ${l.n}`));
       if (Data.cdOn && w && w.cd && dw >= 0) facts.append(fact(dw, 'Tage bis Prüfung'));
       col.append(facts);
-      col.append(btn(toExam ? `Für LEK ${l.n} üben` : none ? 'Erste Karte anlegen' : 'Los geht’s', 'mt16', () => { Sheet.close(); if (toExam) { Exam.lekSel = l; Exam.showTab(1); go(2); } else if (none) { Cards.openManage(); go(1); } else go(1); }),
+      col.append(btn(toExam ? `Für LEK ${l.n} üben` : none ? 'Erste Karte anlegen' : 'Los geht’s', 'mt16', () => { Sheet.close(); if (toExam) { Exam.forLek(l); go(2); } else if (none) { Cards.openManage(); go(1); } else go(1); }),
         btn('Später', 'ghost', () => Sheet.close()), h(`<p class="lfoot">Diesen Hinweis kannst du in den Einstellungen ausschalten.</p>`));
     });
   },

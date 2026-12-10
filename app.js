@@ -27,7 +27,11 @@ const ICON = {
   BOX: 'M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8M12 12v8',
   MODS: 'M5 6.5h14M5 12h14M5 17.5h9',
 };
-const TABS = ['Start', 'Karten', 'Üben', 'Signale', 'Spurplan', 'Arbeitsmittel'];
+/* Leiste unten (10.12.2026): „Wissen“ = Signale, Spurplan, Arbeitsmittel (Seiten 3–5, Umschalter oben); „Chat“ öffnet den Chat */
+ICON.BOOK = 'M12 6.5C10.3 5 7.8 4.5 4 4.5v13c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-13c-3.8 0-6.3.5-8 2zM12 6.5v13';
+const TABS = ['Start', 'Karten', 'Üben', 'Wissen', 'Chat'];
+const TAB_ICO = () => [ICON.TAB[0], ICON.TAB[1], ICON.TAB[2], ICON.BOOK, ICON.CHAT];
+const WISSEN = ['Signale', 'Spurplan', 'Arbeitsmittel'];
 
 /* ---------- Speicher (wie SharedPreferences „fahrtfrei“ der Android-App) ---------- */
 const Store = {
@@ -252,9 +256,7 @@ const Home = {
     const hr = new Date().getHours(), nm = this.name();
     const hello = (nm ? `Hey ${nm}` : hr < 11 ? 'Guten Morgen' : hr < 17 ? 'Hallo' : 'Guten Abend') + ' 👋';
     const head = h(`<div class="head"><div class="t"><div class="hello">${esc(hello)}</div><div class="title">Fahrt frei</div></div></div>`);
-    const un = Store.get('unread', 0);
-    head.append(press(h(`<button class="ibtn glass" data-chat aria-label="Chat und Lerngruppen">${ico(ICON.CHAT)}${un > 0 ? `<span class="badge">${un > 99 ? '99+' : un}</span>` : ''}</button>`), () => go('chat')),
-      press(h(`<button class="ibtn glass" aria-label="Einstellungen">${ico(ICON.GEAR)}</button>`), () => SettingsSheet.open()));
+    head.append(press(h(`<button class="ibtn glass" aria-label="Einstellungen">${ico(ICON.GEAR)}</button>`), () => SettingsSheet.open()));
     col.append(head);
     col.append(press(h(`<div class="search">${ico(ICON.SEARCH)}<span>Alles durchsuchen …</span></div>`), () => { SearchPage.reset(); go(SEARCH); }));
 
@@ -346,12 +348,8 @@ const Home = {
     });
     if (day.length > 4) box.append(press(h(`<div class="ev"><span class="tm"></span><span class="tx" style="color:var(--muted)">+ ${day.length - 4} weitere</span></div>`), () => this.openInCal(this.wSel)));
   },
-  /* Von der Startseite: LEK / Prüfung → Prüfungsseite, sonst Termin im Kalender öffnen */
-  openEvent(e) {
-    if (e.type === 'lek') { Exam.lekSel = e; Exam.showTab(1); go(2); }
-    else if (e.type === 'ex') { Exam.showTab(2); go(2); }
-    else this.openInCal(e.date, e);
-  },
+  /* Von der Startseite: Termin (auch LEK/Prüfung) im Kalender öffnen – dort stehen Countdown und Ergebnis */
+  openEvent(e) { this.openInCal(e.date, e); },
   openInCal(day, e) { CalPage.show(day, true); go(CAL); if (e) setTimeout(() => EntrySheet.open(e, day), 350); },
 };
 
@@ -369,9 +367,21 @@ function render(i, top = true) {
   const keep = el.scrollTop, col = el.firstChild; col.innerHTML = '';
   Help.ctx = null; if (window.Nudge) Nudge.open = false;   // die Seite setzt beides selbst, wenn eine Frage offen ist
   App.pages[i].build(col);
+  wissenSeg(i, col);
   if (!top) col.querySelectorAll('.in').forEach(c => { c.classList.remove('in'); });
   pg.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p === el));
   el.scrollTop = top ? 0 : keep;
+}
+/* „Wissen“: über den Übersichten von Signale, Spurplan und Arbeitsmittel der Umschalter (gleiche Gel-Linse wie überall);
+   in einem geöffneten Eintrag oder Quiz nicht – dort gibt es „Zurück“ */
+function wissenSeg(i, col) {
+  if (i < 3 || i > 5) return;
+  const home = i === 3 ? Signals.view === 'home' && !Signals.run : i === 4 ? Spurplan.view === 'home' && !Spurplan.run : !AmPage.sel && !AmPage.run;
+  if (!home) return;
+  const s = Seg(WISSEN, i - 3, (k) => go(3 + k)); s.classList.add('mb14');
+  const t = col.querySelector('.thead');
+  if (t) { t.querySelector('h1').textContent = 'Wissen'; t.after(s); } else col.prepend(s);
+  if (s.previousElementSibling && s.previousElementSibling.classList.contains('in')) { s.classList.add('in'); s.style.animationDelay = '45ms'; }
 }
 /* Seiten 6–8 (Kalender, Suche, Meine Sachen) gehören zur Startseite: Leiste bleibt auf „Start“ */
 const HASH = ['start', 'karten', 'ueben', 'signale', 'spurplan', 'arbeitsmittel', 'kalender', 'suche', 'meine'];
@@ -388,7 +398,7 @@ App.back = function () {
   const busy = Signals.run || AmPage.run || Spurplan.busy;
   if (App.fromSearch && App.cur !== SEARCH && !busy) {   // aus einem Suchtreffer zurück zu den Ergebnissen (Suchwort bleibt)
     App.fromSearch = false; Signals.toHome(); Spurplan.toHome(); AmPage.open(null);
-    App.cur = SEARCH; Tabs.select(0); render(SEARCH); return true; }
+    App.cur = SEARCH; Tabs.select(SEARCH); render(SEARCH); return true; }
   if (App.cur === 3 && Signals.view !== 'home' && !Signals.run) { Signals.view = 'home'; render(3); return true; }
   if (App.cur === 4 && !Spurplan.busy && Spurplan.view !== 'home') { Spurplan.back(); return true; }
   if (App.cur === 5 && AmPage.sel && !AmPage.run) { AmPage.open(null); render(5); return true; }
@@ -403,10 +413,11 @@ addEventListener('popstate', () => {
   if (App.back()) { if (!(history.state && history.state.g)) history.pushState({ g: 1 }, '', '#' + HASH[App.cur]); } else history.back();
 });
 function go(i) {
-  if (i === 'chat') { ChatWeb.open(); askNotify(); return; }
+  if (i === 'chat') { ChatWeb.open(); askNotify(); Tabs.select('chat'); return; }
+  if (i >= 3 && i <= 5) Store.set('wissenLast', i);   // „Wissen“ öffnet beim nächsten Mal wieder diesen Bereich
   if (window.CalPage) CalPage.closeSel();
   if (i === 0 || i === SEARCH) App.fromSearch = false;
-  App.cur = i; Tabs.select(i > 5 ? 0 : i); render(i);
+  App.cur = i; Tabs.select(i); render(i);
   // Adresse mitführen; fehlt der Puffer für die Zurück-Geste (Start oder nach Zurück ganz vorn), neu anlegen
   if (history.state && history.state.g) history.replaceState(history.state, '', '#' + HASH[i]); else history.pushState({ g: 1 }, '', '#' + HASH[i]);
 }
@@ -416,7 +427,8 @@ const Tabs = {
   x: 0, w: 0, tabs: [],
   init() {
     const bar = $('#tabs .bar'); this.bar = bar; this.lens = $('#lens');
-    TABS.forEach((t, i) => { const b = h(`<button class="tab" aria-label="${t}">${ico(ICON.TAB[i])}<span>${t}</span></button>`); bar.append(b); this.tabs.push(b); });
+    TABS.forEach((t, i) => { const b = h(`<button class="tab" aria-label="${t}"${i === 4 ? ' data-chat' : ''}>${ico(TAB_ICO()[i])}<span>${t}</span></button>`); bar.append(b); this.tabs.push(b); });
+    onUnread(Store.get('unread', 0));
     this.layout(); addEventListener('resize', () => { this.layout(); this.jump(App.cur); });
     let drag = false, x0 = 0, moved = false, stopS = () => {};
     const at = (cx) => { const r = bar.getBoundingClientRect(), x = cx - r.left; let k = this.L.length - 1;
@@ -424,29 +436,34 @@ const Tabs = {
     bar.addEventListener('pointerdown', (e) => { drag = true; moved = false; x0 = e.clientX; bar.setPointerCapture(e.pointerId); this.stop && this.stop();
       stopS(); stopS = spring(() => this.s || 1, (v) => { this.s = v; this.paint(); }, 1.1, { k: 700, d: 30 }); });
     bar.addEventListener('pointermove', (e) => { if (!drag) return; if (Math.abs(e.clientX - x0) > 6) moved = true; if (!moved) return;
-      const r = bar.getBoundingClientRect(), i = at(e.clientX); this.x = Math.max(this.L[0], Math.min(this.L[5] + this.W[5] - this.w, e.clientX - r.left - this.w / 2)); this.hover(i); this.paint(); });
+      const r = bar.getBoundingClientRect(), i = at(e.clientX); this.x = Math.max(this.L[0], Math.min(this.L[this.L.length - 1] + this.W[this.W.length - 1] - this.w, e.clientX - r.left - this.w / 2)); this.hover(i); this.paint(); });
     const end = (e, ok) => { if (!drag) return; drag = false; stopS(); stopS = spring(() => this.s || 1, (v) => { this.s = v; this.paint(); }, 1, { k: 320, d: 13 });
-      if (ok) { const i = at(e.clientX); App.fromSearch = false; if (i !== App.cur) go(i); else this.select(i); } else this.select(App.cur); };   // Tab gewählt = nicht mehr „aus der Suche“ (goTab)
+      if (ok) { const p = this.pageOf(at(e.clientX)); App.fromSearch = false; if (p !== App.cur) go(p); else this.select(p); } else this.select(App.cur); };   // Tab gewählt = nicht mehr „aus der Suche“ (goTab)
     bar.addEventListener('pointerup', (e) => end(e, true));
     bar.addEventListener('pointercancel', (e) => end(e, false));
     addEventListener('keydown', (e) => { if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
-      if (e.key === 'ArrowRight' && e.altKey) go(Math.min(5, App.cur + 1)); if (e.key === 'ArrowLeft' && e.altKey) go(Math.max(0, App.cur - 1)); });
+      const t = this.tabOf(App.cur); if (!e.altKey) return;
+      if (e.key === 'ArrowRight' && t < 3) go(this.pageOf(t + 1)); if (e.key === 'ArrowLeft' && t > 0) go(this.pageOf(t - 1)); });
   },
   /* Breite je Tab nach Wortlänge, Rest gleich verteilt (wie layoutTabs) */
   layout() {
     const inner = 6, avail = this.bar.clientWidth - 2 * inner, m = innerWidth < 370 ? 16 : 20;
     const cv = document.createElement('canvas').getContext('2d'); cv.font = `600 ${innerWidth < 370 ? 10 : 11}px -apple-system,Roboto,sans-serif`;
     const nat = TABS.map(t => Math.max(40, cv.measureText(t).width + m)), sum = nat.reduce((a, b) => a + b, 0);
-    this.W = nat.map(n => sum <= avail ? n + (avail - sum) / 6 : n * avail / sum);
+    this.W = nat.map(n => sum <= avail ? n + (avail - sum) / nat.length : n * avail / sum);
     let x = inner; this.L = this.W.map(w => { const l = x; x += w; return l; });
     this.tabs.forEach((b, i) => { b.style.position = 'absolute'; b.style.left = this.L[i] + 'px'; b.style.width = this.W[i] + 'px'; });
   },
   paint() { const s = this.s || 1; this.lens.style.width = this.w + 'px'; this.lens.style.transform = `translateX(${this.x}px) scale(${s},${1 + (s - 1) * .6})`; },
   hover(i) { this.tabs.forEach((b, k) => b.querySelector('svg').style.transform = k === i ? 'scale(1.12)' : ''); },
-  jump(i) { this.x = this.L[i]; this.w = this.W[i]; this.paint(); },
-  select(i) {
+  /* Seite ↔ Reiter: 3–5 gehören zu „Wissen“, 6–8 (Kalender, Suche, Meine Sachen) zu „Start“, 'chat' zu „Chat“ */
+  tabOf: (p) => (p === 'chat' ? 4 : p > 5 ? 0 : p >= 3 ? 3 : p),
+  pageOf: (t) => (t === 4 ? 'chat' : t === 3 ? (App.cur >= 3 && App.cur <= 5 ? App.cur : Store.get('wissenLast', 3)) : t),
+  jump(p) { const i = this.tabOf(p); this.x = this.L[i]; this.w = this.W[i]; this.paint(); },
+  select(pg) {
+    const i = this.tabOf(pg);
     this.tabs.forEach((b, k) => b.classList.toggle('on', k === i)); this.hover(-1);
-    if (!this.w) return this.jump(i);
+    if (!this.w) return this.jump(pg);
     this.stop && this.stop(); const x0 = this.x, w0 = this.w, tx = this.L[i], tw = this.W[i]; let p = 0;
     this.stop = spring(() => p, (v) => { p = v; this.x = x0 + (tx - x0) * v; this.w = w0 + (tw - w0) * v; this.paint(); }, 1, { k: 260, d: 20 });
   },
@@ -466,7 +483,7 @@ const Tabs = {
   const saved = Store.get('cal', null); Data.cal = saved || Data.seed(rows); if (!saved) Store.set('cal', Data.cal);
   Tabs.init(); HelpDock.init();
   const start = HASH.indexOf(location.hash.slice(1));
-  go(start > 0 && App.pages[start] ? start : 0); Tabs.jump(App.cur > 5 ? 0 : App.cur);
+  go(start > 0 && App.pages[start] ? start : 0); Tabs.jump(App.cur);
   /* Anmelde-Pflicht: ohne Konto zuerst Registrieren / Anmelden; angemeldet lädt der Chat leise im Hintergrund (Zahl an der Sprechblase) */
   const gate = !Gate.signedIn();
   if (gate) Gate.lock(); else setTimeout(() => ChatWeb.warm(), 1500);
