@@ -75,9 +75,13 @@ function attach(seg){if(seg._gel||!seg.querySelector('button'))return;const L=ne
     const b0=cur||btns()[0];const lh=b0?b0.offsetHeight:H-2*padT,cy=b0?b0.offsetTop+lh/2:H/2;
     const r0=lensEl?parseFloat(getComputedStyle(lensEl).borderTopLeftRadius)||10:10,rad=Math.max(8,Math.min(r0,lh/2))*sc;
     const aW=L.w*sc*(1+st)*(1+.06*sq),aH=lh*sc*(1-st*.45)*(1-.07*sq),aY=cy-2*lift,dist=Math.abs(L.x-L.bx);
-    let s;if(dist>.5){const f=Math.max(0,1-dist/(.87*aW)),bH=aH*(.4+.6*f),bW=Math.max(bH,aW*(.22+.78*f)),bK=.29*aH*Math.min(1,dist/(.26*aW));
-      s=gel(L.x,aY,aW,aH,rad,true,L.bx,bW,bH,rad,bK,2)}else s=gel(L.x,aY,aW,aH,rad,false,0,0,0,0,0,2);
-    const P=s.P,bx=s.b,bw=bx.r-bx.l,bh=bx.bt-bx.t,pl=L.pr[1],rf=L.pr[2],flash=L.pr[3];
+    // Tropfen bleibt über einen dünner werdenden Hals verbunden (vorher riss er ab und schnappte zurück – Glitch 10.12.2026)
+    let s;if(dist>.5){const ok=d=>{const f=Math.max(0,1-d/(.87*aW)),bH=aH*(.4+.6*f),bW=Math.max(bH,aW*(.22+.78*f));return d-aW/2-bW/2<=.35*(.29*aH*Math.min(1,d/(.26*aW)))};
+      let lo=0,hi=1.2*aW;for(let i=0;i<12;i++){const m=(lo+hi)/2;if(ok(m))lo=m;else hi=m}const k=.6*lo,d=dist<=k?dist:k+(lo-k)*Math.tanh((dist-k)/(lo-k));
+      const f=Math.max(0,1-d/(.87*aW)),bH=aH*(.4+.6*f),bW=Math.max(bH,aW*(.22+.78*f)),bK=.29*aH*Math.min(1,d/(.26*aW));
+      s=gel(L.x,aY,aW,aH,rad,true,L.x+(L.bx<L.x?-d:d),bW,bH,rad,bK,2)}else s=gel(L.x,aY,aW,aH,rad,false,0,0,0,0,0,2);
+    // Verläufe/Glanz/Kante an der Linse selbst, nicht am ganzen Umriss – sonst springen sie beim Verschmelzen
+    const P=s.P,bx={l:L.x-aW/2,t:aY-aH/2,r:L.x+aW/2,bt:aY+aH/2},bw=bx.r-bx.l,bh=bx.bt-bx.t,pl=L.pr[1],rf=L.pr[2],flash=L.pr[3];
     // Schatten unter dem gehobenen Glas (nur außerhalb der Form)
     if(lift>.01){g.save();const o=new Path2D();o.rect(-PAD,-PAD,W+2*PAD,H+2*PAD);o.addPath(P);g.clip(o,'evenodd');
       g.shadowColor=A(BL,(light?.16:.3)*lift);g.shadowBlur=10*lift*2;g.shadowOffsetY=5*lift;g.fillStyle='#000';g.fill(P);g.restore()}

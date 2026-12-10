@@ -4,7 +4,7 @@
      beim Loslassen blüht Licht auf. Physik 1:1 aus Kotlin (dp = CSS-Pixel, 60 Schritte pro Sekunde).
    - Aussehen der Leiste kommt vom Design (html[data-bar], gesetzt in themes.js): vD Social, vB Glas, vC Kapsel,
      vE Polarlicht, vF Neon, vG Blase, vA Klassik. Keine eigene Einstellung.
-   - Chat-Zahl als flüssiger Tropfen (siehe unten).
+   - Chat-Zahl als Gummi-Tropfen (siehe unten, Vorschau prototype/gummi.html).
    - Seitenwechsel wie in der App: neue Seite gleitet aus der Richtung herein, die alte weicht und blendet aus. */
 'use strict';
 (() => {
@@ -55,10 +55,20 @@
   function build(ax, ay, aw, ah, ar, hb, bx, bw, bh, br, bk, st) {
     Object.assign(G, { aX: ax, aY: ay, aW: aw, aH: ah, aR: Math.min(ar, aw / 2, ah / 2), hasB: hb, bX: bx, bW: bw, bH: bh, bR: Math.min(br, bw / 2, bh / 2), bK: bk });
     const p = new Path2D();
-    if (!hb) { rr(p, ax - aw / 2, ay - ah / 2, aw, ah, G.aR); G.b = [ax - aw / 2, ay - ah / 2, ax + aw / 2, ay + ah / 2]; return p; }
+    // G.c = nur die Linse selbst: daran hängen Verläufe/Glanz/Kante, sonst springen sie beim Verschmelzen (Glitch 10.12.2026)
+    G.c = [ax - aw / 2, ay - ah / 2, ax + aw / 2, ay + ah / 2]; st *= .5;
+    if (!hb) { rr(p, ax - aw / 2, ay - ah / 2, aw, ah, G.aR); G.b = G.c; return p; }
     const x0 = Math.min(ax - aw / 2, bx - bw / 2) - 2, x1 = Math.max(ax + aw / 2, bx + bw / 2) + 2, maxH = Math.max(ah, bh) / 2 + bk;
     let xs = [], hs = [], inside = false, top = 1e9, bot = -1e9, l = 1e9, r = -1e9;
-    const flush = () => { if (xs.length >= 2) { p.moveTo(xs[0], ay); xs.forEach((x, i) => p.lineTo(x, ay - hs[i])); for (let i = xs.length - 1; i >= 0; i--) p.lineTo(xs[i], ay + hs[i]); p.closePath(); } xs = []; hs = []; };
+    // weiche Kurve durch die Abtastpunkte (statt Vieleck)
+    const flush = () => { const n = xs.length, e = n - 1;
+      if (n >= 3) { p.moveTo(xs[0], ay); p.lineTo((xs[0] + xs[1]) / 2, ay - hs[1] / 2);
+        for (let i = 1; i < e; i++) p.quadraticCurveTo(xs[i], ay - hs[i], (xs[i] + xs[i + 1]) / 2, ay - (hs[i] + hs[i + 1]) / 2);
+        p.lineTo(xs[e], ay); p.lineTo((xs[e] + xs[e - 1]) / 2, ay + hs[e - 1] / 2);
+        for (let i = e - 1; i >= 1; i--) p.quadraticCurveTo(xs[i], ay + hs[i], (xs[i] + xs[i - 1]) / 2, ay + (hs[i] + hs[i - 1]) / 2);
+        p.closePath(); }
+      else if (n === 2) { p.moveTo(xs[0], ay); p.lineTo(xs[1], ay - hs[1]); p.lineTo(xs[1], ay + hs[1]); p.closePath(); }
+      xs = []; hs = []; };
     const add = (x, h) => { xs.push(x); hs.push(h); l = Math.min(l, x); r = Math.max(r, x); top = Math.min(top, ay - h); bot = Math.max(bot, ay + h); };
     for (let x = x0; x <= x1; x += st) {
       const hv = half(x, maxH);
@@ -67,6 +77,18 @@
     }
     if (inside) { add(x1, 0); flush(); }
     G.b = [l, top, r, bot]; return p;
+  }
+  /* Linse mit nachlaufendem Tropfen (wie GelShape.lens in Liquid.kt): Der Tropfen bleibt über einen dünner werdenden Hals
+     verbunden – vorher riss er ab und schnappte beim Zurückkommen sichtbar an (Glitch 10.12.2026) */
+  const tailGapOk = (d, aW, aH) => { const f = Math.max(0, 1 - d / (0.87 * aW)), bH = aH * (0.4 + 0.6 * f), bW = Math.max(bH, aW * (0.22 + 0.78 * f));
+    return d - aW / 2 - bW / 2 <= 0.35 * (0.29 * aH * Math.min(1, d / (0.26 * aW))); };
+  function lensShape(x, bx, aY, aW, aH, rad, st) {
+    const d0 = Math.abs(x - bx);
+    if (d0 <= st * 0.25) return build(x, aY, aW, aH, rad, false, 0, 0, 0, 0, 0, st);
+    let lo = 0, hi = 1.2 * aW; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (tailGapOk(m, aW, aH)) lo = m; else hi = m; }
+    const k = 0.6 * lo, d = d0 <= k ? d0 : k + (lo - k) * Math.tanh((d0 - k) / (lo - k));
+    const f = Math.max(0, 1 - d / (0.87 * aW)), bH = aH * (0.4 + 0.6 * f), bW = Math.max(bH, aW * (0.22 + 0.78 * f)), bK = 0.29 * aH * Math.min(1, d / (0.26 * aW));
+    return build(x, aY, aW, aH, rad, true, x + (bx < x ? -d : d), bW, bH, rad, bK, st);
   }
 
   /* ---------- Zeichnen (GelDraw) – je Variante etwas anders ---------- */
@@ -99,11 +121,8 @@
     const sc = L.scale, lift = Math.min(1, L.lift), sq = L.pr[0], stv = Math.min(0.42 * L.amp, Math.abs(L.vx) * 0.03 * L.amp);
     const aW = (bubble ? Math.min(L.w, lh) : L.w) * sc * (1 + stv) * (1 + 0.06 * sq), aH = lh * sc * (1 - stv * 0.45) * (1 - 0.07 * sq), aY = cy - 2 * lift, rad = rad0 * sc;
     const X = L.x + 30, BX = L.bx + 30, dist = Math.abs(L.x - L.bx);
-    let p;
-    if (dist > 0.5) { const f = Math.max(0, 1 - dist / (0.87 * aW)), bH = aH * (0.4 + 0.6 * f), bW = Math.max(bH, aW * (0.22 + 0.78 * f)), bK = 0.29 * aH * Math.min(1, dist / (0.26 * aW));
-      p = build(X, aY, aW, aH, rad, true, BX, bW, bH, rad, bK, 2); }
-    else p = build(X, aY, aW, aH, rad, false, 0, 0, 0, 0, 0, 2);
-    const [gl, gt, gr, gb] = G.b, bw = gr - gl, bhh = gb - gt, pl = L.pr[1], rf = L.pr[2], flash = L.pr[3];
+    const p = lensShape(X, BX, aY, aW, aH, rad, 2);
+    const [gl, gt, gr, gb] = G.c, bw = gr - gl, bhh = gb - gt, pl = L.pr[1], rf = L.pr[2], flash = L.pr[3];   // G.c: springt nicht beim Verschmelzen
     // Schatten unter dem Glas (in D immer ein farbiges Leuchten)
     ctx.save();
     if (grad) { ctx.shadowColor = accRGB(0.55); ctx.shadowBlur = 22; ctx.shadowOffsetY = 8; }
@@ -139,138 +158,222 @@
   function paintIcons(sc, lift) {
     Tabs.tabs.forEach((t, i) => { const c = ctr(i), f = Math.max(0, 1 - Math.abs(c - L.x) / Math.max(1, L.w * 0.9)), s = 1 + (sc - 1) * f, ty = -2 * lift * f;
       const svg = t.querySelector('svg'); if (svg && !t.classList.contains('pop')) svg.style.transform = `translateY(${ty}px) scale(${s})`; });
+    gPaint();   // Chat-Zahl wandert mit dem Symbol
   }
 
-  /* ---------- Chat-Zahl als flüssiger Tropfen (flach, eine Farbe) ----------
-     Rand = Flüssigkeit: Wellen laufen um den Rand, angestoßen von der Bewegung, klingen weich aus.
-     Neue Nachricht: aus der Sprechblase löst sich ein kleiner Tropfen, fließt hoch und verschmilzt mit der Zahl
-       (Metaball: beide laufen ineinander), dann steigt die neue Ziffer von unten ein wie ein Pegel, alles schwappt.
-     Gelesen (in der App erst, wenn der Chat/die Gruppe geöffnet wurde): ein Tropfen löst sich und fließt zurück in die
-       Sprechblase, die Ziffer sinkt; bei 0 fließt der ganze Tropfen zurück in die Blase.
-     Solange etwas ungelesen ist: alle ~5 s schwappt der Tropfen leise. Läuft nur, solange sich etwas bewegt. */
-  const NS = 'http://www.w3.org/2000/svg';
-  const J = { b: null, y: 0, vy: 0, ty: 0, vty: 0, s: 1, vs: 0, gone: false, ic: 1, vic: 0, D: null, drain: 0,
-    m: [{ a: 0, v: 0, k: 0.11, d: 0.94, p: 0, w: 0.05 }, { a: 0, v: 0, k: 0.16, d: 0.93, p: 1.3, w: -0.07 }, { a: 0, v: 0, k: 0.22, d: 0.92, p: 2.1, w: 0.09 }] };
+  /* ---------- Chat-Zahl „Gummi“ (Vorschau prototype/gummi.html, abgenommen 10.12.2026; wie Gummi in TabBar.kt) ----------
+     Neue Nachricht: die Zahl wird wie Gummi schräg nach unten gezogen (am Chat-Symbol vorbei, nicht hinein), ein Hals spannt
+     sich, kurz vor dem Loslassen zittert sie. Losgelassen schnellt sie zurück, der Hals zieht sich zusammen; schießt der Kopf
+     nach oben über, lösen sich unten kleine Tropfen, die sich wieder sammeln – erst dann steigt die neue Ziffer.
+     Gelesen: kurzes Zupfen, Ziffer sinkt. 0: kurz aufblähen, dann zusammenziehen. Viele Nachrichten schnell = EIN Ablauf.
+     Alles ist EIN Feld (Metaballs, pro Bildpunkt) auf einer eigenen kleinen Leinwand über dem Reiter; gemalt wird nur, wenn
+     sich etwas bewegt hat. Solange etwas ungelesen ist, wabbelt die Zahl alle 5,2 s leise. */
   const chatTab = () => (typeof Tabs !== 'undefined' && Tabs.tabs) ? Tabs.tabs[4] : null;
-  const st = document.createElement('style');
-  st.textContent = `#tabs .tab .badge{background:none!important;box-shadow:none!important;overflow:visible;z-index:3;padding:0 5px}
-    #tabs .tab .badge>svg.blob{position:absolute;left:-6px;top:-6px;width:calc(100% + 12px);height:calc(100% + 12px);overflow:visible;z-index:-1;pointer-events:none}
-    #tabs .tab .badge>svg.blob .fill{fill:#ff3b6b}
-    #tabs .tab .badge>svg.blob .ring{fill:none;stroke:rgba(12,10,22,.6);stroke-width:3}
-    html[data-theme=light] #tabs .tab .badge>svg.blob .ring{stroke:#fff}
-    #tabs .tab .badge>.num{display:grid;height:17px;overflow:hidden;line-height:17px;font-weight:inherit}   /* <b>, nicht <span>: die Leiste blendet <span>-Beschriftungen aus */
-    #tabs .tab .badge>.num>i{grid-area:1/1;font-style:normal;text-align:center}`;
-  document.head.append(st);
-  // Metaball-Filter: weich zeichnen, dann scharf abschneiden → zwei Tropfen laufen ineinander (nur während ein Tropfen fließt)
-  const defs = document.createElementNS(NS, 'svg'); defs.setAttribute('width', 0); defs.setAttribute('height', 0); defs.style.position = 'absolute';
-  defs.innerHTML = '<filter id="ffgoo" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.7"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/></filter>';
-  document.body.append(defs);
-
-  function parts(b) {
-    let sv = b.querySelector('svg.blob');
-    if (!sv) { sv = document.createElementNS(NS, 'svg'); sv.setAttribute('class', 'blob');
-      sv.innerHTML = '<path class="ring"/><g class="gg"><path class="fill"/><circle class="fill dr" r="0"/></g>'; }
-    let num = b.querySelector('.num');
-    if (!num) { const t = b.textContent; b.textContent = ''; num = document.createElement('b'); num.className = 'num'; num.innerHTML = `<i>${t}</i>`; b.append(num); }
-    if (sv.parentNode !== b) b.prepend(sv);
-    return { sv, num, ring: sv.querySelector('.ring'), body: sv.querySelector('.gg>path'), drop: sv.querySelector('.dr'), g: sv.querySelector('.gg') };
-  }
-  // neue Ziffer steigt (mehr) oder sinkt (weniger) wie ein Pegel
-  function roll(num, txt, up) {
-    const old = [...num.children], n = document.createElement('i'); n.textContent = txt; num.append(n);
-    const e = 'cubic-bezier(.2,.9,.25,1.25)', dy = up ? 9 : -9;
-    n.animate([{ transform: `translateY(${dy}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: e });
-    old.forEach(o => o.animate([{ transform: 'none', opacity: 1 }, { transform: `translateY(${-dy}px)`, opacity: 0 }], { duration: 300, easing: 'ease-in' }).onfinish = () => o.remove());
-  }
-  function jStep() {
-    const vy0 = J.vy;
-    J.vy = J.vy * 0.9 + (0 - J.y) * 0.08; J.y += J.vy;
-    const acc = J.vy - vy0;
-    J.vty = J.vty * 0.7 + (J.y - J.ty) * 0.25; J.ty += J.vty;
-    J.m.forEach((m, i) => { m.v = m.v * m.d + (0 - m.a) * m.k + acc * (i === 0 ? 0.06 : 0.025); m.a += m.v; m.p += m.w * (1 + Math.abs(m.a) * 6); });
-    const ts = J.gone ? 0 : 1; J.vs = J.vs * 0.74 + (ts - J.s) * 0.15; J.s += J.vs;
-    J.vic = J.vic * 0.75 + (1 - J.ic) * 0.2; J.ic += J.vic;
-    if (J.D) { J.D.t += 1 / 60 / J.D.dur; if (J.D.t >= 1) { const f = J.D.done; J.D = null; f(); } }
-    const e = J.m.reduce((n, m) => n + Math.abs(m.a) + Math.abs(m.v), 0);
-    return !!J.D || Math.abs(J.y) + Math.abs(J.vy) + e * 40 + Math.abs(ts - J.s) + Math.abs(J.vs) + Math.abs(J.ty - J.y) + Math.abs(1 - J.ic) + Math.abs(J.vic) > 0.01;
-  }
-  function shape(cx, cy, rx, ry) {
-    const N = 36, pts = [];
-    for (let i = 0; i < N; i++) {
-      const th = i / N * Math.PI * 2; let r = 1;
-      J.m.forEach((m, k) => { r += m.a * Math.cos((k + 2) * th + m.p); });
-      const c = Math.cos(th), s = Math.sin(th), sq = rx > ry * 1.2 ? Math.sign(c) * Math.pow(Math.abs(c), 0.6) : c;
-      pts.push([cx + sq * rx * r, cy + s * ry * r]);
-    }
-    let d = `M${pts[0][0].toFixed(2)},${pts[0][1].toFixed(2)}`;
-    for (let i = 0; i < N; i++) { const p0 = pts[(i - 1 + N) % N], p1 = pts[i], p2 = pts[(i + 1) % N], p3 = pts[(i + 2) % N];
-      d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(2)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(2)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(2)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)}`; }
-    return d + 'Z';
-  }
-  const ease = (t) => 1 - Math.pow(1 - t, 3), inout = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  function jPaint() {
-    const b = J.b, tab = chatTab();
-    const ic = tab && tab.querySelector('svg:not(.blob)'); if (ic) ic.style.scale = `${(2 - J.ic).toFixed(3)} ${J.ic.toFixed(3)}`;
-    if (!b || !b.isConnected) return;
-    const P = parts(b), w = b.offsetWidth, h = b.offsetHeight, cx = w / 2 + 6, cy = h / 2 + 6;
-    // ganzer Tropfen fließt bei 0 zurück in die Blase: Mitte wandert Richtung Symbol, wird kleiner
-    let ox = 0, oy = 0, sc = Math.max(0, J.s);
-    if (J.drain > 0 && J.home) { const k = inout(J.drain); ox = J.home[0] * k; oy = J.home[1] * k; }
-    const d = shape(cx + ox, cy + oy, w / 2 * sc, h / 2 * sc);
-    P.body.setAttribute('d', d); P.ring.setAttribute('d', d); P.ring.style.opacity = J.drain > 0 ? 1 - J.drain : 1;
-    P.num.style.opacity = J.drain > 0 ? Math.max(0, 1 - J.drain * 2.5) : '';
-    // kleiner Tropfen zwischen Sprechblase und Zahl
-    if (J.D && J.home) {
-      const t = J.D.t, [hx, hy] = J.home, inb = J.D.dir > 0;
-      const u = inb ? ease(t) : inout(t), from = inb ? [hx, hy] : [0, 0], to = inb ? [0, 0] : [hx, hy];
-      const x = from[0] + (to[0] - from[0]) * u, y = from[1] + (to[1] - from[1]) * u - Math.sin(Math.PI * u) * 5;
-      const r = inb ? 4.2 * Math.min(1, t / 0.3) * (1 - 0.2 * t) : 4.2 * (1 - 0.7 * t);
-      P.drop.setAttribute('cx', (cx + x).toFixed(2)); P.drop.setAttribute('cy', (cy + y).toFixed(2)); P.drop.setAttribute('r', Math.max(0, r).toFixed(2));
-      P.g.setAttribute('filter', 'url(#ffgoo)');
-    } else { P.drop.setAttribute('r', 0); if (!(J.drain > 0)) P.g.removeAttribute('filter'); else P.g.setAttribute('filter', 'url(#ffgoo)'); }
-    b.style.translate = `0 ${J.ty.toFixed(2)}px`;
-    P.sv.style.translate = `0 ${(J.y - J.ty).toFixed(2)}px`;
-    if (J.gone && (J.drain >= 1 || J.s < 0.04)) { b.remove(); J.b = null; J.gone = false; J.drain = 0; }
-  }
-  let jRun = false;
-  function jKick() { if (jRun) return; jRun = true; let acc = 0, last = performance.now();
-    const f = (t) => { acc = Math.min(acc + t - last, 100); last = t; let m = true; while (acc >= 1000 / 60) { m = jStep(); acc -= 1000 / 60; } jPaint();
-      if (m) requestAnimationFrame(f); else { jRun = false; if (J.b) J.b.style.translate = ''; } };
-    requestAnimationFrame(f); }
-  const slosh = (f) => { J.m[0].v += 0.05 * f; J.m[1].v += (Math.random() - 0.5) * 0.06 * f; J.m[2].v += (Math.random() - 0.5) * 0.04 * f; };
-  // Weg von der Zahl zur Sprechblase (Mitte des Chat-Symbols), in Pixeln
-  function homeOf(b) { const ic = chatTab().querySelector('svg:not(.blob)'), r = ic.getBoundingClientRect(), q = b.getBoundingClientRect();
-    return [r.left + r.width * 0.42 - (q.left + q.width / 2), r.top + r.height * 0.45 - (q.top + q.height / 2) - J.ty]; }
-  const txt = (n) => n > 99 ? '99+' : String(n);
-  onUnread = function (n) {
-    const tab = chatTab(); n = Math.max(0, n | 0); Store.set('unread', n);
-    if (!tab) return;
-    let b = tab.querySelector('.badge'); const live = b && !J.gone;
-    const before = live ? +(b.dataset.n || 0) : 0;
-    if (n === before) return;
-    if (!live) {   // neue Zahl: entsteht aus einem Tropfen der Sprechblase
-      if (b) b.remove();
-      b = document.createElement('span'); b.className = 'badge'; b.dataset.n = n; b.innerHTML = `<b class="num"><i>${txt(n)}</i></b>`; tab.append(b);
-      J.b = b; J.gone = false; J.drain = 0; J.s = 0; J.vs = 0; J.home = homeOf(b); parts(b);
-      J.vic -= 0.12;   // Blase drückt den Tropfen heraus
-      J.D = { t: 0, dur: 0.5, dir: 1, done: () => { J.vs = 0.2; J.vy -= 2.4; slosh(2.4); J.vic += 0.06; } };
-      jKick(); return;
-    }
-    b.dataset.n = n; J.home = homeOf(b);
-    if (n > before) {   // weitere Nachricht: Tropfen fließt dazu, Pegel steigt
-      J.vic -= 0.1;
-      J.D = { t: 0, dur: 0.46, dir: 1, done: () => { roll(parts(b).num, txt(n), true); J.vy -= 2.2; slosh(1.8); } };
-    } else if (n > 0) {   // gelesen: Tropfen fließt zurück, Pegel sinkt
-      roll(parts(b).num, txt(n), false); slosh(1.2);
-      J.D = { t: 0, dur: 0.5, dir: -1, done: () => { J.vic -= 0.08; } };
-    } else {   // alles gelesen: der ganze Tropfen fließt zurück in die Blase
-      J.gone = true; slosh(1.5);
-      const t0 = performance.now(), f = () => { J.drain = Math.min(1, (performance.now() - t0) / 520); if (J.drain < 1) requestAnimationFrame(f); else J.vic -= 0.1; jKick(); }; f();
-    }
-    jKick();
+  const gst = document.createElement('style');
+  gst.textContent = '#gum{position:absolute;left:0;top:0;width:70px;height:76px;z-index:4;pointer-events:none}';
+  document.head.append(gst);
+  const GR = 8.5, GBH = 17, GRED = [255, 59, 107];
+  const gClamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const gSmooth = (a, b, x) => { const t = gClamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const gEase = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const gReduce = () => typeof reduce !== 'undefined' && reduce;
+  const GS = {
+    n: 0, txt: '', old: '', roll: 1, rollUp: true, pendingTxt: null, after: null,
+    hx: 0, hy: 0, vx: 0, vy: 0,                 // Kopf relativ zum Ruhepunkt (px)
+    s: 0, vs: 0, sT: 0,                         // Größe (Feder)
+    tie: 0, beads: [],                          // Gummi-Hals (nur beim Ziehen) und abgerissene Tropfen
+    m: [{ a: 0, v: 0, p: 0, k: .12, d: .9, w: .06 }, { a: 0, v: 0, p: 1.3, k: .17, d: .89, w: -.08 }, { a: 0, v: 0, p: 2.1, k: .23, d: .88, w: .1 }],
+    ux: 0, uy: -1, script: null, flick: 0, popIn: 0, dirty: true,
   };
-  // solange etwas ungelesen ist: alle ~5 s schwappt der Tropfen leise
-  setInterval(() => { if (J.b && J.b.isConnected && !J.gone && !jRun && !document.hidden) { J.vy -= 1.3; slosh(1); jKick(); } }, 5200);
+  const gLabel = (n) => n > 99 ? '99+' : String(n);
+  function gWob(f) { GS.m[0].v += .045 * f; GS.m[1].v += (Math.random() - .5) * .06 * f; GS.m[2].v += (Math.random() - .5) * .04 * f; }
+  function gSetRoll(t, up) { if (t === GS.txt) return; GS.old = GS.txt; GS.txt = t; GS.roll = 0; GS.rollUp = up; }
+  /** Gummi ziehen: Hals spannt sich, kurz vor dem Loslassen leichtes Zittern */
+  function gPull(dx, dy, ms, after) {
+    GS.after = after; const x0 = GS.hx, y0 = GS.hy; let t = 0;
+    GS.script = () => {
+      t = Math.min(1, t + 1000 / 60 / ms); const e = gEase(t);
+      const tr = gSmooth(.6, 1, t) * .45 * Math.sin(t * 70);
+      const nx = x0 + (dx - x0) * e - dy * .03 * tr, ny = y0 + (dy - y0) * e + dx * .03 * tr;
+      GS.vx = nx - GS.hx; GS.vy = ny - GS.hy; GS.hx = nx; GS.hy = ny;
+      GS.tie = Math.max(GS.tie, gSmooth(0, .25, t));
+      if (t >= 1) { GS.script = null; gRelease(GS.after); }
+    };
+  }
+  /** Loslassen: Kopf schnellt zurück; weit gezogen lösen sich beim Hochschnellen kleine Tropfen */
+  function gRelease(txt) {
+    GS.script = null;
+    GS.flick = Math.hypot(GS.hx, GS.hy) > 14 ? 2 : 0;
+    GS.vx *= .3; GS.vy = GS.vy * .3 - 1.2;
+    GS.pendingTxt = txt; gWob(.9);
+  }
+  function gChange(n) {
+    const o = GS.n; n = Math.max(0, n); if (n === o) return; GS.n = n;
+    if (gReduce()) {   // ohne Animationen: sofort
+      Object.assign(GS, { script: null, pendingTxt: null, after: null, beads: [], popIn: 0, flick: 0, tie: 0, hx: 0, hy: 0, vx: 0, vy: 0, vs: 0,
+        txt: gLabel(n), old: '', roll: 1, sT: n > 0 ? 1 : 0, s: n > 0 ? 1 : 0, dirty: true });
+      GS.m.forEach(q => { q.a = 0; q.v = 0; }); gPaint(); return;
+    }
+    if (n > 0 && (GS.sT === 0 || GS.popIn > 0)) {          // erste: wächst an Ort und Stelle, federt nach
+      const back = GS.popIn > 0; GS.popIn = 0;
+      GS.txt = gLabel(n); GS.old = ''; GS.roll = 1; GS.sT = 1; if (!back) GS.vs = .06; GS.pendingTxt = null; gWob(1.4);
+    } else if (GS.script || GS.pendingTxt) {               // läuft schon: nicht neu starten, nur Ziel + kleiner Zupfer
+      const tgt = { t: gLabel(n), up: n > o };
+      if (GS.script) GS.after = tgt; else GS.pendingTxt = tgt;
+      GS.vy += 1.1; GS.vx += .4; gWob(.7);
+    } else if (n > o) gPull(11, 24, 560, { t: gLabel(n), up: true });    // weitere: Gummi + Sammeln, dann neue Ziffer
+    else if (n > 0) gPull(3, 8, 230, { t: gLabel(n), up: false });       // gelesen: kurzes Zupfen, Ziffer sinkt
+    else { GS.script = null; GS.vs += .1; GS.popIn = 7; GS.pendingTxt = null; }   // alles gelesen: aufblähen, dann zusammenziehen (im Bildtakt)
+    GS.dirty = true; gKick();
+  }
+  /** ein 60er-Schritt; true, solange sich noch etwas bewegt */
+  function gStep() {
+    if (GS.script) GS.script();
+    else {
+      const ovx = GS.vx, ovy = GS.vy;
+      GS.vx = (GS.vx - GS.hx * .105) * .8; GS.vy = (GS.vy - GS.hy * .105) * .8;
+      GS.hx += GS.vx; GS.hy += GS.vy;
+      const acc = Math.hypot(GS.vx - ovx, GS.vy - ovy); if (acc > .35) gWob(acc * .055);
+      GS.tie = Math.max(0, GS.tie - .06);                          // Hals zieht sich mit dem Kopf zusammen
+    }
+    const hx = GS.hx, hy = GS.hy;
+    if (GS.flick && !GS.script && hy < -1.5 && GS.vy < -.4) {     // Kopf schießt über: unten lösen sich Tropfen
+      const Rh = GR * GS.s;
+      for (let i = 0; i < GS.flick; i++) GS.beads.push({ x: hx + (i ? -2.5 : 2), y: hy + Rh + 2.6 + i * 4.2, vx: GS.vx * .2, vy: GS.vy * (.25 - .1 * i), r: 2.6 - .5 * i, rT: 2.6 - .5 * i, k: 1 });
+      GS.flick = 0;
+    }
+    for (const b of GS.beads) {   // laufen zum Kopf und verschmelzen weich (fast kritisch gedämpft)
+      b.r += (b.rT - b.r) * .3;
+      b.vx = b.vx * .72 + (hx - b.x) * .08; b.vy = b.vy * .72 + (hy - b.y) * .08;
+      b.x += b.vx; b.y += b.vy;
+      const dist = Math.hypot(hx - b.x, hy - b.y); b.k = gSmooth(1.5, 7, dist);
+      if (dist < 1.2) { b.dead = true; GS.vy += .25; gWob(.25); }
+    }
+    GS.beads = GS.beads.filter(b => !b.dead);
+    // erst wenn alles gesammelt ist und der Kopf fast ruht: neue Ziffer steigt
+    if (GS.pendingTxt && !GS.beads.length && !GS.script && Math.hypot(GS.hx, GS.hy) < 2.5 && Math.hypot(GS.vx, GS.vy) < .8) {
+      GS.flick = 0; gSetRoll(GS.pendingTxt.t, GS.pendingTxt.up); GS.pendingTxt = null; GS.vy -= .9; gWob(.6); }
+    if (GS.popIn > 0 && --GS.popIn === 0) { GS.sT = 0; gWob(1.5); }
+    GS.vs = (GS.vs + (GS.sT - GS.s) * .13) * .76; GS.s += GS.vs; if (GS.sT === 0 && GS.s < .02 && Math.abs(GS.vs) < .01) { GS.s = 0; GS.vs = 0; }
+    let e = 0;
+    for (const q of GS.m) { q.v = (q.v - q.a * q.k) * q.d; q.a += q.v; q.p += q.w; e += Math.abs(q.a) + Math.abs(q.v); }
+    if (GS.roll < 1) GS.roll = Math.min(1, GS.roll + 1 / 60 / .45);
+    const tx = GS.vx + GS.hx * .12, ty = GS.vy + GS.hy * .12, l = Math.hypot(tx, ty);
+    if (l > .04) { GS.ux += (tx / l - GS.ux) * .3; GS.uy += (ty / l - GS.uy) * .3; const k = Math.hypot(GS.ux, GS.uy) || 1; GS.ux /= k; GS.uy /= k; }
+    const mv = !!GS.script || GS.beads.length > 0 || !!GS.pendingTxt || GS.popIn > 0 || GS.roll < 1 || GS.tie > 0 ||
+      Math.abs(GS.hx) + Math.abs(GS.hy) + Math.abs(GS.vx) + Math.abs(GS.vy) > .02 || Math.abs(GS.sT - GS.s) + Math.abs(GS.vs) > .002 || (GS.s > 0 && e > .0006);
+    if (mv) GS.dirty = true;
+    return mv;
+  }
+  /* Feld: jeder Bildpunkt fragt „wie voll ist es hier?“ – ab 1 = Tropfen; Kopf, Hals, Rest und Tropfen fließen nahtlos ineinander.
+     Koordinaten in px relativ zum Ruhepunkt; Leinwand 70 × 76 px ab (−30, −30), fx/fy = Rest bis zum ganzen Gerätepixel */
+  function gField(data, pw, ph, z, bw, RING, fx, fy) {
+    const hx = GS.hx, hy = GS.hy, d = Math.hypot(hx, hy);
+    const sp = Math.hypot(GS.vx, GS.vy), st = Math.min(.3, sp * .028) + Math.min(.2, d * .0045);
+    const ux = GS.ux, uy = GS.uy, ka = 1 / (1 + st), kb = 1 / (1 - .42 * st);
+    const Rh = GR * GS.s * (1 - Math.min(.14, d * .0045)), Lc = Math.max(0, (bw - GBH) / 2) * GS.s;
+    const soft = (a) => .07 * Math.tanh(a / .07);   // Wellen weich begrenzt (nie Beulen)
+    const a0 = soft(GS.m[0].a), a1 = soft(GS.m[1].a), a2 = soft(GS.m[2].a), p0 = GS.m[0].p, p1 = GS.m[1].p, p2 = GS.m[2].p;
+    const tie = GS.tie * gSmooth(2, 9, d);
+    const ra = GR * .44 * GS.s * tie * (1 - .3 * gSmooth(10, 26, d)), rs = 1.85 * Math.sqrt(10 / Math.max(10, d)) * GS.s * tie;
+    const sx = hx, sy = hy, sl2 = sx * sx + sy * sy || 1;
+    const beads = GS.beads.map(b => [b.x, b.y, b.r * (b.k ?? 1)]);
+    const ringW = 3.2, aa = z;
+    for (let py = 0; py < ph; py++) {
+      const y = -30 + (py + .5 - fy) / z;
+      for (let px = 0; px < pw; px++) {
+        const x = -30 + (px + .5 - fx) / z;
+        let f = 0;
+        if (Rh > .05) {   // Kopf: Kapsel, entlang der Bewegung gedehnt, Rand wellt sich
+          const qx = x - hx, qy = y - hy, a = (qx * ux + qy * uy) * ka, b = (-qx * uy + qy * ux) * kb;
+          const lx = a * ux - b * uy, ly = a * uy + b * ux;
+          const cx = Math.max(Math.abs(lx) - Lc, 0), dd = cx * cx + ly * ly;
+          const th = Math.atan2(ly, lx);
+          const rw = Rh * (1 + a0 * Math.cos(2 * th + p0) + a1 * Math.cos(3 * th + p1) + a2 * Math.cos(4 * th + p2));
+          f += rw * rw / Math.max(dd, 1e-4);
+        }
+        if (tie > .01) {   // Rest am Ruhepunkt + Hals (dünner, je länger)
+          f += ra * ra / Math.max(x * x + y * y, 1e-4);
+          const t = gClamp((x * sx + y * sy) / sl2, 0, 1), ex = x - sx * t, ey = y - sy * t;
+          f += rs * rs / Math.max(ex * ex + ey * ey, 1e-4) * gSmooth(0, .15, t) * gSmooth(1, .85, t);
+        }
+        for (let i = 0; i < beads.length; i++) { const bx = x - beads[i][0], by = y - beads[i][1], r = beads[i][2]; f += r * r / Math.max(bx * bx + by * by, 1e-4); }
+        const k = (py * pw + px) * 4;
+        if (f < .3) { data[k + 3] = 0; continue; }
+        const s = 1 / Math.sqrt(f);   // ≈ Abstand zum Rand in „Radien“ (1 = Kante)
+        const fa = gClamp((1 - s) * GR * aa + .5, 0, 1);
+        const ga = gClamp((1 + ringW / GR - s) * GR * aa + .5, 0, 1);
+        const al = fa + (1 - fa) * ga;
+        if (al <= 0) { data[k + 3] = 0; continue; }
+        const wr = fa / al, wg = 1 - wr;
+        data[k] = GRED[0] * wr + RING[0] * wg; data[k + 1] = GRED[1] * wr + RING[1] * wg; data[k + 2] = GRED[2] * wr + RING[2] * wg; data[k + 3] = al * 255;
+      }
+    }
+  }
+  // Rand in der Farbe der Leiste (deckend), je Stil wie barFill in TabBar.kt; Klassik/Glas/Kapsel: Seitenhintergrund
+  let gRingK = '', gRingV = [12, 10, 22];
+  function gRing() {
+    const de = document.documentElement, v = V(), light = de.dataset.theme === 'light', k = v + '|' + light + '|' + (de.dataset.design || '');
+    if (k !== gRingK) {
+      gRingK = k;
+      if (v === 'vD' || v === 'vG') gRingV = light ? [255, 255, 255] : v === 'vG' ? [20, 16, 34] : [12, 10, 22];
+      else if (v === 'vE') gRingV = [14, 12, 26];
+      else if (v === 'vF') gRingV = [6, 6, 12];
+      else gRingV = rgba(css('--bg') || '#2a2340', 1).match(/[\d.]+/g).slice(0, 3).map(Number);
+    }
+    return gRingV;
+  }
+  let gc = null, gx = null, gimg = null, gKey = '', gFam = '';
+  function gPaint() {
+    const tab = chatTab(); if (!tab || !Tabs.bar) return;
+    if (!gc || !gc.isConnected) { gc = document.createElement('canvas'); gc.id = 'gum'; gc.setAttribute('aria-hidden', 'true'); Tabs.bar.append(gc); gx = gc.getContext('2d'); gimg = null; gKey = ''; }
+    if (GS.s < .01 && !GS.beads.length) { if (gc.style.display !== 'none') gc.style.display = 'none'; return; }
+    gc.style.display = '';
+    // Ruhepunkt = Mitte einer einstelligen Zahl (linke Kante Symbolmitte + 5 px, Mitte 5,5 px unter Symboloberkante)
+    const ic = tab.querySelector('svg'); if (!ic) return;
+    const br = Tabs.bar.getBoundingClientRect(), r = ic.getBoundingClientRect(), ih = ic.clientHeight || r.height;
+    const rx = (r.left + r.right) / 2 - br.left + 5 + 8.5, ry = (r.top + r.bottom) / 2 - ih / 2 - br.top + 5.5;
+    const dpr = devicePixelRatio || 1, pw = Math.ceil(70 * dpr), ph = Math.ceil(76 * dpr);
+    if (!gimg || gc.width !== pw || gc.height !== ph) { gc.width = pw; gc.height = ph; gimg = gx.createImageData(pw, ph); gKey = ''; }
+    const x0 = rx - 30, y0 = ry - 30, ox = Math.floor(x0 * dpr) / dpr, oy = Math.floor(y0 * dpr) / dpr;
+    const fx = Math.round((x0 - ox) * dpr * 8) / 8, fy = Math.round((y0 - oy) * dpr * 8) / 8;   // auf ganze Gerätepixel, Rest ins Feld
+    gc.style.transform = `translate(${ox}px,${oy}px)`;
+    if (!gFam) gFam = getComputedStyle(tab).fontFamily || 'system-ui,sans-serif';
+    gx.setTransform(dpr, 0, 0, dpr, 0, 0); gx.font = `700 10.5px ${gFam}`;
+    const bw = Math.max(GBH, Math.max(gx.measureText(GS.txt).width, GS.roll < 1 ? gx.measureText(GS.old).width : 0) + 10);
+    const ring = gRing(), key = `${bw}|${ring}|${fx}|${fy}|${dpr}`;
+    if (!GS.dirty && key === gKey) return;   // nichts bewegt: Bild bleibt
+    GS.dirty = false; gKey = key;
+    gField(gimg.data, pw, ph, dpr, bw, ring, fx, fy); gx.putImageData(gimg, 0, 0);
+    if (GS.s < .3) return;
+    // Ziffer reitet auf dem Kopf, nur innerhalb des Tropfens sichtbar; steigt (mehr) oder sinkt (weniger)
+    gx.save(); gx.translate(30 + fx / dpr + GS.hx, 30 + fy / dpr + GS.hy);
+    const sc = Math.min(1, GS.s); gx.scale(sc, sc);
+    gx.beginPath(); if (gx.roundRect) gx.roundRect(-bw / 2 + 1, -GR + 1, bw - 2, GBH - 2, GR - 1); else gx.rect(-bw / 2 + 1, -GR + 1, bw - 2, GBH - 2); gx.clip();
+    const dd = 13 * (GS.rollUp ? 1 : -1), t = GS.roll, e = t >= 1 ? 1 : 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2);
+    const a = gClamp((GS.s - .3) / .4, 0, 1);
+    gx.textAlign = 'center'; gx.fillStyle = `rgba(255,255,255,${a})`; gx.fillText(GS.txt, 0, 3.8 + dd * (1 - e));
+    // alte Ziffer gleitet ganz hinaus und blendet aus – immer 13 px Abstand, nie übereinander
+    if (t < 1) { gx.fillStyle = `rgba(255,255,255,${a * (1 - gSmooth(.3, .7, t))})`; gx.fillText(GS.old, 0, 3.8 - dd * e); }
+    gx.restore();
+  }
+  let gRun = false;
+  function gKick() { if (gRun) return; gRun = true; let acc = 0, last = performance.now();
+    const f = (t) => { acc = Math.min(acc + t - last, 100); last = t; let m = true; while (acc >= 1000 / 60) { m = gStep(); acc -= 1000 / 60; } gPaint();
+      if (m) requestAnimationFrame(f); else gRun = false; };   // ruhig: Takt hält an
+    requestAnimationFrame(f); }
+  onUnread = function (n) {
+    n = Math.max(0, n | 0); Store.set('unread', n);
+    const tab = chatTab();
+    if (tab) {   // Zahl für Bildschirmleser im Namen des Reiters
+      if (!tab.dataset.lbl) tab.dataset.lbl = tab.getAttribute('aria-label') || 'Chat';
+      tab.setAttribute('aria-label', n > 0 ? `${tab.dataset.lbl}, ${n > 99 ? 'über 99' : n} ungelesen` : tab.dataset.lbl);
+      const old = tab.querySelector('.badge'); if (old) old.remove();
+    }
+    gChange(n);
+  };
+  // solange etwas ungelesen ist: alle 5,2 s leises Nachwabbeln
+  setInterval(() => { if (GS.sT && !GS.script && !GS.beads.length && !document.hidden && !gReduce()) { GS.vy -= 1.1; gWob(.9); GS.dirty = true; gKick(); } }, 5200);
 
   /* ---------- Takt: Physik immer in 60er-Schritten ---------- */
   let running = false, last = 0, acc = 0;
