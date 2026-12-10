@@ -187,8 +187,32 @@ function applyChat(c,first){
    offener Chat 2,5 s, Chat-Liste 4 s, App offen aber Chat zu 6 s (vorher 45 s – daher die späte Zahl), App im Hintergrund 45 s. */
 /* Android meldet den Vordergrund selbst (window.APPFG aus Anlagen.kt – eine versteckte WebView gilt sonst evtl. als „hidden“), der Browser über visibilityState */
 const fg=()=>typeof window.APPFG==='boolean'?window.APPFG:(typeof document.visibilityState!=='string'||document.visibilityState==='visible');
-function schedule(){clearTimeout(pollT);if(!registered)return;pollT=setTimeout(()=>poll(),visible?(shown==='pChat'?2500:4000):fg()?6000:45000)}
-document.addEventListener('visibilitychange',()=>{if(fg()&&registered&&S){poll()}});
+function schedule(){clearTimeout(pollT);if(!registered)return;pushTick();pollT=setTimeout(()=>poll(),visible?(shown==='pChat'?2500:4000):fg()?6000:45000)}
+document.addEventListener('visibilitychange',()=>{pushTick();if(fg()&&registered&&S){poll()}});
+
+/* ---------- Push (Server Teil 9, 10.12.2026): Mitteilungen auch bei geschlossener App ----------
+   Die App gibt die Geräte-Adresse über window.setPush({k:'web'|'fcm', ep, p, a}) (Web-App: sheet.js, Android: Push.kt).
+   Solange die App offen ist, meldet sie sich alle 20 s („active“) – dann schickt der Server nichts, die App zeigt es selbst. */
+let pushDone='',pushAliveAt=0,pushWasFg=null;
+window.setPush=o=>{window.PUSH=o&&o.ep?o:null;pushDone='';pushTick()};
+function pushTick(){const p=window.PUSH;if(!p||!S||!registered)return;
+  if(pushDone!==p.ep+'|'+S.uid){const k=p.ep+'|'+S.uid;pushDone=k;
+    // erst wenn der Server das Gerät angenommen hat, gilt Push als aktiv (dann meldet die App im Hintergrund nicht noch selbst)
+    rpc('push_sub',{k:p.k,ep:p.ep,p:p.p||null,a:p.a||null}).then(r=>{const ok=r!==false;window.pushOk=ok;if(APP)try{Android.pushOk(ok)}catch(e){}})
+      // Server (noch) ohne Push oder kein Netz: erst in 10 min wieder versuchen, nicht bei jedem Abgleich
+      .catch(()=>{window.pushOk=false;if(APP)try{Android.pushOk(false)}catch(e){}setTimeout(()=>{if(pushDone===k){pushDone='';pushTick()}},600000)})}
+  if(!window.pushOk)return;   // „offen/zu“ nur melden, wenn das Gerät beim Server eingetragen ist
+  const f=fg();
+  // „offen“ alle 8 s (Server wertet 15 s) – geht die App zu, kommen Mitteilungen spätestens nach 15 s wieder
+  if(f&&Date.now()-pushAliveAt>8000){pushAliveAt=Date.now();rpc('push_alive',{ep:p.ep,on_:true}).catch(()=>{})}
+  else if(!f&&pushWasFg!==false){pushAliveAt=0;
+    // beim Wegschalten SOFORT abmelden – ohne vorher auf ein neues Token zu warten (iPhone friert die Seite sofort ein)
+    const off=t=>fetch(SB.url+'/rest/v1/rpc/push_alive',{method:'POST',keepalive:true,headers:{apikey:SB.key,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({ep:p.ep,on_:false})}).catch(()=>{});
+    if(S.at&&S.exp>Date.now())off(S.at);else token().then(off).catch(()=>{})}
+  pushWasFg=f}
+window.pushTick=pushTick;
+/* Mitteilungen in den Einstellungen ausgeschaltet: Gerät beim Server abmelden */
+window.pushOff=()=>{const p=window.PUSH;window.PUSH=null;pushDone='';window.pushOk=false;if(APP)try{Android.pushOk(false)}catch(e){}if(p&&S)rpc('push_unsub',{ep:p.ep}).catch(()=>{})};
 async function poll(){
   if(!S||!registered||polling)return;polling=true;
   try{
@@ -441,8 +465,18 @@ statusSheet=function(){_statusSheet();
     .then(()=>{if(APP)try{Android.setName(f)}catch(e){}}).catch(()=>toast('Name nicht gespeichert')),700)};
   $('meFn').addEventListener('input',sn);$('meLn').addEventListener('input',sn);
   $('logout').onclick=()=>confirm2('Abmelden?','Deine Chats bleiben auf dem Server. Deine Karten und dein Lernstand bleiben auf dem Handy.','Abmelden',signOut)};
-async function signOut(){try{await authCall('logout',{},S&&S.at)}catch(e){}signedOut()}
-function signedOut(msg){S=null;LS.del('sess');if(APP)try{Android.signedIn(false)}catch(e){}registered=false;clearTimeout(pollT);C=[];cur=null;RAW={};RX={};PEND={};lastId=0;
+async function signOut(){
+  // Abmelden: dieses Gerät bekommt keine Mitteilungen mehr für das Konto
+  // zuerst nichts mehr anmelden lassen (ein Abgleich während des Abmeldens trug das Gerät sonst wieder ein), dann abmelden
+  registered=false;clearTimeout(pollT);const pp=window.PUSH;window.PUSH=null;pushDone='';window.pushOk=false;if(APP)try{Android.pushOk(false)}catch(e){}
+  if(pp&&S)try{await rpc('push_unsub',{ep:pp.ep})}catch(e){}
+  window.PUSH=pp;   // Gerät bleibt bekannt: nach neuer Anmeldung wieder eintragen
+  try{await authCall('logout',{},S&&S.at)}catch(e){}signedOut()}
+function signedOut(msg){
+  // auch bei Zwangsabmeldung (abgelaufen, gesperrt): Gerät beim Server austragen, solange das Token noch gilt – sonst kämen weiter Vorschauen des alten Kontos
+  {const pp=window.PUSH;if(pp&&S&&S.at&&S.exp>Date.now())fetch(SB.url+'/rest/v1/rpc/push_unsub',{method:'POST',keepalive:true,headers:{apikey:SB.key,Authorization:'Bearer '+S.at,'Content-Type':'application/json'},body:JSON.stringify({ep:pp.ep})}).catch(()=>{});
+   pushDone='';window.pushOk=false;if(APP)try{Android.pushOk(false)}catch(e){}}
+  S=null;LS.del('sess');if(APP)try{Android.signedIn(false)}catch(e){}registered=false;clearTimeout(pollT);C=[];cur=null;RAW={};RX={};PEND={};lastId=0;
   U={0:U[0]};me=U[0];UIDR=[null];UID={};
   regTo(0);go('pReg');if(msg)setTimeout(()=>toast(msg),400);home()}
 

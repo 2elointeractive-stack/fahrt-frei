@@ -21,7 +21,12 @@ const openEntry = (ev, date, pre) => window.EntrySheet ? EntrySheet.open(ev, dat
 
 /* ---------- Arbeitsmittel-Fragen (AmPage.allQuestions) ---------- */
 const AmData = {
-  list: [], ready: fetch('data/am.json').then(r => r.json()).then(l => { AmData.list = l; }).catch(() => {}),
+  // nach dem Laden die offene Seite nachzeichnen (sonst „0 Fragen“ / fehlende Suchtreffer)
+  list: [], ready: fetch('data/am.json').then(r => r.json()).then(l => { AmData.list = l; setTimeout(() => { AmData.redraw(); }, 0); }).catch(() => {}),
+  redraw() { try {
+    if (typeof SEARCH !== 'undefined' && App.cur === SEARCH) SearchPage.fill(false);   // nur die Treffer neu (Tastatur bleibt offen)
+    else if (App.cur === 2 && Exam.tab === 0 && !Exam.run && !Quiz.run && !document.querySelector('.shwrap')) render(2, false);
+  } catch (e) { } },
   fs: (f) => f ? `${f.r} · ${f.s}` + (f.p > 0 ? ` · S. ${f.p}` : '') : '',
   toQ(m, f) { const idx = shuffle(f.a.map((_, i) => i)); return { q: f.q, o: idx.map(i => f.a[i]), r: idx.indexOf(f.r || 0), e: f.f ? 'Fundstelle: ' + this.fs(f.f) : '', ref: m.n, grp: 'Arbeitsmittel' }; },
   allQuestions() { return this.list.flatMap(m => (m.fragen || []).map(f => this.toQ(m, f))); },
@@ -230,7 +235,9 @@ const Quiz = {
     const pc = panel(22, 'mt22'); pc.append(h(`<div class="qpts"><div class="tx"><b>Deine Punkte</b><span>+10 pro richtige Antwort, Bonus für Serien</span></div><b class="v tnum">${Data.points.toLocaleString('de-DE')}</b></div>`)); col.append(pc);
     col.append(btn('Quiz starten', 'mt18', () => this.start()));
     const have = Pool.modsWithCards([...Array(12)].map((_, i) => i + 1));
-    col.append(notice(`Die Fragen kommen aus deinen Karten (Lernkartei) und den Arbeitsmitteln. Karten gibt es gerade zu Modul ${have.join(', ')}. Für andere Module legst du Karten unter „Karten“ mit + an.`));
+    col.append(notice(have.length
+      ? `Die Fragen kommen aus deinen Karten (Lernkartei) und den Arbeitsmitteln. Karten gibt es gerade zu Modul ${have.join(', ')}. Für andere Module legst du Karten unter „Karten“ mit + an.`
+      : 'Die Fragen kommen aus deinen Karten und den Arbeitsmitteln. Du hast noch keine Karten zu den Modulen – leg sie unter „Karten“ mit + an oder lass sie dir im Chat schicken. Arbeitsmittel-Fragen gehen schon.'));
     this.applyPick();
   },
   fillPicks() {
@@ -256,7 +263,7 @@ const Quiz = {
     if (!weak && !am && !this.mods.size) return toast('Wähle mindestens ein Modul');
     const n = [10, 20, 30][this.count];
     const set = weak ? this.weakSet() : am ? shuffle(AmData.allQuestions()) : Pool.forMods([...this.mods], n);
-    if (!set.length) return toast(weak ? 'Gerade ist nichts unsicher – stark!' : `Zu Modul ${[...this.mods].sort((a, b) => a - b).join(', ')} gibt es noch keine Karten. Leg sie unter „Karten“ mit + an.`);
+    if (!set.length) return toast(weak ? 'Gerade ist nichts unsicher – stark!' : am ? 'Die Arbeitsmittel laden noch – gleich nochmal versuchen' : `Zu Modul ${[...this.mods].sort((a, b) => a - b).join(', ')} gibt es noch keine Karten. Leg sie unter „Karten“ mit + an.`);
     if (set.length < n && !weak) toast(`Es gibt ${set.length} passende Fragen – alle sind dabei`);
     this.run = new Runner(set.slice(0, n), 'Quiz', () => { this.run = null; render(2); });
     render(2);
@@ -290,11 +297,12 @@ const Exam = {
 
   leks(col, nx) {
     const all = Data.leks();
-    let l = (this.lekSel && Data.cal.includes(this.lekSel) && this.lekSel) || nx || all[all.length - 1] || null; this.lekSel = l;
+    // Auswahl über die Kennung halten (nach neu eingelesenem Kalender ist es ein neues Objekt)
+    let l = (this.lekSel && all.find(e => e.id === this.lekSel.id)) || nx || all[all.length - 1] || null; this.lekSel = l;
     if (!l) { const e = panel(24, 'center'); e.append(h(`<div class="muted15">Keine LEK im Kalender.</div>`), btn('LEK eintragen', 'ghost auto mt12', () => openEntry(null, Data.todayIso(), { type: 'lek' }))); col.append(e); return; }
     const dn = Data.lekDone(l), p = Content.modPct(l.n), tp = Data.lekTopic(l), r = l.res;
     const hero = panel(24);
-    hero.append(h(`<div class="lkh"><span>${l === nx ? 'Nächste LEK' : 'LEK'}</span>${dn ? this.resBadge(r, true) : this.cdB(l)}</div>`),
+    hero.append(h(`<div class="lkh"><span>${nx && l.id === nx.id ? 'Nächste LEK' : 'LEK'}</span>${dn ? this.resBadge(r, true) : this.cdB(l)}</div>`),
       h(`<div class="lkn">LEK ${l.n}</div>`));
     if (tp) hero.append(h(`<div class="lkt">${esc(tp)}</div>`));
     hero.append(h(`<div class="lkd">Modul ${l.n} · ${Data.fmt(l.date)}${l.time ? ` · ${l.time} Uhr` : ''}</div>`));
@@ -316,7 +324,7 @@ const Exam = {
     if (all.length) col.append(h(`<div class="lksum"><b>${done.length}</b> von ${all.length} geschrieben${ok ? ` · <span class="g">${ok} bestanden</span>` : ''}${bad ? ` · <span class="r">${bad} nicht bestanden</span>` : ''}${done.length - ok - bad > 0 ? ` · ${done.length - ok - bad} ohne Ergebnis` : ''}</div>`));
     const order = all.filter(e => !Data.lekDone(e)).concat(done.slice().reverse());   // anstehende zuerst, geschriebene danach (neueste oben)
     order.forEach(x => {
-      const dd = Data.lekDone(x), t = Data.lekTopic(x), sel = x === l;
+      const dd = Data.lekDone(x), t = Data.lekTopic(x), sel = x.id === l.id;
       col.append(press(h(`<div class="${sel ? 'lkrow sel' : 'glass lkrow'}${dd && !sel ? ' dim' : ''}" style="--r:20px"><span class="lkb">LEK<br>${x.n}</span>
         <div class="tx"><b>LEK ${x.n}</b>${t ? `<span class="one">${esc(t)}</span>` : ''}<span>${Data.fmt(x.date)}</span></div>${dd ? this.resBadge(x.res, false) : this.cdB(x)}</div>`),
         () => { this.lekSel = x; render(2, false); }));
@@ -336,10 +344,12 @@ const Exam = {
         const p = pts.value.trim().replace(',', '.'), m = max.value.trim().replace(',', '.'), pv = p ? Number(p) : null, mv = m ? Number(m) : null;
         if ((p && isNaN(pv)) || (m && isNaN(mv))) return toast('Bitte nur Zahlen eintragen');
         if (pv != null && mv != null && pv > mv) return toast('Mehr Punkte als möglich?');
-        ev.res = { ok, pts: pts.value.trim(), max: max.value.trim(), note: note.value.trim() };
+        // über die Kennung neu suchen: wurde der Kalender inzwischen neu eingelesen (Chat-Übernahme), ginge es am alten Objekt verloren
+        const t = Data.cal.find(x => x.id === ev.id) || ev;
+        t.res = { ok, pts: pts.value.trim(), max: max.value.trim(), note: note.value.trim() };
         Data.saveCal(); Sheet.close(); render(2, false); toast('Ergebnis gespeichert');
       }));
-      if (r) col.append(btn('Ergebnis entfernen', 'link', () => { delete ev.res; Data.saveCal(); Sheet.close(); render(2, false); toast('Ergebnis entfernt'); }));
+      if (r) col.append(btn('Ergebnis entfernen', 'link', () => { const t = Data.cal.find(x => x.id === ev.id) || ev; delete t.res; Data.saveCal(); Sheet.close(); render(2, false); toast('Ergebnis entfernt'); }));
     });
   },
 

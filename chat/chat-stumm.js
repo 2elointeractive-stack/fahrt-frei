@@ -19,8 +19,11 @@ const short=t=>t<0?'Immer':when(t).replace(/^bis /,'bis ').replace(' Uhr','');
 
 function setMuted(c,until,quiet){if(!c)return;const on=until!==0;
   if(on&&until>0)MU[c.id]=until;else delete MU[c.id];save();
-  if(LV&&c.muted!==on)api('chat_members?chat_id=eq.'+c.id+'&user_id=eq.'+S.uid,{method:'PATCH',body:{muted:on}})
-    .catch(e=>{c.muted=!on;renderListIfShown();toast('Ging nicht: '+e.message)});
+  // Ablaufzeit auch an den Server (Push, Teil 9: nach Ablauf wieder melden). Ohne Spalte (älterer Server) nur „muted“.
+  if(LV){const was=c.muted,q='chat_members?chat_id=eq.'+c.id+'&user_id=eq.'+S.uid,mu=on&&until>0?new Date(until).toISOString():null;
+    api(q,{method:'PATCH',body:{muted:on,muted_until:mu}})
+      .catch(e=>/muted_until/.test(e.message||'')?api(q,{method:'PATCH',body:{muted:on}}):Promise.reject(e))
+      .catch(e=>{c.muted=was;renderListIfShown();toast('Ging nicht: '+e.message)})}
   c.muted=on;if(typeof renderListIfShown==='function')renderListIfShown();if(cur===c&&shown==='pChat'&&$('iMute'))renderChat(false);
   if(!quiet)toast(on?'Stumm '+short(until):'Ton wieder an');
   if(LV&&typeof seenNow==='function')seenNow()}

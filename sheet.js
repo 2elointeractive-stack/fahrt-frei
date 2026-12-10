@@ -21,6 +21,7 @@ const WebSheet = (() => {
       document.body.append(b); this.box = b; const fr = b.firstChild;
       fr.addEventListener('load', () => {
         this.win = fr.contentWindow; this.ready = true; this.style(); this.shown(this.isOpen);
+        if (this.file.startsWith('chat/')) setTimeout(() => window.pushSetup && window.pushSetup(), 600);   // Push-Adresse an den (neu geladenen) Chat
         try { this.win.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); }); } catch (e) {}
         if (this.pending) { const p = this.pending; this.pending = null; setTimeout(() => this.js(p), 400); }
       });
@@ -125,7 +126,8 @@ Object.assign(window, { WebSheet, AnlWeb, SymWeb, ChatWeb, Gate, Themes });
    Banner oben gleitet herein, antippen öffnet den Chat. Ist die App im Hintergrund, eine echte Mitteilung (wenn erlaubt). */
 function chatBanner(id, title, body) {
   if (document.hidden) {
-    try { if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker)
+    // mit aktivem Push meldet der Server – sonst käme es doppelt
+    try { if (!(ChatWeb.win && ChatWeb.win.pushOk) && Store.get('remChat', true) && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker)
       navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, tag: 'chat-' + id, icon: 'img/icon-192.png', badge: 'img/icon-192.png', data: { chat: id } })); } catch (e) {}
     return;
   }
@@ -140,9 +142,29 @@ function chatBanner(id, title, body) {
 }
 /* Mitteilungen erlauben: beim ersten Öffnen des Chats fragen (iPhone: nur in der Home-Bildschirm-App und nur nach Antippen möglich) */
 function askNotify() {
-  try { if ('Notification' in window && Notification.permission === 'default' && !Store.get('notifAsked', false)) { Store.set('notifAsked', true); Notification.requestPermission().catch(() => {}); } } catch (e) {}
+  try { if ('Notification' in window && Notification.permission === 'default' && !Store.get('notifAsked', false)) { Store.set('notifAsked', true);
+    Notification.requestPermission().then(p => { if (p === 'granted') pushSetup(); }).catch(() => {}); } } catch (e) {}
 }
-Object.assign(window, { chatBanner });
+/* Echtes Push (Server Teil 9): Abo beim Browser holen und dem Chat geben – der meldet es mit seinem Konto beim Server an.
+   iPhone: geht nur in der App vom Home-Bildschirm (iOS 16.4+). Öffentlicher Schlüssel (VAPID) – der geheime liegt nur auf dem Server. */
+const VAPID = 'BA_q3WVoqdrcSf5rZp58vzrgSVGyICwaoXj8K9UD2Ea1oJHuKoLH4AkCHf6r8-lN_Y3ZGYTDuachqNUx8iG3Tdg';
+let pushBusy = false;
+async function pushSetup() {
+  if (pushBusy) return; pushBusy = true;
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!Store.get('remChat', true)) return;   // in den Einstellungen ausgeschaltet
+    const reg = await navigator.serviceWorker.ready;
+    const key = Uint8Array.from(atob(VAPID.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey && btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))) !== btoa(String.fromCharCode(...key))) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const j = sub.toJSON(), o = { k: 'web', ep: j.endpoint, p: j.keys.p256dh, a: j.keys.auth };
+    for (let i = 0; i < 20; i++) { const w = ChatWeb.ready && ChatWeb.win; if (w && typeof w.setPush === 'function') { w.setPush(o); break; } await new Promise(r => setTimeout(r, 1500)); }
+  } catch (e) { } finally { pushBusy = false; }
+}
+Object.assign(window, { chatBanner, pushSetup });
+addEventListener('load', () => setTimeout(pushSetup, 2500));
 
 /* Ungelesene Nachrichten: Zahl an der Sprechblase auf der Startseite */
 function onUnread(n) {

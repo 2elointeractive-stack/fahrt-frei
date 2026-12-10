@@ -54,6 +54,8 @@ const Sheet = {
   },
   close(now) {
     const el = this.el; if (!el) return; this.el = null;
+    // sofort nicht mehr antippbar: ein zweiter schneller Tipp während des Ausblendens löste sonst „Löschen“/„Speichern“ doppelt aus (10.12.2026)
+    el.style.pointerEvents = 'none';
     const f = this.onClosed; this.onClosed = null; if (f) f();   // a.sheets.onClosed
     if (window.HelpDock) setTimeout(() => { if (!this.el) HelpDock.show(true, 'sheet'); }, now ? 0 : 200);
     removeEventListener('pointermove', this.mv); removeEventListener('pointerup', this.up);

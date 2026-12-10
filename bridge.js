@@ -119,6 +119,46 @@
   }
   window.qrMatrix = qrMatrix;   // für den Vergleichstest mit ZXing
 
+  /* ---- Kamera-Scanner (wie Qr.scan in der Android-App): Vollbild, Rückkamera, Treffer → onQr(text) in chat-kontakte.js ---- */
+  let jsqrP = null;
+  const loadJsQR = () => jsqrP || (jsqrP = new Promise((ok, no) => { if (window.jsQR) return ok(); const s = document.createElement('script');
+    s.src = 'jsQR.js'; s.onload = () => ok(); s.onerror = () => { jsqrP = null; no(new Error('Scanner nicht geladen')); }; document.head.appendChild(s); }));
+  function qrScan() {
+    const say = (t) => { try { toast(t); } catch (e) {} };
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('Die Kamera geht hier nicht – Code bitte eintippen'); return; }
+    if (!document.getElementById('qrsStyle')) {
+      const st = document.createElement('style'); st.id = 'qrsStyle';
+      st.textContent = `.qrs{position:fixed;inset:0;z-index:9999;background:rgba(6,10,20,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;opacity:0;transition:opacity .28s cubic-bezier(.2,.9,.25,1);padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+.qrs.on{opacity:1}.qrs .qv{position:relative;width:min(78vw,340px);aspect-ratio:1;border-radius:28px;overflow:hidden;transform:scale(.92);transition:transform .45s var(--spring,cubic-bezier(.3,1.32,.5,1));box-shadow:0 0 0 1px rgba(255,255,255,.18),0 20px 60px rgba(0,0,0,.5)}
+.qrs.on .qv{transform:none}.qrs video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
+.qrs .qf{position:absolute;inset:14%;border-radius:22px;border:3px solid rgba(255,255,255,.9);box-shadow:0 0 0 999px rgba(0,0,0,.28)}
+.qrs .qf.hit{border-color:#5be3a0;transition:border-color .15s}.qrs p{margin:0;color:#eef2f7;font:600 16px/1.4 -apple-system,system-ui,sans-serif;text-align:center;max-width:300px}
+.qrs button{appearance:none;border:0;border-radius:999px;padding:13px 26px;font:700 16px -apple-system,system-ui,sans-serif;color:#eef2f7;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}`;
+      document.head.appendChild(st);
+    }
+    const ov = document.createElement('div'); ov.className = 'qrs';
+    ov.innerHTML = '<div class="qv"><video playsinline muted autoplay></video><i class="qf"></i></div><p>Halte die Kamera auf den Fahrt-frei-Code</p><button type="button">Abbrechen</button>';
+    document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
+    const v = ov.querySelector('video'), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    let stream = null, done = false, t = 0;
+    const close = () => { done = true; clearTimeout(t); if (stream) stream.getTracks().forEach(k => k.stop()); ov.classList.remove('on'); setTimeout(() => ov.remove(), 300); };
+    ov.querySelector('button').onclick = close;
+    const tick = () => {
+      if (done) return;
+      if (v.readyState >= 2 && window.jsQR) {
+        const s = Math.min(v.videoWidth, v.videoHeight), w = Math.min(640, s);   // mittleres Quadrat, verkleinert: schnell auch auf alten iPhones
+        cv.width = cv.height = w; cx.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, w, w);
+        const r = window.jsQR(cx.getImageData(0, 0, w, w).data, w, w, { inversionAttempts: 'dontInvert' });
+        if (r && r.data) { ov.querySelector('.qf').classList.add('hit'); try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
+          const txt = r.data; setTimeout(() => { close(); try { window.onQr && window.onQr(txt); } catch (e) {} }, 220); return; }
+      }
+      t = setTimeout(tick, 120);
+    };
+    Promise.all([navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false }), loadJsQR()])
+      .then(([s]) => { if (done) { s.getTracks().forEach(k => k.stop()); return; } stream = s; v.srcObject = s; v.play().catch(() => {}); tick(); })
+      .catch((e) => { close(); say(e && e.name === 'NotAllowedError' ? 'Kamera nicht erlaubt – in den iPhone-Einstellungen bei Safari erlauben oder Code eintippen' : 'Kamera ging nicht – Code bitte eintippen'); });
+  }
+
   let calBefore = null, fromName = '';
   const recvAdd = (k, t, s, deck = '') => set('recv', [{ k, t, s, from: fromName, at: Date.now(), deck, nw: true }].concat(get('recv', [])).slice(0, 30));
 
@@ -187,10 +227,9 @@
     openUrl: (u) => { if (/^https:\/\/gtvbmnlmlhcucsmwhgfu\.supabase\.co\//.test(u)) window.open(u, '_blank', 'noopener'); },
     /* Kontakt-QR wie Qr.svg (Android, ZXing): echter, scanbarer Code – vorher zeigte das iPhone nur ein Muster (10.12.2026) */
     qrSvg: (t) => { try { return qrSvg(String(t)); } catch (e) { return ''; } },
-    /* Kamera-Scan gibt es im Browser nicht → Code-Feld (Kontakt hinzufügen) */
-    scanQr() { const f = () => { const i = document.getElementById('kIn'); if (i) i.focus(); };
-      if (document.getElementById('kIn')) f(); else if (typeof window.addSheet === 'function') { window.addSheet(1); setTimeout(f, 420); }
-      try { toast('Code eintippen – Scannen geht in der Android-App'); } catch (e) {} },
+    /* Kontakt-Code mit der Kamera scannen (iPhone: Safari hat keinen eingebauten QR-Leser → jsQR, erst beim ersten Scannen geladen) */
+    scanQr() { qrScan(); },
+    pushOk: () => {},   // Web-App: sheet.js liest window.pushOk im Chat direkt
     close: () => { if (P) P.WebSheet.closeFrom(window); else location.href = root + '#start'; },
     /* Helfer, Symbole, Anlagen (Helper.kt, WebSheet.Bridge) */
     theme: () => light() ? '' : 'dark',

@@ -37,6 +37,7 @@ const Spurplan = (() => {
     S.units.forEach(u => { const f = felder[u.img]; if (f) { u.feldT = f.t; u.feldG = f.g; u.info = f.info || []; u.auch = (f.auch || []).map(byId).filter(Boolean); } });
     S.bildInfo = o.bildInfo || {};
     if (App.cur === 4) render(4, false);
+    else if (typeof SEARCH !== 'undefined' && App.cur === SEARCH) SearchPage.fill(false);   // nur die Treffer neu (Tastatur bleibt offen)
   }).catch(() => {});
 
   const feld = (u) => u.feldT != null;

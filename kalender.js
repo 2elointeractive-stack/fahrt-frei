@@ -357,13 +357,15 @@ const EntrySheet = {
       col.append(labeled('Infos zum Tag', note));
       col.append(labeled('Erinnerung', Seg(['Keine', 'Am Tag', '1 Tag vorher', '1 Woche'], rem, (i) => { rem = i; })));
       col.append(switchRow('Countdown', 'Unter „Als Nächstes“ mit „noch X Tage“', cd, (v) => { cd = v; }, false));
+      let made = 0;
       col.append(btn('Speichern', 'mt14', () => {
         const title = name.value.trim() || auto();
         if (!title) return toast('Bitte einen Titel eintragen');
         if (from && to && to < from) return toast('„Bis“ liegt vor „Von“');
         const t = T[type];
-        let target = e ? Data.cal.find(x => x.id === e.id) : null;
-        if (!target) { target = { id: Date.now(), type: t, date: day, time: '', end: '', title: '', loc: '', note: '', rem: Data.remDef, app: true, push: true, cd: false, n: 0, sub: '' }; Data.cal.push(target); }
+        // zweiter Tipp auf „Speichern“: denselben neuen Eintrag nehmen, nicht noch einen anlegen
+        let target = e ? Data.cal.find(x => x.id === e.id) : made ? Data.cal.find(x => x.id === made) : null;
+        if (!target) { made = Date.now(); target = { id: made, type: t, date: day, time: '', end: '', title: '', loc: '', note: '', rem: Data.remDef, app: true, push: true, cd: false, n: 0, sub: '' }; Data.cal.push(target); }
         Object.assign(target, { type: t, date: day, time: from, end: to, title, loc: loc.value.trim(), note: note.value.trim(), cd, rem: REMS[rem], n: t === 'lek' ? mod : 0, sub: t === 'ex' ? EX[ex] : '' });
         Data.saveCal();
         if (App.cur === CAL) CalPage.show(day, false);

@@ -1,4 +1,4 @@
-const V = 'f71c90c7e7f6';   // von werkzeuge\web_sw.ps1 geschrieben
+const V = '8e5d679c9551';   // von werkzeuge\web_sw.ps1 geschrieben
 /* Offline-Betrieb der Web-App: das Grundgerüst (sw-files.json) wird beim Installieren gespeichert,
    Bilder und Anlagen-Seiten beim ersten Ansehen. Der Chat (Supabase) geht immer direkt ins Internet. */
 'use strict';
@@ -47,13 +47,25 @@ self.addEventListener('fetch', (e) => {
   })());
 });
 
+/* Echtes Push vom Server (Teil 9, 10.12.2026): auch wenn die App ganz zu ist.
+   Immer eine Mitteilung zeigen: Safari (iPhone) entzieht das Abo, wenn ein Push still bleibt. Ist die App offen,
+   schickt der Server ohnehin nichts (push_alive) – höchstens im Übergang ersetzt sie das Banner (gleicher „tag“). */
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil((async () => {
+    await self.registration.showNotification(d.title || 'Fahrt frei', { body: d.body || 'Neue Nachricht', tag: 'chat-' + (d.id || ''), renotify: true,
+      icon: 'img/icon-192.png', badge: 'img/icon-192.png', data: { chat: d.id || '' } });
+  })());
+});
+
 /* Mitteilung „Neue Nachricht" antippen: App nach vorn holen und den Chat öffnen (sheet.js chatBanner, 10.12.2026) */
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const chat = (e.notification.data || {}).chat || '';
   e.waitUntil((async () => {
-    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // nur das Hauptfenster – das Chat-iframe zählt auch als „Fenster“, hört aber nicht auf openChat
+    const all = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(c => c.frameType !== 'nested' && !/\/chat\//.test(new URL(c.url).pathname));
     for (const c of all) { try { await c.focus(); c.postMessage({ openChat: chat }); return; } catch (err) { } }
-    await self.clients.openWindow('./#chat');
+    await self.clients.openWindow('./#chat' + (chat ? '=' + encodeURIComponent(chat) : ''));
   })());
 });

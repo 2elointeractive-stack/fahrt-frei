@@ -143,7 +143,8 @@ const Content = {
   setAbbr(d, s) { const o = Store.get('deckAbbr', {}), v = String(s || '').trim().slice(0, 4); if (v) o[d] = v; else delete o[d]; Store.set('deckAbbr', o); },
   colIdx(d) { const o = Store.get('deckCol', {}); const i = o[d]; if (i >= 0 && i < DECK_COLS.length) return i; const k = DECKS.indexOf(d); return (k >= 0 ? k : Math.abs(javaHash(d))) % DECK_COLS.length; },
   setCol(d, i) { const o = Store.get('deckCol', {}); if (i == null) delete o[d]; else o[d] = i; Store.set('deckCol', o); },
-  addDeck(n, col) { Store.set('decksOwn', this.extra().concat(n)); this.setCol(n, col); },
+  addDeck(n, col) { Store.set('decksOwn', this.extra().concat(n)); this.setCol(n, col);
+    Store.set('decksDel', Store.get('decksDel', []).filter(x => x !== n)); },   // wie Content.kt
   renameDeck(old, nw, col) {
     if (nw !== old) {
       const o = Store.get('deckRen', {}); for (const k in o) if (o[k] === old) o[k] = nw;
@@ -159,8 +160,11 @@ const Content = {
     const gone = this.cards.map((c, i) => [i, c]).filter(([, c]) => c.deck === d), ex = this.extra().includes(d), col = Store.get('deckCol', {})[d];
     this.cards = this.cards.filter(c => c.deck !== d);
     const ids = gone.map(([, c]) => c.id).filter(id => id && !id.startsWith('own|'));
-    Store.set('cardsDel', [...new Set(Store.get('cardsDel', []).concat(ids))]); Store.set('decksOwn', this.extra().filter(x => x !== d)); this.save();
+    Store.set('cardsDel', [...new Set(Store.get('cardsDel', []).concat(ids))]); Store.set('decksOwn', this.extra().filter(x => x !== d));
+    Store.set('decksDel', [...new Set(Store.get('decksDel', []).concat(d))]);   // wie Content.kt: spätere neue Kartei-Karten dieses Moduls bleiben weg
+    this.save();
     return () => { gone.forEach(([i, c]) => this.cards.splice(Math.min(i, this.cards.length), 0, c));
+      Store.set('decksDel', Store.get('decksDel', []).filter(x => x !== d));
       Store.set('cardsDel', Store.get('cardsDel', []).filter(x => !ids.includes(x))); if (ex) Store.set('decksOwn', this.extra().concat(d)); if (col != null) this.setCol(d, col); this.save(); };
   },
   deleteCard(c) {
@@ -371,11 +375,40 @@ function render(i, top = true) {
 }
 /* Seiten 6–8 (Kalender, Suche, Meine Sachen) gehören zur Startseite: Leiste bleibt auf „Start“ */
 const HASH = ['start', 'karten', 'ueben', 'signale', 'spurplan', 'arbeitsmittel', 'kalender', 'suche', 'meine'];
+/* „Zurück“ wie onBackPressed (MainActivity.kt) – für die Zurück-Taste/-Geste des Browsers. true = etwas geschlossen */
+App.back = function () {
+  const qs = document.querySelector('.qrs'); if (qs) { const x = qs.querySelector('.qrx, button'); if (x) x.click(); else qs.remove(); return true; }
+  const w = window.WebSheet && WebSheet.top(); if (w) { w.back(); return true; }
+  if (window.HelpWeb && HelpWeb.isOpen && HelpWeb.back) { HelpWeb.back(); return true; }
+  if (Sheet.el) { Sheet.close(); return true; }
+  // Signals/Spurplan/AmPage/CalPage sind „const“ (nicht an window) → direkt ansprechen; alle Skripte sind da, wenn jemand zurück wischt
+  // läuft ein Quiz/eine Abfrage: Zurück beendet es (wie ✕ und wie Android)
+  const run = App.cur === 2 ? (Quiz.run || Exam.run) : App.cur === 3 ? Signals.run : App.cur === 4 ? Spurplan.run : App.cur === 5 ? AmPage.run : null;
+  if (run && run.exit) { run.exit(); return true; }
+  const busy = Signals.run || AmPage.run || Spurplan.busy;
+  if (App.fromSearch && App.cur !== SEARCH && !busy) {   // aus einem Suchtreffer zurück zu den Ergebnissen (Suchwort bleibt)
+    App.fromSearch = false; Signals.toHome(); Spurplan.toHome(); AmPage.open(null);
+    App.cur = SEARCH; Tabs.select(0); render(SEARCH); return true; }
+  if (App.cur === 3 && Signals.view !== 'home' && !Signals.run) { Signals.view = 'home'; render(3); return true; }
+  if (App.cur === 4 && !Spurplan.busy && Spurplan.view !== 'home') { Spurplan.back(); return true; }
+  if (App.cur === 5 && AmPage.sel && !AmPage.run) { AmPage.open(null); render(5); return true; }
+  if (App.cur === 6 && CalPage.back()) return true;
+  if (App.cur !== 0) { go(0); return true; }
+  return false;
+};
+/* Browser-Verlauf: ein „Puffer“-Eintrag fängt die Zurück-Geste ab; nur auf der Startseite ohne offenes Blatt verlässt sie die App */
+addEventListener('popstate', () => {
+  // Anmeldung, App-Sperre, Nutzungsbedingungen: Zurück verlässt die App (wie Android)
+  if ((window.Legal && Legal.shown) || (window.AppLock && AppLock.el) || (window.Gate && !Gate.signedIn())) { history.back(); return; }
+  if (App.back()) { if (!(history.state && history.state.g)) history.pushState({ g: 1 }, '', '#' + HASH[App.cur]); } else history.back();
+});
 function go(i) {
   if (i === 'chat') { ChatWeb.open(); askNotify(); return; }
   if (window.CalPage) CalPage.closeSel();
+  if (i === 0 || i === SEARCH) App.fromSearch = false;
   App.cur = i; Tabs.select(i > 5 ? 0 : i); render(i);
-  history.replaceState(null, '', '#' + HASH[i]);
+  // Adresse mitführen; fehlt der Puffer für die Zurück-Geste (Start oder nach Zurück ganz vorn), neu anlegen
+  if (history.state && history.state.g) history.replaceState(history.state, '', '#' + HASH[i]); else history.pushState({ g: 1 }, '', '#' + HASH[i]);
 }
 
 /* ---------- Tab-Leiste mit gleitender Glaslinse (TabBar.kt: Linse folgt dem Finger, rastet mit Feder ein) ---------- */
@@ -393,7 +426,7 @@ const Tabs = {
     bar.addEventListener('pointermove', (e) => { if (!drag) return; if (Math.abs(e.clientX - x0) > 6) moved = true; if (!moved) return;
       const r = bar.getBoundingClientRect(), i = at(e.clientX); this.x = Math.max(this.L[0], Math.min(this.L[5] + this.W[5] - this.w, e.clientX - r.left - this.w / 2)); this.hover(i); this.paint(); });
     const end = (e, ok) => { if (!drag) return; drag = false; stopS(); stopS = spring(() => this.s || 1, (v) => { this.s = v; this.paint(); }, 1, { k: 320, d: 13 });
-      if (ok) { const i = at(e.clientX); if (i !== App.cur) go(i); else this.select(i); } else this.select(App.cur); };
+      if (ok) { const i = at(e.clientX); App.fromSearch = false; if (i !== App.cur) go(i); else this.select(i); } else this.select(App.cur); };   // Tab gewählt = nicht mehr „aus der Suche“ (goTab)
     bar.addEventListener('pointerup', (e) => end(e, true));
     bar.addEventListener('pointercancel', (e) => end(e, false));
     addEventListener('keydown', (e) => { if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -439,8 +472,12 @@ const Tabs = {
   if (gate) Gate.lock(); else setTimeout(() => ChatWeb.warm(), 1500);
   AppLock.check();
   /* Startanimation, dann die Nutzungsbedingungen (Legal), dann Begrüßung bzw. Tagesüberblick – wie MainActivity */
+  /* Start aus einer Mitteilung (App war zu): „#chat=<id>“ → gleich diesen Chat öffnen (sw.js notificationclick) */
+  const hc = /^#chat(?:=(.+))?$/.exec(location.hash);
+  if (hc) history.replaceState(history.state, '', location.pathname + '#start');   // Puffer (go) behalten
   Splash.run(() => Legal.check(() => {
     if (gate || AppLock.el) return;
+    if (hc) { const id = hc[1] ? decodeURIComponent(hc[1]) : ''; ChatWeb.open(id ? `typeof openChatId==='function'&&openChatId(${JSON.stringify(id)})` : ''); return; }
     if (!Store.get('name', '')) setTimeout(() => Welcome.open(), 600);
     else setTimeout(() => { if (!Sheet.el) OpenHint.open(); }, 700);
   }));

@@ -32,10 +32,10 @@ Cards.openManage = function (d) { this.listView = true; this.query = ''; if (d) 
 extend(Content, {
   hasDeletedBuiltin() { return Store.get('cardsDel', []).length > 0 || Store.get('decksDel', []).length > 0; },
   restoreBuiltin() {
-    const before = this.cards.length, have = new Set(this.cards.map(c => c.id));
+    // wie Android (syncKartei): über den normalen Abgleich – so kommen die Karten an ihren Platz, mit umbenanntem Modulnamen
+    const before = this.cards.length;
     localStorage.removeItem('ff.cardsDel'); localStorage.removeItem('ff.decksDel');
-    (this.base || []).forEach(c => { if (!have.has(c.id)) this.cards.push(Object.assign({}, c)); });
-    this.save(); return this.cards.length - before;
+    this.save(); this.load(this.base || []); this.save(); return this.cards.length - before;
   },
 });
 

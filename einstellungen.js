@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.15.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.16.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -124,18 +124,18 @@ const OpenHint = {
     const toExam = l && dl <= 7, nm = Store.get('name', '');
     const hints = Data.appHints().filter(e => !(toExam && e === l)).slice(0, 2).map(e =>
       `<b>${esc(e.type === 'lek' ? 'LEK ' + e.n : e.title)}</b> ${Data.inDays(Data.daysTo(e.date))}` + (e.time ? ` um ${esc(e.time)}` : ''));
-    const o = Content.openCount();
-    const msg = 'Schön, dass du da bist' + (nm ? `, <b>${esc(nm)}</b>` : '') + '! ' + (o === 0 ? 'Alle Karten sitzen – stark!' : o === 1 ? '<b>1 Karte</b> sitzt noch nicht.' : `<b>${o} Karten</b> sitzen noch nicht.`) +
+    const o = Content.openCount(), none = !Content.cards.length;   // ohne Karten (Online-Start) nicht „alle sitzen“ loben
+    const msg = 'Schön, dass du da bist' + (nm ? `, <b>${esc(nm)}</b>` : '') + '! ' + (none ? 'Du hast noch keine Karteikarten – leg deine ersten an oder lass sie dir im Chat schicken.' : o === 0 ? 'Alle Karten sitzen – stark!' : o === 1 ? '<b>1 Karte</b> sitzt noch nicht.' : `<b>${o} Karten</b> sitzen noch nicht.`) +
       (toExam ? ` Und <b>LEK ${l.n}</b> ist ${Data.inDays(dl)} – lass uns dafür üben.` : '') + (hints.length ? ` Denk auch an: ${hints.join(' und ')}.` : '');
     Sheet.open((col) => {
       const [r] = helperRow(msg); r.classList.add('mb14'); col.append(r);
       const facts = h(`<div class="facts"></div>`);
       const fact = (n, s) => h(`<div class="soft fact"><b>${n}</b><span>${s}</span></div>`);
-      facts.append(fact(`${Content.pct()} %`, 'gelernt'));
+      if (!none) facts.append(fact(`${Content.pct()} %`, 'gelernt'));
       if (Data.cdOn && l && l.cd) facts.append(fact(dl, `Tage bis LEK ${l.n}`));
       if (Data.cdOn && w && w.cd && dw >= 0) facts.append(fact(dw, 'Tage bis Prüfung'));
       col.append(facts);
-      col.append(btn(toExam ? `Für LEK ${l.n} üben` : 'Los geht’s', 'mt16', () => { Sheet.close(); if (toExam) { Exam.lekSel = l; Exam.showTab(1); go(2); } else go(1); }),
+      col.append(btn(toExam ? `Für LEK ${l.n} üben` : none ? 'Erste Karte anlegen' : 'Los geht’s', 'mt16', () => { Sheet.close(); if (toExam) { Exam.lekSel = l; Exam.showTab(1); go(2); } else if (none) { Cards.openManage(); go(1); } else go(1); }),
         btn('Später', 'ghost', () => Sheet.close()), h(`<p class="lfoot">Diesen Hinweis kannst du in den Einstellungen ausschalten.</p>`));
     });
   },
@@ -152,6 +152,27 @@ const SettingsSheet = {
       name.addEventListener('change', save);
       col.append(labeled('Dein Name', name));
       col.append(sec('Termine', 's14'), mrow('Kalender', 'Countdown, Erinnerung, Einträge aufräumen', () => { save(); CalSheet.open(true); }));
+      /* Mitteilungen bei neuen Chat-Nachrichten (wie Android „Benachrichtigungen › Chat-Nachrichten“, 10.12.2026).
+         iPhone: Push gibt es nur in der App vom Home-Bildschirm (iOS 16.4+), Erlauben nur nach Antippen. */
+      col.append(sec('Mitteilungen', 's14'));
+      const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      const can = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+      const info = (t, s) => h(`<div class="glass mrow" style="--r:20px"><div class="tx"><b>${esc(t)}</b><span>${esc(s)}</span></div></div>`);   // nur Hinweis, nicht antippbar
+      if (!can) col.append(info('Mitteilungen gibt es hier nicht', ios && !home ? 'Auf dem iPhone nur in der App vom Home-Bildschirm: in Safari unten „Teilen“ → „Zum Home-Bildschirm“, dann von dort öffnen' : 'Dieser Browser kann keine Mitteilungen zeigen'));
+      else if (Notification.permission === 'denied') col.append(info('Mitteilungen sind aus', ios ? 'Erlauben in den iPhone-Einstellungen → Mitteilungen → Fahrt frei' : 'Erlauben in den Website-Einstellungen des Browsers'));
+      else if (Notification.permission === 'default') col.append(mrow('Mitteilungen erlauben', 'Neue Chat-Nachrichten und Kontaktanfragen auch, wenn die App zu ist', () => {
+        Store.set('notifAsked', true);
+        Notification.requestPermission().then(p => { if (p === 'granted') { Store.set('remChat', true); pushSetup(); toast('Mitteilungen sind an'); } this.open(); }).catch(() => {});
+      }));
+      else col.append(switchRow('Chat-Nachrichten', 'Neue Nachrichten in Chats und Gruppen sowie Kontaktanfragen – auch wenn die App zu ist', Store.get('remChat', true), (v) => {
+        Store.set('remChat', v);
+        if (v) pushSetup(); else {
+          try { const w = ChatWeb.win; if (w && w.pushOff) w.pushOff(); } catch (e) {}
+          // auch beim Browser abbestellen: dann meldet der Push-Dienst „weg“ und der Server löscht den Eintrag (auch wenn der Chat nicht geladen war)
+          navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(s => s && s.unsubscribe()).catch(() => {});
+        }
+      }, false));
       col.append(sec('Helfer', 's14'),
         switchRow('Tagesüberblick beim Start', 'Der Helfer sagt beim Öffnen der App kurz, was heute dran ist', Data.openOn, (v) => { Data.openOn = v; }),
         switchRow('Helfer meldet sich bei Fragen', 'Wenn du 45 Sekunden an einer Karte oder Frage hängst, bietet der Helfer eine Erklärung an – höchstens alle 15 Minuten', Data.nudgeOn, (v) => { Data.nudgeOn = v; }, false));
@@ -207,11 +228,27 @@ const Backup = {
       else if (typeof v === 'number') data[key] = { t: this.FLOAT.includes(key) ? 'f' : this.LONG.includes(key) || !Number.isInteger(v) || Math.abs(v) > 2147483647 ? (Number.isInteger(v) ? 'l' : 'f') : 'i', v: String(v) };
       else data[key] = { t: 's', v: typeof v === 'string' ? v : JSON.stringify(v) };
     }
+    // Android setzt ohne „look2“ das Design auf Dämmerung zurück (Data.kt) → mitgeben, damit das gewählte Design bleibt
+    if (!data.look2) data.look2 = { t: 'b', v: 'true' };
     return JSON.stringify({ app: 'Fahrt frei', version: 1, saved: Data.todayIso(), data }, null, 1);
   },
   save() {
-    const blob = new Blob([this.make()], { type: 'application/json' }), url = URL.createObjectURL(blob);
-    const a = h(`<a download="Fahrt-frei-Speicherstand-${Data.todayIso()}.json" href="${url}"></a>`); document.body.append(a); a.click(); a.remove();
+    const name = `Fahrt-frei-Speicherstand-${Data.todayIso()}.json`, txt = this.make();
+    /* iPhone (App vom Home-Bildschirm): ein Download-Link tut dort oft nichts oder öffnet die Datei ohne Zurück →
+       „Teilen“-Menü mit der Datei („In Dateien sichern“, Mail, Cloud). Sonst wie bisher herunterladen. */
+    try {
+      const file = new File([txt], name, { type: 'application/json' });
+      if (navigator.maxTouchPoints > 0 && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {   // nur Handy/Tablet; am PC normal herunterladen
+        navigator.share({ files: [file], title: 'Fahrt frei – Speicherstand' }).then(() => toast('Speicherstand gespeichert'))
+          .catch((e) => { if (!e || e.name !== 'AbortError') this.download(txt, name); });
+        return;
+      }
+    } catch (e) {}
+    this.download(txt, name);
+  },
+  download(txt, name) {
+    const blob = new Blob([txt], { type: 'application/json' }), url = URL.createObjectURL(blob);
+    const a = h(`<a download="${name}" href="${url}"></a>`); document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000); toast('Speicherstand gespeichert');
   },
   /* Prüft eine Sicherung: [Datum, Einträge, Karten] oder null */
@@ -231,7 +268,8 @@ const Backup = {
     for (const k in keep) localStorage.setItem('ff.' + k, keep[k]);
   },
   load() {
-    const inp = h(`<input type="file" accept=".json,application/json" hidden>`); document.body.append(inp);
+    document.querySelectorAll('input.bkin').forEach(x => x.remove());   // von einer abgebrochenen Auswahl übrig
+    const inp = h(`<input class="bkin" type="file" accept=".json,application/json" hidden>`); document.body.append(inp);
     inp.addEventListener('change', () => { const f = inp.files[0]; inp.remove(); if (!f) return;
       f.text().then(t => { const i = this.info(t); if (!i) return toast('Das ist kein Speicherstand von Fahrt frei'); this.confirm(t, i); }); });
     inp.click();
@@ -239,7 +277,8 @@ const Backup = {
   /* Sicherung einspielen – vorher genau sagen, was passiert */
   confirm(txt, [saved, nCal, nCards]) {
     Sheet.open((col) => {
-      let d = saved; try { d = Data.fmt(saved.slice(0, 10)); } catch { }
+      // nur ein echtes Datum formatieren (kaputtes „saved“ ergab „Vom undefined, NaN.NaN.NaN“)
+      const d = /^\d{4}-\d\d-\d\d/.test(saved) ? Data.fmt(saved.slice(0, 10)) : 'unbekanntem Datum';
       col.append(h(`<h2 class="shh">Speicherstand hochladen?</h2>`), h(`<p class="shtext">Vom ${esc(d)}: ${nCal} Kalender-Einträge, ${nCards > 0 ? nCards : 'die vorgegebenen'} Karteikarten, dazu Lernstand, Ergebnisse und Einstellungen.<br><br>Die App übernimmt danach alles automatisch. Dein jetziger Stand wird dadurch ersetzt – lade ihn vorher herunter, wenn du ihn behalten willst.</p>`));
       const r = h(`<div class="row2 mt18"></div>`);
       r.append(btn('Abbrechen', 'ghost', () => Sheet.close()), btn('Hochladen', 'danger', () => {
