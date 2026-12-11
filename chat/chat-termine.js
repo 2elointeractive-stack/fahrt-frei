@@ -126,9 +126,10 @@ function adoptSheet(m){const mine=m.f===0;const K=classify(m.evs);const sel=new 
     btn()})}
 
 /* Automatisch übernehmen: neue Termin-Nachrichten in Chats mit „automatisch“ */
-const _apply=applyChat;applyChat=function(c,first){_apply(c,first);
+/* (Vorschau ohne Server hat kein applyChat → nichts anhängen, statt mit Fehler abzubrechen) */
+if(typeof applyChat==='function'){const _apply=applyChat;applyChat=function(c,first){_apply(c,first);
   try{const auto=autoSet();if(!auto.has(String(c.id)))return;const h=handled();
     const todo=c.msgs.filter(m=>m.t==='evs'&&!m.del&&m.f!==0&&m.id&&!isTmp(m.id)&&!h.has(m.id));if(!todo.length)return;
     let n=0;todo.forEach(m=>{const items=classify(m.evs).filter(x=>x.k!=='s');if(items.length)n+=adopt(items);m.done=true});markDone(todo.map(m=>m.id));
-    if(n)undoToast((n===1?'1 Termin':n+' Termine')+' aus „'+cName(c)+'“ automatisch übernommen',()=>undo(null))}catch(e){console.warn(e)}};
+    if(n)undoToast((n===1?'1 Termin':n+' Termine')+' aus „'+cName(c)+'“ automatisch übernommen',()=>undo(null))}catch(e){console.warn(e)}}}
 })();

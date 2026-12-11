@@ -431,6 +431,10 @@ const Tabs = {
     TABS.forEach((t, i) => { const b = h(`<button class="tab" aria-label="${t}"${i === 4 ? ' data-chat' : ''}>${ico(TAB_ICO()[i])}<span>${t}</span></button>`); bar.append(b); this.tabs.push(b); });
     onUnread(Store.get('unread', 0));
     this.layout(); addEventListener('resize', () => { this.layout(); this.jump(App.cur); });
+    /* Leiste ändert ihre Breite auch ohne „resize“ (Design wechselt Leistenform, Schrift lädt nach, Android-Chrome blendet die
+       Adresszeile ein/aus) – sonst sitzen Symbole und Linse daneben (gemeldet 11.12.2026) */
+    let bw0 = bar.clientWidth; new ResizeObserver(() => { const w = bar.clientWidth; if (!w || w === bw0) return; bw0 = w; this.layout(); this.jump(App.cur); }).observe(bar);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { this.layout(); this.jump(App.cur); });
     let drag = false, x0 = 0, moved = false, stopS = () => {};
     const at = (cx) => { const r = bar.getBoundingClientRect(), x = cx - r.left; let k = this.L.length - 1;
       for (let i = 0; i < this.L.length; i++) if (x < this.L[i] + this.W[i]) { k = i; break; } return k; };

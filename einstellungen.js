@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.22.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.23.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -193,6 +193,10 @@ const SettingsSheet = {
       col.append(grid, h(`<p class="shnote">Auto: hell am Tag, Dämmerung morgens beim Sonnenaufgang und abends beim Sonnenuntergang, Nacht dazwischen – ohne Internet und ohne Standort berechnet.</p>`));
       col.append(sec('Nachschlagen'), mrow('Anlagen', 'Richtlinien und Unterlagen lesen und durchsuchen', () => { save(); Sheet.close(); setTimeout(() => AnlWeb.open(), 260); }));
       col.append(sec('Deine Daten'), mrow('Speicherstand & Zurückholen', 'Findest du jetzt in „Meine Sachen“ auf der Startseite', () => { save(); Sheet.close(); setTimeout(() => go(MINE), 260); }));
+      // Updates nachholen (11.12.2026): neue Version holen und gleich übernehmen
+      col.append(sec('Updates'), mrow(WebUpdate.ready ? 'Update verfügbar' : 'Nach Updates suchen',
+        WebUpdate.ready ? 'Neue Version ist geladen – tippen zum Übernehmen' : `Du hast ${VERSION} · tippen zum Nachsehen`,
+        () => { save(); Sheet.close(); setTimeout(() => WebUpdate.check(true), 260); }));
       col.append(sec('Über die App'));
       const about = h(`<div class="glass about" style="--r:22px"><div class="arow"><div class="tx"><b>Fahrt frei</b><span>Lern-App Fahrdienstleiter · Version ${VERSION}</span></div></div></div>`);
       about.firstChild.prepend(studioLogo(56));

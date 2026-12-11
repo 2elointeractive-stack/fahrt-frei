@@ -34,6 +34,8 @@ body.q .l3seg>button.on,body.q .seg>button.on{font-weight:600}
 .tabbed.enter .scroll>:nth-child(6),.tabbed.enter .reg>:nth-child(6){animation-delay:140ms}
 .tabbed.enter .scroll>:nth-child(n+7),.tabbed.enter .reg>:nth-child(n+7){animation-delay:168ms}
 @keyframes tabRise{from{opacity:0;transform:translate(16px,10px)}}
+/* lange Listen: nur die ersten Einträge (sichtbarer Bereich) gleiten herein – alle zu bewegen kostete beim Wechsel zum Chat Bilder (11.12.2026) */
+.tabbed.enter .pane:not(.away):not(.later) .scroll>:nth-child(n+12),.tabbed.enter .pane:not(.away):not(.later) .reg>:nth-child(n+12){animation:none}
 .tabbed.leave .pane:not(.away):not(.later) .scroll>*,.tabbed.leave .pane:not(.away):not(.later) .reg>*{opacity:0;transition:opacity .2s ease-out}
 .live .reg{padding-top:calc(var(--top,24px) + 24px);padding-bottom:calc(var(--bot,0px) + var(--bar,0px) + 24px)}
 .live .chead{padding-top:calc(var(--top,24px) + 6px)}

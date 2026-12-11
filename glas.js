@@ -67,16 +67,17 @@
   /* ruhige Fassung der Leisten-Linse je Leiste */
   function body(g, P, b, light, lift) {
     const bar = document.documentElement.dataset.bar || 'vD', root = document.documentElement;
-    const acc = css(document.body, '--accent') || '#ffb48a', rest = 1 - lift;   // body: im Chat stehen die Farben am body (erbt in der App von html)
+    const acc = css(document.body, '--accent') || '#ffb48a', rest = 1 - .3 * lift, pillA = 1 - .5 * lift;   // body: im Chat stehen die Farben am body (erbt in der App von html)
+    /* 11.12.2026: Die Farbe des Designs bleibt auch beim Gleiten (vorher wurde die Linse angehoben farblos – „altes Design“) */
     const lin = (stops, a) => { const lg = g.createLinearGradient(b.l, b.t, b.r, b.bt); stops.forEach((c, i) => lg.addColorStop(i / (stops.length - 1), rgba(c, a))); return lg; };
     /* 11.12.2026: exakt wie die Android-App (Ui.kt Seg + TabBar.kt GelDraw mit Glas.q1/q2): Glas-Grund, darüber die Leistenfarben des Designs blass, Akzent-Ring */
     const q2 = bar === 'vD' ? mixPink(acc) : bar === 'vE' ? '#7b5cff' : bar === 'vG' ? mixWhite(acc) : acc;
     const pill = light ? 'rgba(255,255,255,.92)' : (css(document.body, '--g-top') || 'rgba(255,255,255,.15)');
-    g.save(); g.globalAlpha = rest; g.fillStyle = pill; g.fill(P); g.restore();
+    g.save(); g.globalAlpha = pillA; g.fillStyle = pill; g.fill(P); g.restore();
     if (bar === 'vF') { g.fillStyle = rgba(acc, .08 * rest); g.fill(P); }
     else { const lg = g.createLinearGradient(b.l, b.t, b.r, b.bt); lg.addColorStop(0, rgba(acc, (light ? .26 : .32) * rest)); lg.addColorStop(1, rgba(q2, (light ? .16 : .22) * rest)); g.fillStyle = lg; g.fill(P); }
     g.fillStyle = rgba('#fff', (light ? .42 : .09) * lift); g.fill(P);
-    if (lift < .99) { g.lineWidth = 1.4; g.strokeStyle = rgba(acc, (bar === 'vF' ? .7 : .5) * rest); g.stroke(P); }
+    g.lineWidth = 1.4; g.strokeStyle = rgba(acc, (bar === 'vF' ? .7 : .5) * (1 - .45 * lift)); g.stroke(P);
     if (bar === 'vF') return 'neon';
   }
   let whC = '', whV = '';

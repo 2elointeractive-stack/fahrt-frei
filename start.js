@@ -186,18 +186,56 @@ const AppLock = {
 window.AppLock = AppLock;
 setInterval(() => AppLock.check(), 30000);   // befristete Sperre läuft ab
 
+/* ---------- Updates (Update.kt): neue Version → Hinweis-Blatt; nachholen in Einstellungen › Updates ---------- */
+const WebUpdate = {
+  reg: null, ready: false, later: false, busy: false,
+  apply(msg = 'Auf die neueste Version aktualisiert') { this.ready = false; sessionStorage.setItem('ff.toast', msg); location.reload(); },
+  offer() {
+    if (!this.ready || this.shown) return;
+    if (Sheet.el || document.hidden) { setTimeout(() => this.offer(), 1500); return; }   // erst, wenn kein anderes Blatt offen ist
+    this.shown = true;
+    Sheet.open((col) => {
+      col.append(h(`<h2 class="shh" style="margin-bottom:4px">Update verfügbar</h2>`),
+        h(`<p style="margin:0 0 18px;color:var(--muted);font-size:14.5px;line-height:1.4">Eine neue Version von Fahrt frei ist geladen. Dein Lernstand, deine Karten und dein Kalender bleiben erhalten.</p>`),
+        btn('Jetzt aktualisieren', '', () => { Sheet.close(); setTimeout(() => this.apply(), 250); }),
+        btn('Später', 'ghost upl', () => { this.later = true; Sheet.close(); toast('Du findest das Update in den Einstellungen'); }));
+    });
+    Sheet.onClosed = () => { this.later = true; };
+  },
+  /* aus den Einstellungen: nachsehen und gleich übernehmen */
+  async check(manual) {
+    if (this.ready) { this.apply(); return; }
+    if (!this.reg) { if (manual) toast('Updates gibt es nur in der installierten Web-App'); return; }
+    if (this.busy) return; this.busy = true;
+    if (manual) { toast('Sehe nach …'); this.shown = true; }   // gleich übernehmen, kein zusätzliches Blatt
+    try {
+      await this.reg.update();
+      const w = this.reg.installing || this.reg.waiting;
+      if (w) {   // neue Version lädt: warten, bis sie übernommen ist (controllerchange setzt ready)
+        await new Promise((ok) => { const t = setTimeout(ok, 30000); navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(t); ok(); }, { once: true }); });
+        if (this.ready) { this.apply(); return; }
+      }
+      if (manual) toast(`Du hast die neueste Version (${typeof VERSION !== 'undefined' ? VERSION : ''})`);
+    } catch (e) { if (manual) toast('Keine Verbindung – später nochmal versuchen'); }
+    finally { this.busy = false; }
+  },
+};
+window.WebUpdate = WebUpdate;
+
 /* ---------- Offline: Service Worker (nicht auf dem Entwicklungs-Rechner, außer zum Testen mit ff.swdev) ---------- */
 if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || localStorage.getItem('ff.swdev'))) {
   /* erst 4 s nach dem Laden: die App soll zuerst sichtbar sein, das Offline-Paket kommt danach */
   addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js').then((reg) => {
+    WebUpdate.reg = reg;
     /* Auf dem iPhone bleibt die Web-App lange im Speicher: beim Zurückkehren nach neuer Version fragen … */
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {}), 4000));
-  /* … und eine neue Version still übernehmen, sobald man die App das nächste Mal wieder öffnet (nie mitten in einer Eingabe) */
-  let fresh = false; const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) fresh = true; });
+  /* … neue Version da (11.12.2026): Hinweis-Blatt „Jetzt aktualisieren / Später“. „Später“ übernimmt sie still,
+     sobald man die App das nächste Mal verlässt; in den Einstellungen › Updates geht es jederzeit sofort. */
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { WebUpdate.ready = true; WebUpdate.offer(); } });
   document.addEventListener('visibilitychange', () => {
-    if (fresh && document.hidden) { fresh = false; sessionStorage.setItem('ff.toast', 'Neue Version geladen'); location.reload(); }
+    if (WebUpdate.ready && WebUpdate.later && document.hidden) WebUpdate.apply('Neue Version geladen');
   });
   /* Mitteilung angetippt (sw.js notificationclick) → diesen Chat öffnen */
   navigator.serviceWorker.addEventListener('message', (e) => {

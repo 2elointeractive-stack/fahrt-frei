@@ -740,7 +740,21 @@ function memberSheet(u,isAdm){const c=cur;isAdm=isAdm||adminMode;const p=U[u];
    if($('mRm'))$('mRm').onclick=()=>confirm2(p.fn+' entfernen?',p.fn+' bekommt keine Nachrichten mehr aus dieser Gruppe.','Entfernen',()=>{c.mem=c.mem.filter(x=>x!==u);push({t:'sys',text:'Du hast '+p.fn+' entfernt'});renderChat(false)})})}
 
 /* ---------- Blätter ---------- */
-function openSheet(html,after){$('sb').innerHTML=html;$('sb').scrollTop=0;$('sh').classList.add('on');$('scrim').classList.add('on');after&&after()}
+function openSheet(html,after){$('sb').innerHTML=html;$('sb').scrollTop=0;$('sh').classList.add('on');$('scrim').classList.add('on');
+  // Profilbild antippen = groß ansehen wie bei WhatsApp (11.12.2026). Dein eigenes Bild im Status-Blatt wählt weiter ein neues.
+  $('sb').querySelectorAll('.prof .av').forEach(a=>{const im=a.querySelector('img');if(!im||a.closest('label'))return;a.classList.add('zoomable');
+    a.onclick=e=>{e.stopPropagation();picView(im.src,(a.parentElement.querySelector('b')||{}).textContent||'',a)}});
+  after&&after()}
+/* Bild groß: wächst aus dem Kreis heraus, Antippen oder Zurück schließt es wieder dorthin */
+function picView(src,title,from){if(!src)return;const r=from?from.getBoundingClientRect():null,ph=$('ph');
+  const v=document.createElement('div');v.className='pview';v.innerHTML=`<div class="pvh"><b>${esc(title)}</b></div><img alt="" src="${src}">`;ph.appendChild(v);
+  const img=v.querySelector('img');const pr=ph.getBoundingClientRect();
+  const fly=back=>{const t=img.getBoundingClientRect();if(!r||!t.width)return null;const s=r.width/t.width;
+    return img.animate([{transform:`translate(${r.left+r.width/2-(t.left+t.width/2)}px,${r.top+r.height/2-(t.top+t.height/2)}px) scale(${s})`,borderRadius:'50%'},{transform:'none',borderRadius:'0'}],
+      {duration:back?280:420,easing:back?'cubic-bezier(.4,0,.2,1)':'cubic-bezier(.2,.9,.25,1)',direction:back?'reverse':'normal',fill:'both'})};
+  requestAnimationFrame(()=>{v.classList.add('on');fly(false)});
+  const close=()=>{if(v._c)return;v._c=1;v.classList.remove('on');const a=fly(true);setTimeout(()=>v.remove(),a?290:260);picView.cur=null};
+  v.onclick=close;picView.cur=close}
 function closeSheet(){$('sh').classList.remove('on');$('scrim').classList.remove('on')}
 $('scrim').onclick=closeSheet;
 function row(id,ic,cls,title,sub,right='<span class="chev">›</span>',extra=''){return `<button class="row ${extra}" id="${id}"><span class="ic ${cls}">${ic}</span><span class="tx"><b>${title}</b>${sub?`<span>${sub}</span>`:''}</span>${right}</button>`}

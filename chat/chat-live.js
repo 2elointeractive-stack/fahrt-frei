@@ -68,8 +68,8 @@ function squareJpeg(file){return new Promise((res,rej)=>{if(!file)return rej(new
   img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Das ist kein Bild'))};img.src=u})}
 async function setAvatar(file){
   try{const blob=await squareJpeg(file);const path=S.uid+'/p'+Date.now()+'.jpg';
-    const r=await fetch(SB.url+'/storage/v1/object/avatars/'+path,{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+await token(),'Content-Type':'image/jpeg','x-upsert':'true'},body:blob});
-    if(!r.ok)throw new Error('Hochladen ging nicht ('+r.status+')');
+    const r=await fetch(SB.url+'/storage/v1/object/avatars/'+path,{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+await token(),'Content-Type':'image/jpeg'},body:blob});   /* ohne x-upsert: Überschreiben bräuchte Lese-/Änderungsrechte, die der Server nicht gibt – der Name ist ohnehin jedes Mal neu (Fehler 11.12.2026) */
+    if(!r.ok){const j=await r.json().catch(()=>({}));console.warn('avatar',r.status,j);throw new Error('Hochladen ging nicht ('+(j.message||r.status)+')')}
     const old=myRow&&myRow.avatar_path;
     await api('profiles?id=eq.'+S.uid,{method:'PATCH',body:{avatar_path:path}});
     if(myRow)myRow.avatar_path=path;me.img=avUrl(path);
@@ -734,6 +734,7 @@ warnSheet=function(u,after){const r=AU.find(x=>x.id===uu(u));if(r)warnLive(r,aft
 
 /* ---------- Schnittstelle zur App ---------- */
 function appBack(){
+  if(window.picView&&picView.cur){picView.cur();return true}
   if($('ctx').classList.contains('on')){closeCtx();return true}
   if($('sh').classList.contains('on')){closeSheet();return true}
   if($('emo').classList.contains('on')){emo(false);return true}

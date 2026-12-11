@@ -22,10 +22,12 @@ const qi=$('q');qi.placeholder='Suchen';sc.insertBefore(se,ti.nextSibling);se.ap
 // #clist bleibt stehen: dort zeigt der Live-Chat „Chats werden geladen …", bis die Liste da ist
 const body=document.createElement('div');body.id='l3body';sc.insertBefore(body,$('clist'));
 
+/* Dock-Symbole (11.12.2026 überarbeitet): zweifarbig – .f = getönte Fläche, Linie darüber; alle auf 24er-Raster, gleich schwer */
 const SV5={
-  all:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>',
-  dm:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>',
-  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  all:'<svg viewBox="0 0 24 24"><rect class="f" x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2.2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2.2"/><rect class="f" x="13" y="13" width="7.5" height="7.5" rx="2.2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2.2"/></svg>',
+  dm:'<svg viewBox="0 0 24 24"><path class="f" d="M20.5 11.6a8.1 8.1 0 0 1-12 7.1L3.8 20l1.3-4.4A8.1 8.1 0 1 1 20.5 11.6z"/><path d="M20.5 11.6a8.1 8.1 0 0 1-12 7.1L3.8 20l1.3-4.4A8.1 8.1 0 1 1 20.5 11.6z"/><path d="M8.6 10.4h6.8M8.6 13.6h4.2"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><rect class="f" x="3.5" y="3.5" width="17" height="17" rx="5.5"/><rect x="3.5" y="3.5" width="17" height="17" rx="5.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/></svg>',
+  grps:'<svg viewBox="0 0 24 24"><circle class="f" cx="9" cy="8.5" r="3.3"/><circle cx="9" cy="8.5" r="3.3"/><path d="M3.2 19.2c.6-3.1 3-5 5.8-5s5.2 1.9 5.8 5"/><circle cx="16.6" cy="9.3" r="2.6"/><path d="M16.4 14.3c2.3.1 4 1.7 4.5 4.3"/></svg>',
   read:'<svg viewBox="0 0 24 24"><path d="M4 12.5l4.5 4.5L20 6"/></svg>'};
 const PAGES=['all','dm'];
 
@@ -49,11 +51,13 @@ function ring(p){return `<span class="ring5" aria-label="${p} % der Gruppen-Kart
 function rings(){requestAnimationFrame(()=>requestAnimationFrame(()=>{body.querySelectorAll('.ring5 .fg').forEach(c=>c.style.strokeDashoffset=100-+c.dataset.p);ringDone=true}))}
 function bigTile(c,i){const b=document.createElement('button');b.className='tile5 big glass l3in'+(c.unread?' unr':'');b.dataset.k='t'+c.id;b.style.setProperty('--i',i);
   const mem=(c.mem||[]).filter(u=>u!==0&&U[u]),on=mem.filter(u=>U[u].on).length,L=[...learnersIn(c)].filter(u=>U[u]);
-  const ids=typeof groupCards==='function'?groupCards(c):[],pc=ids.length&&saved?Math.round(ids.filter(x=>saved.has(x)).length/ids.length*100):0;   /* Ring erst, wenn du schon Karten der Gruppe hast – „0 %“ sagt nichts */
+  /* Statt eines Rings mit „100 %“ (war unverständlich, 11.12.2026) steht da in Worten, wie viele der geteilten Karten der Gruppe du gespeichert hast */
+  const ids=typeof groupCards==='function'?groupCards(c):[],got=ids.length&&saved?ids.filter(x=>saved.has(x)).length:0;
+  const kc=got?`<span class="kc5${got===ids.length?' all':''}" title="Karteikarten aus dieser Gruppe, die du gespeichert hast">${I.card||''}${got===ids.length?'Alle '+ids.length+' Karten gespeichert':got+' von '+ids.length+' Karten gespeichert'}</span>`:'';
   b.innerHTML=`<div class="th">${gav(c,42)}<span class="tx"><b>${esc(c.name)}</b><small>${TYPES[c.type]||'Gruppe'}${lastTime(c)?' · '+lastTime(c):''}</small></span>${marks(c)}</div>
     <div class="tm">${line(c)}</div>
     <div class="tf">${L.length?`<span class="stack">${L.slice(0,3).map(u=>av(u,24,false)).join('')}</span><span class="lv">${L.length} ${L.length===1?'lernt':'lernen'} gerade · Mitlernen</span>`
-      :`<span class="mc">${on?`<i class="od"></i>${on} online`:(c.mem||[]).length+' Mitglieder'}</span>`}${pc>0?ring(pc):''}</div>`;
+      :`<span class="mc">${on?`<i class="od"></i>${on} online`:(c.mem||[]).length+' Mitglieder'}</span>`}${kc}</div>`;
   longPress(b,()=>rowMenu(c),()=>openChat(c.id));return b}
 function smallTile(c,i,solo){const b=document.createElement('button');const u=c.with,p=U[u]||{};const ty=typingIn&&typingIn.c===c.id;
   b.className='tile5 glass l3in'+(c.unread?' unr':'')+(solo?' solo':'');b.dataset.k='t'+c.id;b.style.setProperty('--i',i);
@@ -67,16 +71,25 @@ function dock(vis){const s=document.createElement('div');s.className='l3seg dock
   const G=vis.filter(c=>c.grp).sort(ord),allU=vis.filter(c=>c.unread).length,dmU=vis.filter(c=>!c.grp&&c.unread).length;
   const bd=(n,m)=>n?`<i class="n3 ${m?'mut':''}">${n}</i>`:'';
   const it=(f,ic,lb,extra,cls)=>`<button data-f="${f}" class="${lf===f?'on ':''}${cls||''}" aria-label="${esc(lb)}"><span class="ic">${ic}${extra||''}</span><span class="lb">${esc(lb)}</span></button>`;
+  /* Viele Gruppen (Frage 11.12.2026): Platz für 3 im Dock (wichtigste zuerst: angeheftet, ungelesen, zuletzt aktiv).
+     Ab 4 Gruppen: 2 im Dock + „Gruppen“ mit allen – dessen Zähler sammelt die Ungelesenen der übrigen. */
+  const MAXG=3,showG=G.length>MAXG?G.slice(0,MAXG-1):G,restG=G.slice(showG.length),restU=restG.reduce((s,c)=>s+(c.muted?0:(c.unread||0)),0);
   s.innerHTML='<span class="lens"></span>'+it('all',SV5.all,'Alle',bd(allU))+it('dm',SV5.dm,'Direkt',bd(dmU))+
-    G.map((c,i)=>it('g'+c.id,gav(c,34),c.name,(learnersIn(c).size?'<i class="lr5"></i>':'')+bd(c.unread,c.muted),'grp'+(i?'':' first'))).join('')+
+    showG.map((c,i)=>it('g'+c.id,gav(c,38),c.name,(learnersIn(c).size?'<i class="lr5"></i>':'')+bd(c.unread,c.muted),'grp'+(i?'':' first'))).join('')+
+    (restG.length?it('more',SV5.grps,'Gruppen',bd(restU)+(restG.some(c=>learnersIn(c).size)?'<i class="lr5"></i>':''),'more'):'')+
     it('new',SV5.plus,'Neu','','add');
   const lens=s.querySelector('.lens'),put=(b,inst)=>{if(!b)return;if(inst)lens.style.transition='none';lens.style.left=b.offsetLeft+'px';lens.style.width=b.offsetWidth+'px';if(inst){lens.offsetWidth;lens.style.transition=''}};
   requestAnimationFrame(()=>put(s.querySelector('button.on'),true));
   s.querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=b.dataset.f;
     if(f==='new')return newSheet();
+    if(f==='more')return groupsSheet(G);
     if(f[0]==='g'){const c=C.find(x=>'g'+x.id===f);if(c)openChat(c.id);return}   // Gruppe: sofort hinein, die Linse bleibt auf der Seite
     page(f,s)});
   return s}
+/* Alle Gruppen als Blatt (Knopf „Gruppen“ im Dock) */
+function groupsSheet(G){openSheet(`<div class="stitle">Deine Gruppen</div><div class="group glass" style="margin-top:10px">${G.map(c=>{const L=learnersIn(c).size;
+    return `<button class="row" data-g="${c.id}">${gav(c,40)}<span class="tx"><b>${esc(c.name)}</b><span>${L?`<em style="font-style:normal;color:#34c77b;font-weight:600">${L} ${L===1?'lernt':'lernen'} gerade</em>`:(TYPES[c.type]||'Gruppe')+' · '+(c.mem||[]).length+' Mitglieder'}</span></span>${c.unread?`<i class="n3 ${c.muted?'mut':''}">${c.unread}</i>`:'<span class="chev">›</span>'}</button>`}).join('')}</div>`,
+  ()=>$('sb').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const c=G.find(x=>String(x.id)===b.dataset.g);closeSheet();if(c)openChat(c.id)}))}
 function page(f,seg){if(lf===f||!PAGES.includes(f))return;const dir=PAGES.indexOf(f)>PAGES.indexOf(lf)?1:-1;seg=seg||body.querySelector('.dock5');
   if(seg){seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.f===f));const b=seg.querySelector('button.on'),l=seg.querySelector('.lens');if(b&&l){l.style.left=b.offsetLeft+'px';l.style.width=b.offsetWidth+'px'}}
   lf=f;if(seg)swap(seg,dir);else renderList(true)}

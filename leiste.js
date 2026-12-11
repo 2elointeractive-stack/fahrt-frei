@@ -104,6 +104,7 @@
       .pghost{position:absolute;inset:0;pointer-events:none;z-index:0;transition:opacity .24s cubic-bezier(.2,.9,.25,1),transform .24s cubic-bezier(.2,.9,.25,1)}`;
     document.head.append(st);
     size(); addEventListener('resize', () => setTimeout(size, 50));
+    { let s0 = ''; new ResizeObserver(() => { const k = bar.clientWidth + 'x' + bar.clientHeight; if (k !== s0) { s0 = k; setTimeout(size, 0); } }).observe(bar); }   // Leistenform/Breite geändert
   }
   function size() { dpr = devicePixelRatio || 1; const w = bar.clientWidth + 60, h = bar.clientHeight + 60; cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px'; L.lo = ctr(0); L.hi = ctr(Tabs.tabs.length - 1); jump(ctr(Tabs.tabOf(App.cur)), Tabs.W[Tabs.tabOf(App.cur)]); paint(); }
   const ctr = (i) => Tabs.L[i] + Tabs.W[i] / 2;
@@ -132,10 +133,10 @@
     if (grad) { const g = ctx.createLinearGradient(gl, gt, gr, gb); g.addColorStop(0, acc); g.addColorStop(1, css('--a2') || '#ff4fa0'); ctx.fillStyle = g; ctx.fill(p); }
     else if (neon) { ctx.fillStyle = accRGB(0.13 + 0.07 * lift); ctx.fill(p); ctx.lineWidth = 2; ctx.strokeStyle = accRGB(0.95); ctx.stroke(p); }
     else if (tall && document.documentElement.dataset.theme === 'light') { ctx.fillStyle = accRGB(0.14 + 0.06 * lift); ctx.fill(p); ctx.lineWidth = 1; ctx.strokeStyle = accRGB(0.3); ctx.stroke(p); }
-    else { ctx.fillStyle = tall ? `rgba(255,255,255,${0.1 + 0.06 * lift})` : accRGB(0.14 * (1 - lift)); ctx.fill(p); }
+    else { ctx.fillStyle = tall ? `rgba(255,255,255,${0.1 + 0.06 * lift})` : accRGB(0.14 * (1 - 0.3 * lift)); ctx.fill(p); }   // Designfarbe bleibt beim Gleiten (11.12.2026)
     ctx.restore();
     if (neon) { paintIcons(sc, lift); return; }   // Neon: nur leuchtender Rand, kein Glasglanz
-    if (!grad) { ctx.fillStyle = `rgba(255,255,255,${0.09 * lift})`; ctx.fill(p); if (tall) { ctx.fillStyle = accRGB(0.06 * (1 - lift)); ctx.fill(p); } }
+    if (!grad) { ctx.fillStyle = `rgba(255,255,255,${0.09 * lift})`; ctx.fill(p); if (tall) { ctx.fillStyle = accRGB(0.06 * (1 - 0.3 * lift)); ctx.fill(p); } }
     // Glanz von oben
     const gg = ctx.createLinearGradient(0, gt, 0, gb); gg.addColorStop(0, 'rgba(255,255,255,.22)'); gg.addColorStop(0.45, 'rgba(255,255,255,0)'); gg.addColorStop(1, 'rgba(255,255,255,.12)');
     ctx.globalAlpha = Math.min(1, 0.6 + 0.4 * lift + 0.5 * flash * pl); ctx.fillStyle = gg; ctx.fill(p); ctx.globalAlpha = 1;
@@ -146,7 +147,7 @@
       const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); rg.addColorStop(0, 'rgba(255,255,255,.9)'); rg.addColorStop(0.45, 'rgba(234,244,255,.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.globalAlpha = Math.min(1, glv); ctx.fillStyle = rg; ctx.fillRect(-1, -1, 2, 2); ctx.restore(); }
     // Lichtkante: oben links / unten rechts heller
-    if (lift < 0.99 && !tall) { ctx.lineWidth = 1; ctx.strokeStyle = accRGB(0.28 * (1 - lift)); ctx.stroke(p); }
+    if (!tall) { ctx.lineWidth = 1; ctx.strokeStyle = accRGB(0.28 * (1 - 0.45 * lift)); ctx.stroke(p); }
     const eg = ctx.createLinearGradient(gl, gt, gl + bw * 0.25, gb);
     eg.addColorStop(0, 'rgba(255,255,255,.98)'); eg.addColorStop(0.38, 'rgba(255,255,255,.35)'); eg.addColorStop(0.62, 'rgba(255,255,255,.31)'); eg.addColorStop(1, 'rgba(255,255,255,.88)');
     ctx.globalAlpha = Math.min(1, (tall ? 0.7 : 0.4) * (1 - lift) + lift * Math.min(1, 0.75 + 0.3 * lift) + 0.3 * flash * pl);

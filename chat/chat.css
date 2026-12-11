@@ -468,6 +468,13 @@ textarea.inp{height:auto;padding:12px 16px;resize:none;font-family:inherit;line-
 .prof{display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 4px;text-align:center}
 .prof>b{font-size:19px}
 .prof>span{font-size:13px;color:var(--muted)}
+/* Profilbild groß (11.12.2026) */
+.prof .av.zoomable{cursor:zoom-in}
+.pview{position:absolute;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,0);transition:background .32s cubic-bezier(.2,.9,.25,1)}
+.pview.on{background:rgba(0,0,0,.92)}
+.pview img{width:min(100%,560px);aspect-ratio:1;object-fit:cover;display:block}
+.pview .pvh{position:absolute;left:0;right:0;top:0;padding:calc(var(--top,24px) + 14px) 20px 14px;color:#fff;font-size:17px;opacity:0;transition:opacity .25s .1s}
+.pview.on .pvh{opacity:1}
 .attach{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 10px;margin:12px 0 4px}
 .attach button{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--muted);transition:transform .5s var(--spring);animation:rpop .5s var(--spring) backwards}
 .attach button:nth-child(2){animation-delay:30ms}.attach button:nth-child(3){animation-delay:60ms}.attach button:nth-child(4){animation-delay:90ms}.attach button:nth-child(5){animation-delay:120ms}.attach button:nth-child(6){animation-delay:150ms}.attach button:nth-child(7){animation-delay:180ms}.attach button:nth-child(8){animation-delay:210ms}

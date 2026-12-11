@@ -86,8 +86,8 @@ function attach(seg){if(seg._gel||!seg.querySelector('button')||seg._q)return;/*
     if(lift>.01){g.save();const o=new Path2D();o.rect(-PAD,-PAD,W+2*PAD,H+2*PAD);o.addPath(P);g.clip(o,'evenodd');
       g.shadowColor=A(BL,(light?.16:.3)*lift);g.shadowBlur=10*lift*2;g.shadowOffsetY=5*lift;g.fillStyle='#000';g.fill(P);g.restore()}
     // Körper: in Ruhe Akzent-Tönung (bzw. die helle Pille der Umschalter), angehoben klares Milchglas
-    g.fillStyle=A(light?WH:WH,(light?.92:.1)*(1-lift));g.fill(P);
-    g.fillStyle=A(acc,.14*(1-lift));g.fill(P);
+    g.fillStyle=A(light?WH:WH,(light?.92:.1)*(1-.5*lift));g.fill(P);
+    g.fillStyle=A(acc,.14*(1-.3*lift));g.fill(P);   // Designfarbe bleibt beim Gleiten (11.12.2026)
     g.fillStyle=A(WH,(light?.42:.09)*lift);g.fill(P);
     // Glanz von oben
     let lg=g.createLinearGradient(0,bx.t,0,bx.bt);lg.addColorStop(0,A(WH,.22));lg.addColorStop(.45,A(WH,0));lg.addColorStop(1,A(WH,.12));
@@ -100,7 +100,7 @@ function attach(seg){if(seg._gel||!seg.querySelector('button')||seg._q)return;/*
       g.globalAlpha=Math.min(1,gl);g.fillStyle=rg;g.fillRect(-2,-2,4,4);g.restore();g.globalAlpha=1}
     // Lichtkante: in Ruhe feiner Akzent-Ring, angehoben helle Glaskante (oben links / unten rechts heller)
     g.lineJoin='round';
-    if(lift<.99){g.lineWidth=1;g.strokeStyle=A(acc,.28*(1-lift));g.stroke(P)}
+    g.lineWidth=1;g.strokeStyle=A(acc,.28*(1-.45*lift));g.stroke(P);
     const eg=g.createLinearGradient(bx.l,bx.t,bx.l+bw*.25,bx.bt);eg.addColorStop(0,A(WH,light?1:.98));eg.addColorStop(.38,A(WH,.35));eg.addColorStop(.62,A(WH,.31));eg.addColorStop(1,A(WH,.88));
     g.globalAlpha=Math.min(1,(light?.55:.4)*(1-lift)+lift*Math.min(1,.75+.3*lift)+.3*flash*pl);g.lineWidth=1.4+flash*pl;g.strokeStyle=eg;g.stroke(P);g.globalAlpha=1;
     // Schrift: unter der Linse vergrößert (Lupe) und mit dem Glas leicht angehoben
