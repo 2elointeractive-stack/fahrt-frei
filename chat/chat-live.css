@@ -52,8 +52,8 @@ body.q .l3seg>button.on,body.q .seg>button.on{font-weight:600}
 
 /* Noch nicht verfügbar: Profilbild, Einstellungen-Knopf. Anhängen, Kamera und Sprachnachricht gehen seit 10.12.2026 (chat-medien.js) */
 .live #setBtn,.live #pick,.live #pick+small{display:none!important}
-/* Online-Punkte kommen erst mit „Status“ (Teil 4) – bis dahin keine Punkte, damit nichts Falsches angezeigt wird */
-.live .av .sd{display:none}
+/* Online-Punkte (seit 11.12.2026, echte Anwesenheit über Realtime): wie WhatsApp nur bei wer gerade in der App ist – offline kein Punkt */
+.live .av .sd.off{display:none}
 
 /* Hinweise der App (Verbindung, Laden) */
 .live .netbar{position:absolute;left:12px;right:12px;bottom:calc(var(--bot,0px) + var(--bar,0px) + 12px);z-index:40;padding:10px 14px;border-radius:14px;font-size:13px;text-align:center;opacity:0;transform:translateY(10px);transition:opacity .3s,transform .4s cubic-bezier(.2,.9,.25,1);pointer-events:none}

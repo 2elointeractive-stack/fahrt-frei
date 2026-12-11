@@ -407,6 +407,9 @@ rowMenu=function(c){openSheet('<div class="prof">'+cAv(c,60)+'<b>'+esc(cName(c))
   $('rRead').onclick=()=>{closeSheet();if(c.unread)markRead(c);else c.unread=1;renderList(false);home()};
   $('rMute').onclick=()=>{closeSheet();setMute(c,!c.muted)};
   $('rArch').onclick=()=>{c.archived=!c.archived;keep();closeSheet();renderList(true);toast(c.archived?'Archiviert':'Zurück in der Liste')}})};
+/* Wischen in der Chatliste (chat-liste.js): dasselbe wie im Menü, ohne Menü */
+window.quickPin=(c,draw)=>{c.pinned=!c.pinned;LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{pinned:c.pinned,archived:c.archived});saveLoc();(draw||renderList)(false)};
+window.quickRead=(c,draw)=>{if(c.unread)markRead(c);else c.unread=1;(draw||renderList)(false);home()};
 
 /* ---------- Chat löschen (Wunsch 10.12.2026) ----------
    Direkt-Chat: nur bei mir – alle Nachrichten bis jetzt werden ausgeblendet (LOC.chats[id].clr = höchste Nummer),

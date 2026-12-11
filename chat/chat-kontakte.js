@@ -246,9 +246,10 @@ const _rl=renderList;renderList=function(anim){_rl(anim);
       <b>Noch keine Kontakte</b><span>Hier siehst du nur Leute, mit denen du verbunden bist, und Mitglieder deiner Gruppen.</span>
       <div class="kact"><button class="kpill pri" id="kE1">${SV.plus}<span>Kontakt hinzufügen</span></button><button class="kpill" id="kE2"><span>Gruppe beitreten</span></button></div>`+
       (outgoing().length?`<span class="kwait"><i class="wt"></i>${outgoing().length} ${outgoing().length===1?'Anfrage wartet':'Anfragen warten'} auf Antwort</span>`:'');
-    B.querySelectorAll('.l3empty,.l3seg').forEach(x=>x.remove());   // sagt sonst dasselbe zweimal
-    B.insertBefore(e,B.firstChild);$('kE1').onclick=()=>addSheet(0);$('kE2').onclick=()=>{newSheet();setTimeout(()=>$('nJ')&&$('nJ').click(),50)}}
-  const r=reqBlock();if(r)B.insertBefore(r,B.firstChild);
+    B.querySelectorAll('.l3empty').forEach(x=>x.remove());   // sagt sonst dasselbe zweimal
+    const d0=B.querySelector('.dock5');B.insertBefore(e,d0?d0.nextSibling:B.firstChild);   // Dock bleibt oben (Übersicht E, 11.12.2026)
+    $('kE1').onclick=()=>addSheet(0);$('kE2').onclick=()=>{newSheet();setTimeout(()=>$('nJ')&&$('nJ').click(),50)}}
+  const r=reqBlock(),d1=B.querySelector('.dock5');if(r)B.insertBefore(r,d1?d1.nextSibling:B.firstChild);
   // Zähler oben mitnehmen
   const n=incoming().length,s=$('l3sum');if(n&&s)s.innerHTML=`<b>${n} ${n===1?'Anfrage':'Anfragen'}</b> · `+s.innerHTML};
 

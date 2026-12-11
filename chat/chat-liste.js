@@ -1,4 +1,7 @@
-/* Chat-Übersicht v3 – ersetzt nur renderList und baut den Kopf der Liste um. Daten und alle anderen Seiten bleiben. */
+/* Chat-Übersicht E (11.12.2026, Vorschau chat-uebersicht.html#E abgenommen) – ersetzt nur renderList und baut den Kopf der Liste um.
+   Gruppen-Dock statt Filter: Alle · Direkt · deine Gruppen · Neu. Alle = Kacheln + „Weitere Chats“, Direkt = nur Leute,
+   Gruppe im Dock = direkt in die Gruppe. Das Dock wird beim Scrollen schmal und bleibt oben.
+   Seitlich wischen auf dem Inhalt = Alle ↔ Direkt, eine Zeile wischen = anheften (rechts) / gelesen (links). Daten und alle anderen Seiten bleiben. */
 (function(){
 const sc=$('listScroll'),back=$('lBack');
 const top=document.createElement('div');top.className='l3top';
@@ -19,26 +22,68 @@ const qi=$('q');qi.placeholder='Suchen';sc.insertBefore(se,ti.nextSibling);se.ap
 // #clist bleibt stehen: dort zeigt der Live-Chat „Chats werden geladen …", bis die Liste da ist
 const body=document.createElement('div');body.id='l3body';sc.insertBefore(body,$('clist'));
 
-const F=[['all','Alle'],['unread','Ungelesen'],['grp','Gruppen'],['dm','Direkt']];
+const SV5={
+  all:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>',
+  dm:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  read:'<svg viewBox="0 0 24 24"><path d="M4 12.5l4.5 4.5L20 6"/></svg>'};
+const PAGES=['all','dm'];
 
 function online(){return Object.keys(U).map(Number).filter(u=>u!==0&&U[u]&&U[u].on&&!U[u].pend&&!U[u].ban&&(!window.canSee||canSee(u)))
   .sort((a,b)=>(U[b].focusing?1:0)-(U[a].focusing?1:0)||name(a).localeCompare(name(b),'de'))}
 function tm(c){return `<time class="${c.unread&&!c.muted?'u':''}">${lastTime(c)}</time>`}
 function marks(c){return (c.muted?I.mute.replace('<svg','<svg class="ico"'):'')+(c.pinned?I.pin.replace('<svg','<svg class="ico"'):'')+(c.unread?`<i class="n3 ${c.muted?'mut':''}">${c.unread}</i>`:'')}
 function line(c){const ty=typingIn&&typingIn.c===c.id;
-  return ty?`<span class="typ">${esc(c.grp?U[typingIn.u].fn+' schreibt …':'schreibt …')}</span>`:`<span>${last(c)}</span>`}
+  return ty?`<span class="typ">${esc(c.grp&&U[typingIn.u]?U[typingIn.u].fn+' schreibt …':'schreibt …')}</span>`:`<span>${last(c)}</span>`}
+const ord=(a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(b.unread?1:0)-(a.unread?1:0);
 
-function gCard(c,i){const b=document.createElement('button');b.className='gcard glass l3in'+(c.unread?' unr':'');b.style.setProperty('--i',i);b.dataset.k='c'+c.id;
-  const mem=(c.mem||[]).filter(u=>u!==0&&U[u]);const on=mem.filter(u=>U[u].on).length;const lrn=learnersIn(c).size;
-  b.innerHTML=`<div class="r1">${gav(c,46)}<div class="tx"><b>${esc(c.name)}</b><small>${TYPES[c.type]||'Gruppe'} · ${(c.mem||[]).length} Mitglieder</small></div>${tm(c)}</div>
-   <div class="msg">${line(c)}${marks(c)}</div>
-   <div class="r3"><span class="stack">${mem.slice(0,4).map(u=>av(u,24,false)).join('')}</span><span class="mc">${on?on+' online':''}</span>${lrn?`<span class="live"><i></i>${lrn} ${lrn===1?'lernt':'lernen'} gerade</span>`:''}</div>`;
-  longPress(b,()=>rowMenu(c),()=>openChat(c.id));return b}
 function dRow(c,html){const b=document.createElement('button');b.className='drow'+(c.unread?' unr':'');b.dataset.k='c'+c.id;
   b.innerHTML=html||`${cAv(c,48)}<span class="tx"><span class="l1"><b>${esc(cName(c))}</b>${tm(c)}</span><span class="l2">${line(c)}${marks(c)}</span></span>`;
-  longPress(b,()=>rowMenu(c),()=>openChat(c.id));return b}
+  longPress(b,()=>rowMenu(c),()=>openChat(c.id));if(!html)swipeRow(b,c);return b}
 function dList(list,i,key){const w=document.createElement('div');w.className='l3dm glass l3in';w.style.setProperty('--i',i);if(key)w.dataset.k=key;list.forEach(c=>w.appendChild(dRow(c)));return w}
 function cap(t,extra,i){const d=document.createElement('div');d.className='l3cap l3in';d.style.setProperty('--i',i);d.dataset.k='cap'+t;d.innerHTML=`<span>${t}</span>${extra||''}`;return d}
+
+/* ---------- Kacheln (Seite „Alle“) ---------- */
+let ringDone=false;
+function ring(p){return `<span class="ring5" aria-label="${p} % der Gruppen-Karten gespeichert"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16" pathLength="100" data-p="${p}"${ringDone?` style="transition:none;stroke-dashoffset:${100-p}"`:''}/></svg><b>${p}<small>%</small></b></span>`}
+function rings(){requestAnimationFrame(()=>requestAnimationFrame(()=>{body.querySelectorAll('.ring5 .fg').forEach(c=>c.style.strokeDashoffset=100-+c.dataset.p);ringDone=true}))}
+function bigTile(c,i){const b=document.createElement('button');b.className='tile5 big glass l3in'+(c.unread?' unr':'');b.dataset.k='t'+c.id;b.style.setProperty('--i',i);
+  const mem=(c.mem||[]).filter(u=>u!==0&&U[u]),on=mem.filter(u=>U[u].on).length,L=[...learnersIn(c)].filter(u=>U[u]);
+  const ids=typeof groupCards==='function'?groupCards(c):[],pc=ids.length&&saved?Math.round(ids.filter(x=>saved.has(x)).length/ids.length*100):0;   /* Ring erst, wenn du schon Karten der Gruppe hast – „0 %“ sagt nichts */
+  b.innerHTML=`<div class="th">${gav(c,42)}<span class="tx"><b>${esc(c.name)}</b><small>${TYPES[c.type]||'Gruppe'}${lastTime(c)?' · '+lastTime(c):''}</small></span>${marks(c)}</div>
+    <div class="tm">${line(c)}</div>
+    <div class="tf">${L.length?`<span class="stack">${L.slice(0,3).map(u=>av(u,24,false)).join('')}</span><span class="lv">${L.length} ${L.length===1?'lernt':'lernen'} gerade · Mitlernen</span>`
+      :`<span class="mc">${on?`<i class="od"></i>${on} online`:(c.mem||[]).length+' Mitglieder'}</span>`}${pc>0?ring(pc):''}</div>`;
+  longPress(b,()=>rowMenu(c),()=>openChat(c.id));return b}
+function smallTile(c,i,solo){const b=document.createElement('button');const u=c.with,p=U[u]||{};const ty=typingIn&&typingIn.c===c.id;
+  b.className='tile5 glass l3in'+(c.unread?' unr':'')+(solo?' solo':'');b.dataset.k='t'+c.id;b.style.setProperty('--i',i);
+  b.innerHTML=`<div class="th">${av(u,40)}<span class="tx"><b>${esc(p.fn||name(u))}</b><small class="${p.on?'on':''}">${p.on?(p.focusing?'lernt gerade':'online'):'Direkt'}</small></span>${c.unread?`<i class="n3 ${c.muted?'mut':''}">${c.unread}</i>`:''}</div>
+    ${ty?'<div class="waves"><i></i><i></i><i></i><i></i><span>schreibt</span></div>':`<div class="tm">${line(c)}</div>`}`;
+  longPress(b,()=>rowMenu(c),()=>openChat(c.id));return b}
+
+/* ---------- Dock ---------- */
+let cmp=false;
+function dock(vis){const s=document.createElement('div');s.className='l3seg dock5 glass l3in'+(cmp?' cmp':'');s.dataset.k='seg';s.style.setProperty('--i',0);
+  const G=vis.filter(c=>c.grp).sort(ord),allU=vis.filter(c=>c.unread).length,dmU=vis.filter(c=>!c.grp&&c.unread).length;
+  const bd=(n,m)=>n?`<i class="n3 ${m?'mut':''}">${n}</i>`:'';
+  const it=(f,ic,lb,extra,cls)=>`<button data-f="${f}" class="${lf===f?'on ':''}${cls||''}" aria-label="${esc(lb)}"><span class="ic">${ic}${extra||''}</span><span class="lb">${esc(lb)}</span></button>`;
+  s.innerHTML='<span class="lens"></span>'+it('all',SV5.all,'Alle',bd(allU))+it('dm',SV5.dm,'Direkt',bd(dmU))+
+    G.map((c,i)=>it('g'+c.id,gav(c,34),c.name,(learnersIn(c).size?'<i class="lr5"></i>':'')+bd(c.unread,c.muted),'grp'+(i?'':' first'))).join('')+
+    it('new',SV5.plus,'Neu','','add');
+  const lens=s.querySelector('.lens'),put=(b,inst)=>{if(!b)return;if(inst)lens.style.transition='none';lens.style.left=b.offsetLeft+'px';lens.style.width=b.offsetWidth+'px';if(inst){lens.offsetWidth;lens.style.transition=''}};
+  requestAnimationFrame(()=>put(s.querySelector('button.on'),true));
+  s.querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=b.dataset.f;
+    if(f==='new')return newSheet();
+    if(f[0]==='g'){const c=C.find(x=>'g'+x.id===f);if(c)openChat(c.id);return}   // Gruppe: sofort hinein, die Linse bleibt auf der Seite
+    page(f,s)});
+  return s}
+function page(f,seg){if(lf===f||!PAGES.includes(f))return;const dir=PAGES.indexOf(f)>PAGES.indexOf(lf)?1:-1;seg=seg||body.querySelector('.dock5');
+  if(seg){seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.f===f));const b=seg.querySelector('button.on'),l=seg.querySelector('.lens');if(b&&l){l.style.left=b.offsetLeft+'px';l.style.width=b.offsetWidth+'px'}}
+  lf=f;if(seg)swap(seg,dir);else renderList(true)}
+window.chatPage=page;
+// Schmal werden, sobald das Dock oben ankommt; bleibt dann kleben (position:sticky)
+sc.addEventListener('scroll',()=>{const d=body.querySelector('.dock5');if(!d)return;const c=sc.scrollTop>body.offsetTop-parseFloat(getComputedStyle(sc).paddingTop)-parseFloat(getComputedStyle(d).top||0)+2;
+  if(c!==cmp){cmp=c;d.classList.toggle('cmp',c);$('pList').classList.toggle('dcmp',c)}},{passive:true});
 
 /* Filter wechseln ohne harten Schnitt (Wunsch 09.12.2026):
    Was bleibt, gleitet an seinen neuen Platz; was neu ist, schwebt aus der Richtung des Tabs herein;
@@ -47,11 +92,17 @@ const EASE='cubic-bezier(.2,.9,.25,1)';
 function swap(oldSeg,dir){const R=e=>e.getBoundingClientRect();
   const before=new Map();body.querySelectorAll('[data-k]').forEach(e=>before.set(e.dataset.k,{e,r:R(e)}));
   const y=sc.scrollTop;renderList(false);
-  const ns=body.querySelector('.l3seg');if(ns&&ns!==oldSeg)ns.replaceWith(oldSeg);
+  /* Dock bleibt dasselbe Element (die Linse gleitet weiter) – nur Zähler und Zustände kommen vom neuen.
+     Hat sich die Reihe der Knöpfe geändert (Gruppe dazu/weg), gilt einfach das neue Dock. */
+  const ns=body.querySelector('.l3seg');
+  if(ns&&ns!==oldSeg){const key=s=>[...s.querySelectorAll(':scope>button')].map(b=>b.dataset.f).join('|');
+    if(key(ns)===key(oldSeg)){const nb=ns.querySelectorAll(':scope>button');oldSeg.querySelectorAll(':scope>button').forEach((b,i)=>{b.className=nb[i].className;if(b.innerHTML!==nb[i].innerHTML)b.innerHTML=nb[i].innerHTML});
+      oldSeg.className=ns.className;ns.replaceWith(oldSeg)}}
   sc.scrollTop=y;
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const br=R(body),moved=new Map(),fresh=new Set();let n=0;
   body.querySelectorAll('[data-k]').forEach(e=>{const b=before.get(e.dataset.k),r=R(e);
+    if(e===oldSeg){before.delete(e.dataset.k);return}
     const par=e.parentElement.closest('[data-k]'),pd=(par&&moved.get(par))||[0,0];
     if(b){before.delete(e.dataset.k);const dx=b.r.left-r.left,dy=b.r.top-r.top;moved.set(e,[dx,dy]);
       const kf=[{transform:`translate(${dx-pd[0]}px,${dy-pd[1]}px)`},{transform:'none'}];
@@ -67,16 +118,54 @@ function swap(oldSeg,dir){const R=e=>e.getBoundingClientRect();
     body.appendChild(e);const a=e.animate([{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-dir*22}px) scale(.97)`}],{duration:240,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
     a.onfinish=()=>e.remove()})}
 
+/* ---------- Wischen ---------- */
+// Der Klick, der direkt auf ein Wischen folgt, öffnet nichts. Kommt keiner (Finger woanders losgelassen), verfällt die Sperre
+// nach 400 ms – sonst schluckte sie den nächsten echten Tipp (gefunden 11.12.2026).
+function eatClick(el){const f=e=>{e.stopImmediatePropagation();e.preventDefault();el.removeEventListener('click',f,true)};
+  el.addEventListener('click',f,true);setTimeout(()=>el.removeEventListener('click',f,true),400)}
+// Zeile: rechts = anheften, links = gelesen/ungelesen. Das Symbol taucht im frei werdenden Platz auf.
+function swipeRow(r,c){let x0=0,y0=0,dx=0,on=false,act=null,pid=0;
+  r.addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY;dx=0;on=false;pid=e.pointerId});
+  r.addEventListener('pointermove',e=>{if(e.pointerId!==pid||!(e.buttons&1)&&e.pointerType==='mouse')return;const mx=e.clientX-x0,my=e.clientY-y0;
+    if(!on&&Math.abs(mx)>12&&Math.abs(mx)>Math.abs(my)*1.4){on=true;try{r.setPointerCapture(pid)}catch(_){}
+      act=document.createElement('div');act.className='sw5';act.style.top=r.offsetTop+'px';act.style.height=r.offsetHeight+'px';r.parentElement.appendChild(act);r.style.transition='none'}
+    if(!on)return;e.stopPropagation();dx=Math.max(-120,Math.min(120,mx*.9));r.style.transform=`translateX(${dx}px)`;
+    const right=dx>0,hit=Math.abs(dx)>76;act.className='sw5 '+(right?'r':'l')+(hit?' hit':'');act.style.width=Math.abs(dx)+'px';
+    act.innerHTML=right?I.pin:SV5.read});
+  const end=()=>{if(!on)return;on=false;const hit=Math.abs(dx)>76,right=dx>0;
+    r.style.transition='transform .5s cubic-bezier(.2,.9,.25,1.12)';r.style.transform='';
+    eatClick(r);
+    if(act){const a=act;a.style.transition='width .5s cubic-bezier(.2,.9,.25,1.12),opacity .3s';a.style.width='0';a.style.opacity='0';setTimeout(()=>a.remove(),500)}
+    const draw=()=>{const d=body.querySelector('.dock5');d?swap(d,0):renderList(false)};   // alles gleitet an seinen neuen Platz
+    if(hit)setTimeout(()=>{if(right){if(window.quickPin)quickPin(c,draw);else{c.pinned=!c.pinned;draw()}toast(c.pinned?'Oben angeheftet':'Nicht mehr angeheftet')}
+      else{if(window.quickRead)quickRead(c,draw);else{c.unread=c.unread?0:1;draw()}}},280)};
+  r.addEventListener('pointerup',end);r.addEventListener('pointercancel',end)}
+// Inhalt: seitlich wischen = Alle ↔ Direkt – überall auf der Seite, auch im leeren Platz unter einer kurzen Liste
+// (nicht auf Zeilen, Leisten, Dock und Suche – die haben eigene Bewegungen)
+(function(){let x0=0,y0=0,on=false,dx=0,pid=0,ok=false;
+  sc.addEventListener('pointerdown',e=>{ok=!$('q').value.trim()&&!e.target.closest('.drow,.l3now,.dock5,.kempty,.kreq,.l3top,input,label');x0=e.clientX;y0=e.clientY;on=false;dx=0;pid=e.pointerId});
+  sc.addEventListener('pointermove',e=>{if(!ok||e.pointerId!==pid)return;const mx=e.clientX-x0,my=e.clientY-y0;
+    if(!on&&Math.abs(mx)>16&&Math.abs(mx)>Math.abs(my)*1.6){on=true;try{sc.setPointerCapture(pid)}catch(_){}}
+    if(!on)return;const i=PAGES.indexOf(lf),edge=(mx>0&&i===0)||(mx<0&&i===PAGES.length-1);dx=edge?mx*.22:mx*.55;
+    body.querySelectorAll(':scope>*:not(.dock5)').forEach(x=>{x.style.transform=`translateX(${dx}px)`;x.style.opacity=1-Math.min(.45,Math.abs(dx)/400)})});
+  const end=()=>{if(!on)return;on=false;const kids=body.querySelectorAll(':scope>*:not(.dock5)');
+    kids.forEach(x=>{x.style.transition='transform .5s cubic-bezier(.2,.9,.25,1.12),opacity .3s';x.style.transform='';x.style.opacity='';setTimeout(()=>x.style.transition='',520)});
+    eatClick(sc);
+    const i=PAGES.indexOf(lf),j=i+(dx<0?1:-1);if(Math.abs(dx)>56&&PAGES[j]){kids.forEach(x=>{x.style.transition='none';x.style.transform=''});page(PAGES[j])}};
+  sc.addEventListener('pointerup',end);sc.addEventListener('pointercancel',end)})();
+
 renderList=function(anim){
   meb.innerHTML=av(0,40);
   $('adminBtn').style.display=adminMode?'':'none';
   const open=REPORTS.length+Object.values(U).filter(u=>u.pend).length;$('admBadge').style.display=open?'':'none';$('admBadge').textContent=open;
+  if(!PAGES.includes(lf))lf='all';
   const vis=C.filter(c=>!c.archived),un=vis.filter(c=>c.unread).length,lr=vis.filter(c=>c.grp).reduce((s,c)=>s+learnersIn(c).size,0);
   $('l3sum').innerHTML=[un?`<b>${un} ungelesen</b>`:'Alles gelesen',lr?`<span class="lv">${lr} ${lr===1?'lernt':'lernen'} gerade</span>`:''].filter(Boolean).join(' · ');
   const q=$('q').value.trim().toLowerCase();body.innerHTML='';$('clist').innerHTML='';let k=0;
   if(!anim)body.classList.add('still');else body.classList.remove('still');
 
   if(q){ // Suche: Chats + Nachrichten, ohne Abschnitte drumherum
+    $('pList').classList.remove('dcmp');
     const cs=C.filter(c=>cName(c).toLowerCase().includes(q));
     if(cs.length){body.appendChild(cap('Chats','',k++));body.appendChild(dList(cs,k++))}
     const hits=[];C.forEach(c=>c.msgs.forEach(m=>{if(m.t&&m.t!=='sys'&&!m.del&&preview(m).toLowerCase().includes(q))hits.push([c,m])}));
@@ -87,34 +176,37 @@ renderList=function(anim){
     if(!cs.length&&!hits.length)body.insertAdjacentHTML('beforeend','<div class="l3empty"><b>Nichts gefunden</b>Anderes Wort probieren</div>');
     return home()}
 
-  // Gerade da
+  // Dock
+  body.appendChild(dock(vis));k++;
+  $('pList').classList.toggle('dcmp',cmp);
+
+  // Online: nur wer die App gerade offen hat
   const on=online();
-  if(on.length&&lf==='all'){body.appendChild(cap('Gerade da',`<em>${on.length} online</em>`,k++));
+  if(on.length){body.appendChild(cap('Online',`<em>${on.length} in der App</em>`,k++));
     const s=document.createElement('div');s.className='l3now l3in';s.dataset.k='now';s.style.setProperty('--i',k++);
     on.forEach(u=>{const b=document.createElement('button');const f=U[u].focusing;
       b.innerHTML=`<span class="ring">${av(u,52)}</span><span class="nm">${esc(U[u].fn)}</span>${f?'<span class="lr">lernt</span>':''}`;
       b.onclick=()=>startDm(u);s.appendChild(b)});body.appendChild(s)}
 
-  // Umschalter
-  const seg=document.createElement('div');seg.className='l3seg glass l3in';seg.dataset.k='seg';seg.style.setProperty('--i',k++);
-  seg.innerHTML='<span class="lens"></span>'+F.map(([f,t])=>`<button data-f="${f}" class="${lf===f?'on':''}">${t}${f==='unread'&&un?`<i>${un}</i>`:''}</button>`).join('');
-  body.appendChild(seg);
-  const lens=seg.querySelector('.lens'),put=(b,inst)=>{if(inst)lens.style.transition='none';lens.style.left=b.offsetLeft+'px';lens.style.width=b.offsetWidth+'px';if(inst){lens.offsetWidth;lens.style.transition=''}};
-  requestAnimationFrame(()=>put(seg.querySelector('button.on'),true));
-  seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(lf===b.dataset.f)return;const ix=f=>F.findIndex(x=>x[0]===f),dir=ix(b.dataset.f)>ix(lf)?1:-1;
-    seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));put(b);lf=b.dataset.f;swap(seg,dir)});
-
-  const pick=c=>lf==='all'||(lf==='unread'&&c.unread)||(lf==='grp'&&c.grp)||(lf==='dm'&&!c.grp);
-  const ord=(a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(b.unread?1:0)-(a.unread?1:0);
-  const G=vis.filter(c=>c.grp&&pick(c)).sort(ord),D=vis.filter(c=>!c.grp&&pick(c)).sort(ord);
-  if(G.length){if(lf!=='grp')body.appendChild(cap('Gruppen','',k++));const g=document.createElement('div');g.className='l3grp';G.forEach(c=>g.appendChild(gCard(c,k++)));body.appendChild(g)}
-  if(D.length){if(lf!=='dm')body.appendChild(cap('Direkt','',k++));body.appendChild(dList(D,k++,'dlD'))}
-  if(!G.length&&!D.length)body.insertAdjacentHTML('beforeend',lf==='unread'?'<div class="l3empty"><b>Alles gelesen</b>Neue Nachrichten erscheinen hier.</div>':'<div class="l3empty"><b>Noch keine Chats</b>Mit + schreibst du jemandem oder trittst einer Gruppe bei.</div>');
+  if(lf==='all'){
+    const G=vis.filter(c=>c.grp).sort(ord),big=G[0];
+    const small=vis.filter(c=>!c.grp&&(c.unread||(typingIn&&typingIn.c===c.id))).sort(ord).slice(0,2);
+    const inB=new Set([big,...small].filter(Boolean));
+    if(inB.size){const g=document.createElement('div');g.className='bento5';
+      if(big)g.appendChild(bigTile(big,k++));small.forEach(c=>g.appendChild(smallTile(c,k++,small.length===1)));body.appendChild(g)}
+    const rest=vis.filter(c=>!inB.has(c)).sort(ord);
+    if(rest.length){body.appendChild(cap(inB.size?'Weitere Chats':'Chats','',k++));body.appendChild(dList(rest,k++,'dlR'))}
+    if(!vis.length)body.insertAdjacentHTML('beforeend','<div class="l3empty"><b>Noch keine Chats</b>Mit + schreibst du jemandem oder trittst einer Gruppe bei.</div>');
+  } else {
+    const D=vis.filter(c=>!c.grp).sort(ord);
+    if(D.length)body.appendChild(dList(D,k++,'dlD'));
+    else body.insertAdjacentHTML('beforeend','<div class="l3empty"><b>Noch keine Direktnachrichten</b>Tipp oben auf jemanden, der online ist, oder auf +.</div>');
+  }
 
   const arch=C.filter(c=>c.archived);
   if(arch.length&&lf==='all'){
     if(archOpen){body.appendChild(cap('Archiviert','',k++));body.appendChild(dList(arch,k++,'dlA'))}
     const a=document.createElement('button');a.className='l3arch l3in';a.dataset.k='arch';a.style.setProperty('--i',k++);
     a.innerHTML=`${I.arch}<span>${archOpen?'Archiv ausblenden':'Archiviert ('+arch.length+')'}</span>`;a.onclick=()=>{archOpen=!archOpen;renderList(true)};body.appendChild(a)}
-  home()};
+  rings();home()};
 })();

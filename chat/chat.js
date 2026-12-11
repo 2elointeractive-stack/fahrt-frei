@@ -119,7 +119,7 @@ function isoIn(d){const x=new Date();x.setDate(x.getDate()+d);return x.toISOStri
 const name=u=>U[u]?U[u].fn+(U[u].ln?' '+U[u].ln:''):'Gelöschtes Konto';
 function dotOf(u){const p=U[u];if(!p)return STAT.off;if(u===0)return STAT[p.st];if(p.focusing)return STAT.focus;if(!p.on)return ['Offline','#9aa6bd'];return STAT[p.st]}
 function av(u,s,dot=true){const p=U[u]||{fn:'?',c:6};const ini=(p.fn[0]+(p.ln?p.ln[0]:'')).toUpperCase();const st=dotOf(u);
-  const d=dot&&!p.pend&&!p.ban&&U[u]?`<i class="sd ${(u===0?p.st:(p.on?p.st:''))==='dnd'?'dnd':''}" style="background:${st[1]}"></i>`:'';
+  const d=dot&&!p.pend&&!p.ban&&U[u]?`<i class="sd ${(u===0?p.st:(p.on?p.st:''))==='dnd'?'dnd':''}${u!==0&&!p.on&&!p.focusing?' off':''}" style="background:${st[1]}"></i>`:'';
   return `<span class="av" style="--s:${s}px;background:${COL[p.c%COL.length]}">${p.img?`<img src="${p.img}" alt="">`:ini}${d}</span>`}
 function gav(c,s){const ini=c.name.split(/\s+/).filter(w=>/\p{L}/u.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();return `<span class="av grp" style="--s:${s}px;background:${COL[c.c%COL.length]}">${ini}</span>`}
 const cAv=(c,s)=>c.grp?gav(c,s):av(c.with,s);
