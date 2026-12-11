@@ -31,7 +31,7 @@ const WebSheet = (() => {
     }
     js(s) { if (!this.ready) return; try { this.win.eval(s); } catch (e) { console.warn(e); } }
     call(f, ...a) { try { return this.ready && typeof this.win[f] === 'function' ? this.win[f](...a) : undefined; } catch (e) { return undefined; } }
-    style() { if (!this.ready) return; const d = this.win.document; this.call('appTheme', Themes.p.light ? '' : 'dark'); Themes.apply(d.body); const [t, b] = insets(); this.call('appInsets', t, b);
+    style() { if (!this.ready) return; const d = this.win.document; this.call('appTheme', Themes.p.light ? '' : 'dark', document.documentElement.dataset.bar || 'vD'); Themes.apply(d.body); const [t, b] = insets(); this.call('appInsets', t, b);
       const tb = $('#tabs'); if (this.tab && tb) this.call('appBar', Math.max(0, Math.round(innerHeight - tb.offsetTop - b))); }
     shown(on) { this.call('appShown', on); }
     /* Leiste unten: über der Chatliste da, im Gespräch/Blatt/bei der Anmeldung weg (meldet der Chat über bridge.js → bar) */

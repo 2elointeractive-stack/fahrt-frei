@@ -83,7 +83,7 @@ async function dropAvatar(){const old=myRow&&myRow.avatar_path;if(!old)return;
     toast('Profilbild entfernt')}catch(e){toast('Entfernen ging nicht')}}
 let myRow=null;
 function putProfile(p){const i=ux(p.id);const o=U[i]||(U[i]={});delete o.ghost;  // echtes Profil da: kein Platzhalter mehr (sonst bleibt ein angenommener Kontakt unsichtbar)
-  Object.assign(o,{fn:p.first_name||(i===0?'':'?'),ln:p.last_name||'',c:hashC(p.id)%10,st:p.status||'av',on:true,msg:p.status_msg||'',admin:!!p.is_admin,teacher:!!p.teacher,
+  Object.assign(o,{fn:p.first_name||(i===0?'':'?'),ln:p.last_name||'',c:hashC(p.id)%10,st:p.status||'av',on:i===0||PRES.has(p.id),msg:p.status_msg||'',admin:!!p.is_admin,teacher:!!p.teacher,
     pend:!p.approved||undefined,ban:p.banned_until&&new Date(p.banned_until)>new Date()?'gesperrt':undefined,
     show:p.show_online!==false,receipts:p.read_receipts!==false,learn:p.show_learn!==false,blocked:BLK.has(p.id)||undefined});
   if('avatar_path' in p)o.img=avUrl(p.avatar_path);
@@ -235,6 +235,46 @@ function pushTick(){const p=window.PUSH;if(!p||!S||!registered)return;
     if(S.at&&S.exp>Date.now())off(S.at);else token().then(off).catch(()=>{})}
   pushWasFg=f}
 window.pushTick=pushTick;
+
+/* ---------- Wer ist gerade da (11.12.2026, „die stehen da dauer online“) ----------
+   Vorher galt jedes Profil fest als online. Jetzt echte Anwesenheit über Supabase Realtime (Presence):
+   jedes Gerät meldet sich über eine offene Leitung an, solange die App im Vordergrund ist.
+   App zu/weggeschaltet → Leitung zu → sofort offline (bei abgestürzter App spätestens nach ~1 min, wenn der Herzschlag fehlt).
+   „Online anzeigen“ aus → das Gerät meldet sich nicht an; andere sehen einen dann nie als online. */
+const PRES=new Map();   // uid → Set der Geräte (phx_ref)
+let PW=null,presRef=0,presHb=0,presAt='',presRetry=0,presRT=0,presDraw=0,presWant=false;
+const PTOP='realtime:online';
+function presSend(ev,payload,topic){if(PW&&PW.readyState===1)PW.send(JSON.stringify({topic:topic||PTOP,event:ev,payload,ref:String(++presRef),join_ref:'1'}))}
+function presRedraw(){clearTimeout(presDraw);presDraw=setTimeout(()=>{
+  let ch=false;Object.keys(U).forEach(k=>{const i=+k;if(i===0)return;const id=UIDR[i];if(id&&U[i]){const on=PRES.has(id);if(U[i].on!==on){U[i].on=on;ch=true}}});
+  if(!ch)return;   // nur neu zeichnen, wenn sich wirklich jemand an-/abgemeldet hat (sonst Ruckler beim Zurückkommen)
+  try{if(typeof renderListIfShown==='function')renderListIfShown();if(cur&&shown==='pChat'&&typeof renderHead==='function')renderHead()}catch(e){}},250)}
+function presMerge(m,add){Object.keys(m||{}).forEach(k=>{const s=PRES.get(k)||new Set();(m[k].metas||[]).forEach(x=>add?s.add(x.phx_ref):s.delete(x.phx_ref));if(s.size)PRES.set(k,s);else PRES.delete(k)})}
+function presClose(){presWant=false;clearInterval(presHb);clearTimeout(presRT);if(PW){const w=PW;PW=null;w.onclose=null;try{w.close()}catch(e){}}if(PRES.size){PRES.clear();presRedraw()}}
+async function presOpen(){
+  if(PW||!S||!registered)return;presWant=true;
+  let at;try{at=await token()}catch(e){presLater();return}
+  if(!presWant||PW)return;
+  const w=new WebSocket(SB.url.replace('https','wss')+'/realtime/v1/websocket?apikey='+encodeURIComponent(SB.key)+'&vsn=1.0.0');PW=w;presAt=at;
+  w.onopen=()=>{presRetry=0;presRef=0;   // neue Leitung: Zählung neu, die Anmeldung hat wieder ref 1
+    presSend('phx_join',{config:{broadcast:{ack:false,self:false},presence:{key:S.uid,enabled:true},postgres_changes:[],private:false},access_token:at});
+    clearInterval(presHb);presHb=setInterval(()=>{presSend('heartbeat',{},'phoenix');   // Herzschlag; neues Anmelde-Token gleich nachreichen
+      if(S&&S.at&&S.at!==presAt){presAt=S.at;presSend('access_token',{access_token:S.at})}},25000)};
+  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.topic!==PTOP)return;
+    if(m.event==='phx_reply'&&m.ref==='1'&&m.payload&&m.payload.status==='ok'){if(me.show!==false)presSend('presence',{type:'presence',event:'track',payload:{t:Date.now()}})}
+    else if(m.event==='presence_state'){PRES.clear();presMerge(m.payload,true);presRedraw()}
+    else if(m.event==='presence_diff'){presMerge(m.payload.joins,true);presMerge(m.payload.leaves,false);presRedraw()}
+    else if(m.event==='phx_error'||m.event==='phx_close'){try{w.close()}catch(x){}}};
+  w.onclose=()=>{if(PW!==w)return;PW=null;clearInterval(presHb);if(PRES.size){PRES.clear();presRedraw()}presLater()};
+  w.onerror=()=>{}}
+function presLater(){clearTimeout(presRT);if(!presWant)return;presRetry=Math.min(presRetry+1,6);presRT=setTimeout(()=>{if(presWant&&fg())presOpen()},1000*Math.pow(2,presRetry))}
+/* „Online anzeigen“ umgeschaltet: sofort an- oder abmelden, ohne die Leitung neu aufzubauen */
+window.presShow=on=>presSend('presence',on?{type:'presence',event:'track',payload:{t:Date.now()}}:{type:'presence',event:'untrack'});
+function presTick(){if(S&&registered&&fg()){if(!PW)presOpen()}else if(PW||presWant)presClose()}
+document.addEventListener('visibilitychange',presTick);
+window.addEventListener('pagehide',presClose);
+setInterval(presTick,3000);   // Android meldet Vordergrund über window.APPFG (kein Ereignis) – deshalb zusätzlich nachsehen
 /* Mitteilungen in den Einstellungen ausgeschaltet: Gerät beim Server abmelden */
 window.pushOff=()=>{const p=window.PUSH;window.PUSH=null;pushDone='';window.pushOk=false;if(APP)try{Android.pushOk(false)}catch(e){}if(p&&S)rpc('push_unsub',{ep:p.ep}).catch(()=>{})};
 async function poll(){
@@ -477,7 +517,7 @@ const _chatMenu=chatMenu;chatMenu=function(){const c=cur;if(!c||!c.grp)return _c
 
 /* Status, Privatsphäre, Abmelden */
 let saveT=null,nameT=null;
-function saveStatus(){clearTimeout(saveT);saveT=setTimeout(()=>api('profiles?id=eq.'+S.uid,{method:'PATCH',body:{status:me.st,status_msg:(me.msg||'').slice(0,60),
+function saveStatus(){clearTimeout(saveT);if(window.presShow)presShow(me.show!==false);saveT=setTimeout(()=>api('profiles?id=eq.'+S.uid,{method:'PATCH',body:{status:me.st,status_msg:(me.msg||'').slice(0,60),
   show_online:me.show!==false,read_receipts:me.receipts!==false,show_learn:me.learn!==false}}).catch(()=>toast('Status nicht gespeichert')),600)}
 const _statusSheet=statusSheet;
 statusSheet=function(){_statusSheet();
@@ -506,7 +546,7 @@ function signedOut(msg){
   // auch bei Zwangsabmeldung (abgelaufen, gesperrt): Gerät beim Server austragen, solange das Token noch gilt – sonst kämen weiter Vorschauen des alten Kontos
   {const pp=window.PUSH;if(pp&&S&&S.at&&S.exp>Date.now())fetch(SB.url+'/rest/v1/rpc/push_unsub',{method:'POST',keepalive:true,headers:{apikey:SB.key,Authorization:'Bearer '+S.at,'Content-Type':'application/json'},body:JSON.stringify({ep:pp.ep})}).catch(()=>{});
    pushDone='';window.pushOk=false;if(APP)try{Android.pushOk(false)}catch(e){}}
-  S=null;LS.del('sess');if(APP)try{Android.signedIn(false)}catch(e){}registered=false;clearTimeout(pollT);C=[];cur=null;RAW={};RX={};PEND={};lastId=0;
+  presClose();S=null;LS.del('sess');if(APP)try{Android.signedIn(false)}catch(e){}registered=false;clearTimeout(pollT);C=[];cur=null;RAW={};RX={};PEND={};lastId=0;
   U={0:U[0]};me=U[0];UIDR=[null];UID={};
   regTo(0);go('pReg');if(msg)setTimeout(()=>toast(msg),400);home()}
 
@@ -699,7 +739,11 @@ function appBack(){
   return false}
 /* Anmelde-Pflicht (App ohne Konto gesperrt, Wunsch 09.12.2026): Begrüßung bleibt wie sie ist (dein Wunsch), nur kein „‹ Start“ */
 function gateMode(on){document.body.classList.toggle('gate',!!on);if(on&&!S){regTo(0);go('pReg')}}
-function appTheme(t){document.body.dataset.theme=t}
+/* t = '' (hell) oder 'dark'; bar = Leiste des App-Designs (vA…vG) für app-glas.css/js – wie html[data-bar] in der App */
+function appTheme(t,bar){document.body.dataset.theme=t;const h=document.documentElement;h.dataset.theme=t==='dark'?'dark':'light';if(bar)h.dataset.bar=bar}
+/* Reiter öffnen/schließen wie ein Seitenwechsel der App (chat-live.css „tabbed“): anim=false → ohne Bewegung */
+function appEnter(anim){const b=document.body;clearTimeout(appEnter.t);b.classList.remove('out','leave','enter');if(!anim)return;void b.offsetWidth;b.classList.add('enter');appEnter.t=setTimeout(()=>b.classList.remove('enter'),700)}
+function appLeave(anim){const b=document.body;clearTimeout(appEnter.t);b.classList.remove('enter');if(!anim){b.classList.add('out');return}b.classList.add('leave');appEnter.t=setTimeout(()=>{b.classList.remove('leave');b.classList.add('out')},220)}
 function appInsets(t,b){const r=document.documentElement.style;r.setProperty('--top',t+'px');r.setProperty('--bot',b+'px')}
 function appIme(on){document.body.classList.toggle('ime',!!on)}
 /* Chat als Reiter (11.12.2026): Die Leiste der App bleibt unter der Chatliste sichtbar. Im Gespräch, in Blättern, Menüs und bei der

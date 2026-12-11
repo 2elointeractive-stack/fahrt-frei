@@ -6,7 +6,8 @@
 (() => {
   document.body.classList.add('q');
   // Design gewechselt: alle Linsen neu einfärben
-  new MutationObserver(() => setTimeout(redrawAll, 30)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bar', 'data-theme', 'style'] });
+  { const mo = new MutationObserver(() => setTimeout(redrawAll, 30)); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bar', 'data-theme', 'style'] });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['data-design', 'data-theme', 'style'] }); }   // Chat: Farben/Design kommen am body an
 
   /* ---------- Gel-Linse (wie chat/lens.js, 1:1 die Bewegung der Leiste) ---------- */
   const STEP = 1000 / 60, PAD = 16, reduce = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -59,21 +60,27 @@
   }
   const css = (el, v) => getComputedStyle(el).getPropertyValue(v).trim();
   const rgba = (() => { const c = document.createElement('canvas').getContext('2d'); return (col, a) => { c.fillStyle = '#000'; c.fillStyle = col; const s = c.fillStyle;
-    if (s.startsWith('#')) { const n = parseInt(s.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; } return s.replace(/rgba?\(([^,]+),([^,]+),([^,)]+)(,[^)]*)?\)/, `rgba($1,$2,$3,${a})`); }; })();
+    if (s.startsWith('#')) { const n = parseInt(s.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; }
+    const m = s.match(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/); if (m) return `rgba(${m.slice(1, 4).map(v => Math.round(v * 255)).join(',')},${a})`;   // color-mix() liefert color(srgb …)
+    return s.replace(/rgba?\(([^,]+),([^,]+),([^,)]+)(,[^)]*)?\)/, `rgba($1,$2,$3,${a})`); }; })();
 
   /* ruhige Fassung der Leisten-Linse je Leiste */
   function body(g, P, b, light, lift) {
     const bar = document.documentElement.dataset.bar || 'vD', root = document.documentElement;
-    const acc = css(root, '--accent') || '#ffb48a', rest = 1 - lift;
+    const acc = css(document.body, '--accent') || '#ffb48a', rest = 1 - lift;   // body: im Chat stehen die Farben am body (erbt in der App von html)
     const lin = (stops, a) => { const lg = g.createLinearGradient(b.l, b.t, b.r, b.bt); stops.forEach((c, i) => lg.addColorStop(i / (stops.length - 1), rgba(c, a))); return lg; };
-    if (bar === 'vD') { g.fillStyle = lin([acc, mixPink(acc)], (light ? .3 : .4) * rest + .12 * lift); g.fill(P); }
-    else if (bar === 'vE') { g.fillStyle = lin([acc, '#7b5cff', '#21c7b0'], .3 * rest + .1 * lift); g.fill(P); g.fillStyle = rgba('#fff', .06); g.fill(P); }
-    else if (bar === 'vF') { g.fillStyle = rgba(acc, .08 + .05 * lift); g.fill(P); return 'neon'; }
-    else if (bar === 'vG') { g.fillStyle = rgba(acc, (light ? .16 : .24) * rest + .1 * lift); g.fill(P); }
-    else if (bar === 'vA') { g.fillStyle = rgba(acc, .14 * rest + .06 * lift); g.fill(P); }
-    else { g.fillStyle = rgba('#fff', light ? .72 : .12); g.fill(P); g.fillStyle = rgba(acc, .07 * rest); g.fill(P); }
-    if (light) { g.fillStyle = rgba('#fff', .35 * lift); g.fill(P); } else { g.fillStyle = rgba('#fff', .08 * lift); g.fill(P); }
+    /* 11.12.2026: exakt wie die Android-App (Ui.kt Seg + TabBar.kt GelDraw mit Glas.q1/q2): Glas-Grund, darüber die Leistenfarben des Designs blass, Akzent-Ring */
+    const q2 = bar === 'vD' ? mixPink(acc) : bar === 'vE' ? '#7b5cff' : bar === 'vG' ? mixWhite(acc) : acc;
+    const pill = light ? 'rgba(255,255,255,.92)' : (css(document.body, '--g-top') || 'rgba(255,255,255,.15)');
+    g.save(); g.globalAlpha = rest; g.fillStyle = pill; g.fill(P); g.restore();
+    if (bar === 'vF') { g.fillStyle = rgba(acc, .08 * rest); g.fill(P); }
+    else { const lg = g.createLinearGradient(b.l, b.t, b.r, b.bt); lg.addColorStop(0, rgba(acc, (light ? .26 : .32) * rest)); lg.addColorStop(1, rgba(q2, (light ? .16 : .22) * rest)); g.fillStyle = lg; g.fill(P); }
+    g.fillStyle = rgba('#fff', (light ? .42 : .09) * lift); g.fill(P);
+    if (lift < .99) { g.lineWidth = 1.4; g.strokeStyle = rgba(acc, (bar === 'vF' ? .7 : .5) * rest); g.stroke(P); }
+    if (bar === 'vF') return 'neon';
   }
+  let whC = '', whV = '';
+  function mixWhite(acc) { if (acc === whC) return whV; const d = document.createElement('i'); d.style.color = `color-mix(in srgb,${acc} 70%,#fff)`; document.body.append(d); whV = getComputedStyle(d).color; d.remove(); whC = acc; return whV; }
   let pinkC = '', pinkV = '';
   function mixPink(acc) { if (acc === pinkC) return pinkV; const d = document.createElement('i'); d.style.color = `color-mix(in srgb,${acc} 45%,#ff4fa0)`; document.body.append(d); pinkV = getComputedStyle(d).color; d.remove(); pinkC = acc; return pinkV; }
 
@@ -95,10 +102,10 @@
       if (!size()) return; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W + 2 * PAD, H + 2 * PAD);
       if (!document.body.classList.contains('q') || !cur) return; g.translate(PAD, PAD);
       const light = document.documentElement.dataset.theme === 'light', sc = L.scale, lift = Math.min(1, L.lift), sq = L.pr[0], st = Math.min(.42 * L.amp, Math.abs(L.vx) * .03 * L.amp);
-      const lh = cur.offsetHeight, cy = cur.offsetTop + lh / 2, rad = (lh / 2) * sc;
+      const lh = cur.offsetHeight, cy = cur.offsetTop + lh / 2, rad = Math.min(lh / 2, seg.classList.contains('icons') ? 15 : 12) * sc;   // wie Android: 12 dp (mit Symbolen 15)
       const aW = L.w * sc * (1 + st) * (1 + .06 * sq), aH = lh * sc * (1 - st * .45) * (1 - .07 * sq), aY = cy - 2 * lift;
       const P = lensPath(L.x, L.bx, aY, aW, aH, rad), b = { l: L.x - aW / 2, t: aY - aH / 2, r: L.x + aW / 2, bt: aY + aH / 2 }, bw = b.r - b.l, bh = b.bt - b.t, pl = L.pr[1], rf = L.pr[2], flash = L.pr[3];
-      const accC = css(document.documentElement, '--accent') || '#ffb48a';
+      const accC = css(document.body, '--accent') || '#ffb48a';
       // weicher Schatten nur beim Anheben (die Leiste hat dazu ihr farbiges Leuchten – hier nicht)
       if (lift > .01) { g.save(); const o = new Path2D(); o.rect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD); o.addPath(P); g.clip(o, 'evenodd'); g.shadowColor = `rgba(0,0,0,${(light ? .14 : .28) * lift})`; g.shadowBlur = 18 * lift; g.shadowOffsetY = 5 * lift; g.fillStyle = '#000'; g.fill(P); g.restore(); }
       const kind = body(g, P, b, light, lift);
@@ -137,7 +144,8 @@
         eine ruhige Glaslinse fließt mit Feder vom alten zum neuen Eintrag (dehnt sich in Bewegungsrichtung, staucht beim Ankommen).
      C) Was neu eingeschaltet wird (Chips, Häkchen): springt kurz mit Feder auf. */
   const on = () => document.body.classList.contains('q');
-  const SKIP = el => el.closest('#tabs,#pv,.seg,.wsheet,.hwbox');
+  // window.QSKIP: weitere Bereiche ohne Auswahl-Linse/Licht (der Chat setzt dort seine Blätter, Meldungen und den Kopf)
+  const SKIP = el => el.closest('#tabs,#pv,.seg,.l3seg,.wsheet,.hwbox' + (window.QSKIP ? ',' + window.QSKIP : ''));
   const PRESS = '.pr,.btn,.chip,.qpick,.row,.drow,.dch,.glass[role=button],button';
   document.addEventListener('pointerdown', e => {
     if (!on() || e.button > 0) return; const el = e.target.closest(PRESS); if (!el || SKIP(el)) return;
@@ -200,7 +208,8 @@
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });   // Seiten und Blätter (Einstellungen …)
   addEventListener('resize', later);
 
-  const scan = root => { if (!root.querySelectorAll) return; (root.matches && root.matches('.seg') ? [root] : []).concat([...root.querySelectorAll('.seg')]).forEach(attach); };
+  const SEG = '.seg,.l3seg';   // .l3seg = Filter der Chatliste (Chat lädt diese Datei als app-glas.js)
+  const scan = root => { if (!root.querySelectorAll) return; (root.matches && root.matches(SEG) ? [root] : []).concat([...root.querySelectorAll(SEG)]).forEach(attach); };
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && scan(n)))).observe(document.documentElement, { childList: true, subtree: true });
   scan(document);
 })();

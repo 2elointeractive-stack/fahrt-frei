@@ -57,7 +57,7 @@ const A=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${Math.max(0,Math.min(1,a))})`,WH=[
 const isLight=el=>{const t=(el.closest('[data-theme]')||document.body).dataset.theme;return t!=='dark'};
 
 /* ---------- Eine Linse pro Umschalter ---------- */
-function attach(seg){if(seg._gel||!seg.querySelector('button'))return;const L=new Track();seg._gel=L;seg.classList.add('gel');
+function attach(seg){if(seg._gel||!seg.querySelector('button')||seg._q)return;/* _q: app-glas.js hat die Linse der App schon angebracht */const L=new Track();seg._gel=L;seg.classList.add('gel');
   const cv=document.createElement('canvas');cv.className='glc';seg.insertBefore(cv,seg.firstChild);const g=cv.getContext('2d');
   const btns=()=>[...seg.querySelectorAll(':scope>button')];
   let cur=null,ready=false,running=false,last=0,acc=0,hov=null,W=0,H=0,dpr=1;

@@ -7,6 +7,34 @@ body.live{display:block;padding:0;margin:0;min-height:0;height:100vh;overflow:hi
 /* Chat als Reiter (11.12.2026): Platz für die Leiste der App (--bar, setzt chat-live.js), „‹ Start“ entfällt – dafür ist die Leiste da */
 body.tabbed #lBack{display:none}
 .live.ime{--bar:0px}
+/* Chat als Reiter (11.12.2026, „soll sich anfühlen, als gehöre er zur App“): kein eigener Hintergrund – darunter liegt der
+   echte Hintergrund der App (Farbkugeln, Gleise des Designs). Gespräche behalten ihr Hintergrundbild. */
+body.tabbed,.tabbed .phone{background:transparent!important}
+.tabbed .phone-bg{display:none}
+/* Filter der Chatliste mit der Gel-Linse der App (app-glas.js), die eigene Linse weicht */
+body.q .l3seg>.lens{opacity:0}
+body.q .l3seg>canvas.qgl{position:absolute;left:-16px;top:-16px;pointer-events:none;z-index:1}
+body.q .l3seg>button{z-index:2}
+/* Umschalter exakt wie in der App (Android Ui.kt Seg / app.css .seg): 46 hoch, Ecken 16, schlichte Fläche fg 7 %, Linse 12 (11.12.2026) */
+body.q .l3seg,body.q .seg{border:0!important;outline:0;border-radius:16px;padding:4px;background:rgba(var(--fg),.07)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.q .l3seg::before,body.q .l3seg::after,body.q .seg::before,body.q .seg::after{display:none!important}
+body.q .l3seg>button,body.q .seg>button{height:38px;border-radius:12px;font-size:14px;font-weight:400}
+body.q .l3seg>button.on,body.q .seg>button.on{font-weight:600}
+/* Hinter dem durchsichtigen Chat liegt für die Seite nichts – Unschärfe verwischte nur Leere und kostete jedes Bild ~18 ms.
+   Nur im Gespräch (Hintergrundbild) bleibt sie. */
+.tabbed .pane:not(#pChat) .glass,.tabbed .pane:not(#pChat) .glass *,.tabbed .pane:not(#pChat) .search{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* Seitenwechsel wie in der App (Ui.kt rise): Inhalte kommen gestaffelt leicht von rechts und von unten, 420 ms; beim
+   Verlassen blenden sie kurz aus. „out“ = unsichtbar, bis der Reiter wieder geöffnet wird (kein Aufblitzen). */
+.tabbed.out .pane:not(.away):not(.later) .scroll>*,.tabbed.out .pane:not(.away):not(.later) .reg>*{opacity:0}
+.tabbed.enter .pane:not(.away):not(.later) .scroll>*,.tabbed.enter .pane:not(.away):not(.later) .reg>*{animation:tabRise .42s cubic-bezier(.2,.9,.25,1) backwards}
+.tabbed.enter .scroll>:nth-child(2),.tabbed.enter .reg>:nth-child(2){animation-delay:28ms}
+.tabbed.enter .scroll>:nth-child(3),.tabbed.enter .reg>:nth-child(3){animation-delay:56ms}
+.tabbed.enter .scroll>:nth-child(4),.tabbed.enter .reg>:nth-child(4){animation-delay:84ms}
+.tabbed.enter .scroll>:nth-child(5),.tabbed.enter .reg>:nth-child(5){animation-delay:112ms}
+.tabbed.enter .scroll>:nth-child(6),.tabbed.enter .reg>:nth-child(6){animation-delay:140ms}
+.tabbed.enter .scroll>:nth-child(n+7),.tabbed.enter .reg>:nth-child(n+7){animation-delay:168ms}
+@keyframes tabRise{from{opacity:0;transform:translate(16px,10px)}}
+.tabbed.leave .pane:not(.away):not(.later) .scroll>*,.tabbed.leave .pane:not(.away):not(.later) .reg>*{opacity:0;transition:opacity .2s ease-out}
 .live .reg{padding-top:calc(var(--top,24px) + 24px);padding-bottom:calc(var(--bot,0px) + var(--bar,0px) + 24px)}
 .live .chead{padding-top:calc(var(--top,24px) + 6px)}
 .live .dock{padding-bottom:var(--bot,0px)}

@@ -1,0 +1,64 @@
+/* Glas passend zum Design (Vorschau vorschau-glas.html, abgenommen 10.12.2026; wie Glas.kt in der Android-App).
+   Regel: Die Leiste unten hat die volle Farbe. Alles andere nimmt dasselbe Glas und dieselbe Bewegung auf, eine Stufe ruhiger
+   (blasser/heller), damit die Leiste immer vorn bleibt. body.q schaltet es ein. */
+
+/* ---------- Farben je Leiste: q1/q2 = die Farben der Leisten-Linse, qb = womit sie „verdünnt“ werden ---------- */
+body.q{--qb:var(--sheet);--q1:var(--accent);--q2:var(--accent);--qk:56%;--qon:var(--text)}
+html[data-theme=light] body.q{--qb:#ffffff;--qk:42%}
+html[data-bar=vD] body.q{--q2:color-mix(in srgb,var(--accent) 45%,#ff4fa0)}
+html[data-bar=vE] body.q{--q2:#7b5cff}
+html[data-bar=vG] body.q{--q2:color-mix(in srgb,var(--accent) 70%,#ffffff)}
+
+/* Umschalter: die CSS-Linse weicht der Gel-Linse (vorschau-glas.js) */
+body.q .seg .slens{opacity:0}
+body.q .seg>canvas.qgl{position:absolute;left:-16px;top:-16px;pointer-events:none;z-index:1}
+body.q .seg .sb.on{color:var(--text)}
+
+/* Hauptknopf: Farbe der Leisten-Linse, verdünnt – kein farbiges Leuchten (das hat nur die Leiste) */
+body.q .btn:not(.ghost):not(.danger):not(.link){color:var(--qon);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--q1) var(--qk),var(--qb)),color-mix(in srgb,var(--q2) var(--qk),var(--qb)));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 0 0 1px rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,calc(var(--shadow-a) * .8))}
+html[data-theme=light] body.q .btn:not(.ghost):not(.danger):not(.link){box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px color-mix(in srgb,var(--q1) 30%,transparent),0 6px 16px rgba(20,30,60,.1)}
+/* Neon: nur ein leuchtender Rand, dünner als in der Leiste */
+html[data-bar=vF] body.q .btn:not(.ghost):not(.danger):not(.link){color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 60%,transparent),0 0 10px color-mix(in srgb,var(--accent) 22%,transparent)}
+
+/* Karten, Zeilen: ein Hauch der Leistenfarbe im Glas, Lichtkante leicht getönt */
+body.q .glass,body.q .tinted{background:linear-gradient(160deg,color-mix(in srgb,var(--q1) 9%,transparent),color-mix(in srgb,var(--q2) 4%,transparent)),linear-gradient(180deg,var(--g-top),var(--g-bot))}
+body.q .glass::before,body.q .tinted::before{background:linear-gradient(135deg,color-mix(in srgb,var(--q1) 40%,var(--edge1)),rgba(255,255,255,.05) 35%,rgba(255,255,255,.04) 65%,color-mix(in srgb,var(--q2) 35%,var(--edge4)))}
+html[data-bar=vF] body.q .glass::before{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 55%,transparent),rgba(255,255,255,.04) 35%,rgba(255,255,255,.03) 65%,color-mix(in srgb,#ff3fd2 40%,transparent))}
+
+/* Chips: aktiver Chip wie eine kleine Linse, ruhiger als die Leiste */
+body.q .chip.on{color:var(--text);background:linear-gradient(135deg,color-mix(in srgb,var(--q1) 30%,transparent),color-mix(in srgb,var(--q2) 22%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px color-mix(in srgb,var(--q1) 50%,transparent)}
+html[data-bar=vF] body.q .chip.on{background:color-mix(in srgb,var(--accent) 8%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 60%,transparent)}
+
+/* ---------- Überall: Drücken = Licht blüht unter dem Finger, Kante leuchtet kurz ---------- */
+body.q .qfx{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3;animation:qring .7s cubic-bezier(.2,.9,.25,1) forwards}
+body.q .qfx>i{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.55),color-mix(in srgb,var(--q1) 35%,transparent) 45%,transparent);
+  transform:scale(.15);opacity:0;animation:qbloom .75s cubic-bezier(.2,.9,.25,1) forwards}
+html[data-theme=light] body.q .qfx>i{background:radial-gradient(closest-side,color-mix(in srgb,var(--q1) 45%,#fff),color-mix(in srgb,var(--q1) 20%,transparent) 45%,transparent)}
+@keyframes qbloom{0%{transform:scale(.15);opacity:0}12%{opacity:1}100%{transform:scale(1);opacity:0}}
+@keyframes qring{0%{box-shadow:inset 0 0 0 0 transparent}25%{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--q1) 75%,#fff)}100%{box-shadow:inset 0 0 0 1.5px transparent}}
+html[data-bar=vF] body.q .qfx{animation-name:qneon}
+@keyframes qneon{0%{box-shadow:inset 0 0 0 0 transparent}25%{box-shadow:inset 0 0 0 1.5px var(--accent),0 0 14px color-mix(in srgb,var(--accent) 50%,transparent)}100%{box-shadow:inset 0 0 0 1.5px transparent}}
+
+/* ---------- Auswahl-Linse: fließt mit Feder zum gewählten Eintrag ---------- */
+body.q .qsel{position:absolute;pointer-events:none;z-index:2;opacity:0;will-change:left,top,width,height,transform;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--q1) 24%,transparent),color-mix(in srgb,var(--q2) 14%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1.5px color-mix(in srgb,var(--q1) 60%,transparent),0 8px 22px rgba(0,0,0,calc(var(--shadow-a) * .7))}
+html[data-theme=light] body.q .qsel{background:linear-gradient(135deg,color-mix(in srgb,var(--q1) 16%,transparent),color-mix(in srgb,var(--q2) 10%,transparent))}
+html[data-bar=vF] body.q .qsel{background:color-mix(in srgb,var(--accent) 7%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 70%,transparent),0 0 14px color-mix(in srgb,var(--accent) 30%,transparent)}
+body:not(.q) .qsel{display:none}
+/* die eigene „an“-Fläche weicht der Linse (sonst doppelt) */
+body.q .qpick.on{background:linear-gradient(180deg,var(--g-top),var(--g-bot));box-shadow:0 10px 30px rgba(0,0,0,var(--shadow-a))}
+
+/* ---------- Eingeschaltet: springt mit Feder auf ---------- */
+body.q .qpop{animation:qpop .55s cubic-bezier(.2,.9,.25,1)}
+@keyframes qpop{0%{transform:scale(.86)}45%{transform:scale(1.08)}72%{transform:scale(.97)}100%{transform:scale(1)}}
+body.q .ck.qpop{animation:qck .5s cubic-bezier(.2,.9,.25,1)}
+@keyframes qck{0%{transform:scale(0) rotate(-30deg)}55%{transform:scale(1.25) rotate(6deg)}100%{transform:scale(1)}}
+body.q .chip{transition:background .3s,box-shadow .3s,color .3s}
+
+/* runde Knöpfe oben (Einstellungen usw.) */
+body.q .ibtn{background:linear-gradient(160deg,color-mix(in srgb,var(--q1) 14%,transparent),transparent),linear-gradient(180deg,var(--g-top),var(--g-bot))}

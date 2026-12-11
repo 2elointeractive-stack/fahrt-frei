@@ -213,13 +213,11 @@ html[data-bar=vG] #tabs .tab svg{width:26px;height:26px}html[data-bar=vG] #tabs 
 .thead .ibtn{margin:0;width:44px;height:44px}
 .thead .ibtn svg{width:20px;height:20px}
 /* Umschalter = Gel-Linse wie die Tab-Leiste: Wortbreite + gleicher Rest (flex 1 1 auto), Höhe 46, Rand 4 */
-.seg{position:relative;display:flex;height:46px;padding:4px;border-radius:23px;margin-bottom:12px;
-  background:linear-gradient(180deg,var(--g-top),var(--g-bot)),rgba(46,36,66,.4);   /* Ersatz für iOS < 16.2 */
-  background:linear-gradient(180deg,var(--g-top),var(--g-bot)),color-mix(in srgb,var(--sheet) 40%,transparent);
-  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 0 0 1px rgba(var(--fg),.08)}
-.seg .sb{position:relative;z-index:2;flex:1 1 auto;padding:0 12px;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .25s}
-.seg .sb.on{color:var(--text)}
-.seg .slens{position:absolute;z-index:1;left:0;top:4px;bottom:4px;border-radius:19px;will-change:transform,width;
+/* 11.12.2026: exakt wie Android (Ui.kt Seg): 46 dp hoch, Ecken 16, schlichte Fläche fg 7 %, die Linse bringt das Glas */
+.seg{position:relative;display:flex;height:46px;padding:4px;border-radius:16px;margin-bottom:12px;background:rgba(var(--fg),.07)}
+.seg .sb{position:relative;z-index:2;flex:1 1 auto;padding:0 12px;font-size:14px;font-weight:400;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .25s}
+.seg .sb.on{color:var(--text);font-weight:600}
+.seg .slens{position:absolute;z-index:1;left:0;top:4px;bottom:4px;border-radius:12px;will-change:transform,width;
   background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 10px rgba(0,0,0,.16)}
 .seg .slens::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(135deg,var(--edge1),rgba(255,255,255,.05) 40%,var(--edge4));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
@@ -328,10 +326,10 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 .cdeck i{width:8px;height:8px;border-radius:3px}
 
 /* ---------- Aussehen der Antwort (looks.js) ---------- */
-.seg.icons{height:62px;border-radius:24px}
+.seg.icons{height:62px;border-radius:16px}
 .seg.icons .sb{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;padding:0 4px}
 .seg.icons .sb svg{width:26px;height:21px;stroke-width:1.7}
-.seg.icons .slens{border-radius:20px}
+.seg.icons .slens{border-radius:15px}
 .ansl{margin:16px 0}
 .lk-free{font-size:16px;line-height:1.35}
 .lk-list .li{display:flex;align-items:flex-start;margin:2px 0;font-size:16px;line-height:1.3}
