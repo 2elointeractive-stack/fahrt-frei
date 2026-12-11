@@ -6,7 +6,7 @@
    gehen an; „Fahrt frei“ steigt darunter auf und fliegt am Ende genau auf den Titel der Startseite.
    Ruhig gezeichnet: Lichtkugeln, Milchglas und Schatten werden einmal vorgemalt (kein Weichzeichner pro Bild). */
 const Splash = {
-  T: 1450, END: 2350, hold: null,
+  T: 2450, END: 3350, hold: null,   // länger seit 11.12.2026 (wie Splash.kt): Weiche stellt um, zweiter Zug
   run(done) {
     if (reduce || App.cur !== 0) return done();
     const cv = h(`<canvas class="splash" aria-hidden="true"></canvas>`); document.body.append(cv);
@@ -25,9 +25,19 @@ const Splash = {
     const ww = adv.reduce((a, b) => a + b, 0);
     let W, H, s, cs, CX, CY, orbs, frost, shadow, pad;
     const P = (x, y) => [CX + (x - 54) * cs, CY + (y - 54) * cs];
-    const pathF1 = () => { cx.moveTo(...P(40, 80)); cx.lineTo(...P(40, 46)); cx.quadraticCurveTo(...P(40, 36), ...P(50, 36)); cx.lineTo(...P(78, 36)); };
-    const pathF2 = () => { cx.moveTo(...P(40, 64)); cx.quadraticCurveTo(...P(40, 54), ...P(50, 54)); cx.lineTo(...P(60, 54)); };
-    const len1 = 34 + 15.7 + 28, len2 = 15.7 + 10;   // Längen im Icon-Raster (gerade + Viertelbogen)
+    /* „F“ wie das Symbol M10 (prototype/icon-auswahl.html, gewählt 11.12.2026) – wie Splash.kt: Stamm, Bogen oben, Abzweig
+       tangential über eine Weiche. Wege als Punktfolgen im Symbol-Raster (F um 60/63), auf das Stellpult (Mitte 54) gesetzt. */
+    const FP = (x, y) => P(54 + (x - 60) * .95, 54 + (y - 63) * .95);
+    const way = (a, b, c3, d) => { const pts = [[40, 90], a]; for (let i = 1; i <= 16; i++) { const u = i / 16, v = 1 - u; pts.push([v * v * a[0] + 2 * u * v * b[0] + u * u * c3[0], v * v * a[1] + 2 * u * v * b[1] + u * u * c3[1]]); } pts.push(d);
+      const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, acc, L: acc[acc.length - 1] }; };
+    const W1 = way([40, 50], [40, 36], [54, 36], [82, 36]), W2 = way([40, 74], [40, 62], [52, 62], [66, 62]), STEM = 16;
+    /* Stück [a, b] (Länge im Symbol-Raster) eines Wegs als Pfad anlegen */
+    const part = (w, a, b) => { if (b <= a) return; cx.beginPath(); let started = false;
+      for (let i = 1; i < w.pts.length; i++) { const l0 = w.acc[i - 1], l1 = w.acc[i]; if (l1 < a || l0 > b) continue; const p0 = w.pts[i - 1], p1 = w.pts[i], s0 = Math.max(0, (a - l0) / (l1 - l0)), s1 = Math.min(1, (b - l0) / (l1 - l0));
+        if (!started) { cx.moveTo(...FP(p0[0] + (p1[0] - p0[0]) * s0, p0[1] + (p1[1] - p0[1]) * s0)); started = true; } cx.lineTo(...FP(p0[0] + (p1[0] - p0[0]) * s1, p0[1] + (p1[1] - p0[1]) * s1)); } cx.stroke(); };
+    const atW = (w, d) => { d = Math.max(0, Math.min(w.L, d)); let i = 1; while (i < w.acc.length - 1 && w.acc[i] < d) i++; const p0 = w.pts[i - 1], p1 = w.pts[i], f = (d - w.acc[i - 1]) / ((w.acc[i] - w.acc[i - 1]) || 1);
+      return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, Math.atan2(p1[1] - p0[1], p1[0] - p0[0])]; };
+    const inout = (x) => x < .5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
     const canvas = (w, hh) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(hh)); return c; };
     const size = () => {
       W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
@@ -58,18 +68,18 @@ const Splash = {
     const hideTitle = (on) => { const t = title(); if (t) t.style.opacity = on ? '0' : ''; };
     hideTitle(true);
     const t0 = performance.now(); let handed = false, finished = false, raf = 0;
-    const stroke = (fn, frac, total, c, w) => {
-      if (frac <= 0) return; cx.setLineDash([total * cs * frac, 99999]); cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); fn(); cx.stroke(); cx.setLineDash([]);
+    /* Fahrweg von c bis p (Anteile) im Farbverlauf, Leuchten als breite durchscheinende Striche (kein Weichzeichner) */
+    const lit = (w, c, p, a) => {
+      if (p <= c || a <= 0) return; const fs = .95 * cs, base = cx.globalAlpha, [gx0, gy0] = FP(40, 90), [gx1, gy1] = FP(80, 36);
+      const g = cx.createLinearGradient(gx0, gy0, gx1, gy1); g.addColorStop(0, '#ffb27a'); g.addColorStop(.55, '#ff79a8'); g.addColorStop(1, '#c39bff'); cx.strokeStyle = g;
+      [[.12, 15], [.26, 10], [1, 6]].forEach(([al, lw]) => { cx.globalAlpha = base * a * al; cx.lineWidth = lw * fs; part(w, c * w.L, p * w.L); });
+      cx.globalAlpha = base;
     };
-    const route = (fn, frac, total) => {   // Leuchten als breite durchscheinende Striche (kein Weichzeichner)
-      stroke(fn, frac, total, 'rgba(255,243,214,.12)', 9 * cs + 16 * s); stroke(fn, frac, total, 'rgba(255,243,214,.4)', 9 * cs); stroke(fn, frac, total, '#fff6e2', 5 * cs);
-    };
-    const light = (x, y, r, a) => {   // grünes Licht, blendet mit dem Stellpult aus (globalAlpha)
-      if (a <= 0 || r <= 0) return; const [px, py] = P(x, y), base = cx.globalAlpha, aa = Math.min(1, a);
-      const hl = cx.createRadialGradient(px, py, 0, px, py, r * 3.2); hl.addColorStop(0, `rgba(77,255,160,${.6 * aa})`); hl.addColorStop(1, 'rgba(77,255,160,0)');
-      cx.fillStyle = hl; cx.beginPath(); cx.arc(px, py, r * 3.2, 0, 7); cx.fill();
-      const b = cx.createRadialGradient(px - r * .3, py - r * .35, 0, px, py, r); b.addColorStop(0, '#eafff3'); b.addColorStop(.35, '#7dffb6'); b.addColorStop(1, '#1fd17a');
-      cx.globalAlpha = base * aa; cx.fillStyle = b; cx.beginPath(); cx.arc(px, py, r, 0, 7); cx.fill(); cx.globalAlpha = base;
+    /* Lichtzug: Kapsel mit Leuchten, folgt dem Weg */
+    const train = (w, d, a) => {
+      if (a <= 0) return; const fs = .95 * cs, [x, y, an] = atW(w, d), base = cx.globalAlpha; cx.save(); cx.translate(...FP(x, y)); cx.rotate(an); cx.fillStyle = '#fff';
+      [[.22, 6.6, 3.8], [.45, 5.4, 2.9], [1, 4.4, 2.2]].forEach(([al, hw, hh]) => { cx.globalAlpha = base * a * al; cx.beginPath(); cx.roundRect(-hw * fs, -hh * fs, 2 * hw * fs, 2 * hh * fs, hh * fs); cx.fill(); });
+      cx.restore(); cx.globalAlpha = base;
     };
     const finish = () => {
       if (finished) return; finished = true; cancelAnimationFrame(raf);
@@ -84,7 +94,7 @@ const Splash = {
       if (cover > 0) {
         cx.fillStyle = col(BG, cover); cx.fillRect(0, 0, W, H);
         const la = ein(k(t, 0, 500)), dr = 10 * s * Math.sin(t / 900);
-        if (la > 0) { cx.globalAlpha = cover * la; cx.drawImage(orbs, dr, -dr * .6, W, H); cx.globalAlpha = 1; }
+        if (la > 0) { cx.globalAlpha = cover * la; cx.drawImage(orbs, dr - 16 * s, -dr * .6 - 16 * s, W + 32 * s, H + 32 * s);   /* Überstand: kein wandernder Streifen am Rand (11.12.2026) */ cx.globalAlpha = 1; }
       }
       /* Stellpult: schwebt mit Feder herein, zieht sich am Ende zurück */
       const out = ein(k(t, this.T, 650)), cin = spring(k(t, 80, 900)), ca = ein(k(t, 80, 380)) * (1 - out);
@@ -98,17 +108,20 @@ const Splash = {
         cx.fillStyle = sh; cx.fillRect(cx0, cy0, cw, cw); cx.restore();
         const rim = cx.createLinearGradient(cx0, cy0, cx0 + cw, cy0 + cw); rim.addColorStop(0, 'rgba(255,255,255,.95)'); rim.addColorStop(.35, 'rgba(255,255,255,.18)'); rim.addColorStop(.7, 'rgba(255,255,255,.12)'); rim.addColorStop(1, 'rgba(255,255,255,.6)');
         cx.beginPath(); cx.roundRect(cx0 + .7 * s, cy0 + .7 * s, cw - 1.4 * s, cw - 1.4 * s, cr); cx.lineWidth = 1.6 * s; cx.strokeStyle = rim; cx.stroke();
-        /* Gleise des Spurplans (schwach) */
+        /* Gleise (schwach) mit Lücke an der Weiche: auf gerade fehlt der Anfang des Abzweigs, umgestellt das Stück Stamm darüber */
         cx.lineCap = 'round'; cx.lineJoin = 'round';
-        const ga = ein(k(t, 250, 400));
-        if (ga > 0) { cx.globalAlpha = ca * ga; cx.strokeStyle = 'rgba(255,255,255,.2)'; cx.lineWidth = 3.2 * cs; cx.beginPath();
-          cx.moveTo(...P(78, 36)); cx.lineTo(...P(84, 36)); cx.moveTo(...P(60, 54)); cx.lineTo(...P(84, 54)); cx.moveTo(...P(40, 80)); cx.lineTo(...P(40, 84)); cx.stroke(); cx.globalAlpha = ca; }
-        /* Fahrstraße wird eingestellt: läuft von unten hoch und biegt ab, dann der zweite Arm */
-        route(pathF1, ein(k(t, 380, 620)), len1); route(pathF2, ein(k(t, 720, 420)), len2);
-        /* grüne Lichter gehen an (Feder), mit kurzem Aufleuchten */
-        const l1 = spring(k(t, 960, 500)), l2 = spring(k(t, 1080, 500)), fl = Math.max(0, 1 - Math.abs(t - 1040) / 180);
-        light(78, 36, 3.6 * cs * Math.max(.01, l1), Math.min(1, l1 * 1.4) + fl * .3);
-        light(60, 54, 2.6 * cs * Math.max(.01, l2), Math.min(1, l2 * 1.4));
+        const tr = ein(k(t, 200, 420)), sw = ein(k(t, 1360, 380)), fs = .95 * cs;
+        if (tr > 0) { cx.globalAlpha = ca * tr * .2; cx.strokeStyle = cx.fillStyle = '#fff'; cx.lineWidth = 6 * fs; cx.lineCap = 'butt';   // gerade Enden: an der Weiche kein heller Doppelpunkt
+          part(W1, 0, STEM); part(W1, STEM + 3.5 * sw, W1.L); part(W2, STEM + 3.5 * (1 - sw), W2.L); cx.lineCap = 'round';
+          [[[40, 90], 0], [[82, 36], -Math.PI / 2], [[66, 62], -Math.PI / 2]].forEach(([[x, y], a0]) => { cx.beginPath(); cx.arc(...FP(x, y), 3 * fs, a0, a0 + Math.PI); cx.fill(); });
+          cx.globalAlpha = ca; }
+        /* 1. Fahrweg gerade hoch, Lichtzug fährt durch, dahinter löst sich der Fahrweg auf */
+        const q1 = inout(k(t, 700, 620)), c1 = t >= 700 ? Math.max(0, q1 - .08) : 0;
+        lit(W1, c1, ein(k(t, 380, 520)), 1 - ein(k(t, 1300, 160)));
+        if (t >= 700 && t < 1420) train(W1, q1 * W1.L, 1 - Math.max(0, Math.min(1, (q1 - .9) / .1)));
+        /* 2. Weiche um, Fahrweg in den Abzweig, zweiter Zug fährt hinein und hält */
+        lit(W2, 0, ein(k(t, 1760, 380)), 1);
+        if (t >= 2000) train(W2, ein(k(t, 2000, 600)) * (W2.L - 7), 1);
         cx.restore(); cx.globalAlpha = 1;
       }
       /* „2ELO INTERACTIVE“ unten */

@@ -414,6 +414,7 @@ addEventListener('popstate', () => {
 });
 function go(i) {
   if (i === 'chat') { ChatWeb.open(); askNotify(); Tabs.select('chat'); return; }
+  if (ChatWeb.isOpen && !ChatWeb.locked) ChatWeb.hide(false, true);   // Chat als Reiter: anderer Reiter getippt → Chat weicht
   if (i >= 3 && i <= 5) Store.set('wissenLast', i);   // „Wissen“ öffnet beim nächsten Mal wieder diesen Bereich
   if (window.CalPage) CalPage.closeSel();
   if (i === 0 || i === SEARCH) App.fromSearch = false;
@@ -438,7 +439,7 @@ const Tabs = {
     bar.addEventListener('pointermove', (e) => { if (!drag) return; if (Math.abs(e.clientX - x0) > 6) moved = true; if (!moved) return;
       const r = bar.getBoundingClientRect(), i = at(e.clientX); this.x = Math.max(this.L[0], Math.min(this.L[this.L.length - 1] + this.W[this.W.length - 1] - this.w, e.clientX - r.left - this.w / 2)); this.hover(i); this.paint(); });
     const end = (e, ok) => { if (!drag) return; drag = false; stopS(); stopS = spring(() => this.s || 1, (v) => { this.s = v; this.paint(); }, 1, { k: 320, d: 13 });
-      if (ok) { const p = this.pageOf(at(e.clientX)); App.fromSearch = false; if (p !== App.cur) go(p); else this.select(p); } else this.select(App.cur); };   // Tab gewählt = nicht mehr „aus der Suche“ (goTab)
+      if (ok) { const p = this.pageOf(at(e.clientX)); App.fromSearch = false; if (p !== App.cur) go(p); else { if (ChatWeb.isOpen && !ChatWeb.locked) ChatWeb.hide(false, true); this.select(p); } } else this.select(App.cur); };   // Tab gewählt = nicht mehr „aus der Suche“ (goTab)
     bar.addEventListener('pointerup', (e) => end(e, true));
     bar.addEventListener('pointercancel', (e) => end(e, false));
     addEventListener('keydown', (e) => { if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;

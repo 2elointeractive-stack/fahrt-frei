@@ -230,6 +230,8 @@
     /* Kontakt-Code mit der Kamera scannen (iPhone: Safari hat keinen eingebauten QR-Leser → jsQR, erst beim ersten Scannen geladen) */
     scanQr() { qrScan(); },
     pushOk: () => {},   // Web-App: sheet.js liest window.pushOk im Chat direkt
+    /* Chat als Reiter: Leiste unten zeigen (Chatliste) oder weichen lassen (Gespräch, Blatt, Anmeldung) */
+    bar: (on) => { try { if (P && P.ChatWeb && P.ChatWeb.win === window) P.ChatWeb.bar(on); } catch (e) {} },
     close: () => { if (P) P.WebSheet.closeFrom(window); else location.href = root + '#start'; },
     /* Helfer, Symbole, Anlagen (Helper.kt, WebSheet.Bridge) */
     theme: () => light() ? '' : 'dark',

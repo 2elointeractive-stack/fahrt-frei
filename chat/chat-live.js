@@ -702,6 +702,13 @@ function gateMode(on){document.body.classList.toggle('gate',!!on);if(on&&!S){reg
 function appTheme(t){document.body.dataset.theme=t}
 function appInsets(t,b){const r=document.documentElement.style;r.setProperty('--top',t+'px');r.setProperty('--bot',b+'px')}
 function appIme(on){document.body.classList.toggle('ime',!!on)}
+/* Chat als Reiter (11.12.2026): Die Leiste der App bleibt unter der Chatliste sichtbar. Im Gespräch, in Blättern, Menüs und bei der
+   Anmeldung weicht sie aus. appBar(px) = Höhe der Leiste; Android.bar(on) = will der Chat sie gerade sehen? */
+let barPx=0,barOn=null;
+function appBar(px){barPx=px|0;document.body.classList.add('tabbed');barSync()}
+function barSync(){if(!barPx)return;const on=!document.body.classList.contains('gate')&&(shown==='pList'||shown==='pHome'||shown==='pReg')&&!$('sh').classList.contains('on')&&!$('ctx').classList.contains('on');
+  document.documentElement.style.setProperty('--bar',(on?barPx:0)+'px');if(on!==barOn){barOn=on;try{Android.bar(on)}catch(e){}}}
+{const _go=go;go=function(to){_go(to);barSync()};const mo=new MutationObserver(barSync);['sh','ctx'].forEach(i=>{if($(i))mo.observe($(i),{attributes:true,attributeFilter:['class']})});mo.observe(document.body,{attributes:true,attributeFilter:['class']})}
 function appShown(on){visible=!!on;if(on)takeSess();else seenNow();LS.set('prefs',prefs);if(on&&registered){poll();loadState()}else schedule()}
 
 /* Hinweis bei fehlender Verbindung */

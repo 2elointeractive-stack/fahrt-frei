@@ -7,17 +7,19 @@ const WebSheet = (() => {
   const all = [];
   const CURVE = 'cubic-bezier(.32,.72,0,1)';
   let dim = null, z = 60;
-  const under = () => ['#bg', '#pages', '#tabs', '#helpdock'].map(s => $(s)).filter(Boolean);
+  const under = () => ['#bg', '#pages', '#tabs', '#helpdock', '.wtab'].map(s => $(s)).filter(Boolean);
   /* Abstände oben/unten (Notch, Home-Leiste) – im iframe gibt es env() nicht */
   function insets() {
     const p = h(`<div style="position:fixed;top:0;left:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)"></div>`);
     document.body.append(p); const cs = getComputedStyle(p), r = [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingBottom) || 0]; p.remove(); return r;
   }
   class Sheet {
-    constructor(file) { this.file = file; this.box = null; this.win = null; this.ready = false; this.pending = null; this.isOpen = false; this.locked = false; this.k = 0; all.push(this); }
+    constructor(file) { this.file = file; this.box = null; this.win = null; this.ready = false; this.pending = null; this.isOpen = false; this.locked = false; this.k = 0;
+      /* Chat als Reiter (11.12.2026, wie Anlagen.kt): liegt unter der Leiste und blendet wie ein Seitenwechsel ein */
+      this.tab = file.startsWith('chat/'); this.barWant = true; all.push(this); }
     build() {
       if (this.box) return;
-      const b = h(`<div class="wsheet" hidden><iframe title="Seite" src="${this.file}${this.file.includes('?') ? '&' : '?'}app=1"></iframe><i class="wedge"></i></div>`);
+      const b = h(`<div class="wsheet${this.tab ? ' wtab' : ''}" hidden><iframe title="Seite" src="${this.file}${this.file.includes('?') ? '&' : '?'}app=1"></iframe><i class="wedge"></i></div>`);
       document.body.append(b); this.box = b; const fr = b.firstChild;
       fr.addEventListener('load', () => {
         this.win = fr.contentWindow; this.ready = true; this.style(); this.shown(this.isOpen);
@@ -29,25 +31,39 @@ const WebSheet = (() => {
     }
     js(s) { if (!this.ready) return; try { this.win.eval(s); } catch (e) { console.warn(e); } }
     call(f, ...a) { try { return this.ready && typeof this.win[f] === 'function' ? this.win[f](...a) : undefined; } catch (e) { return undefined; } }
-    style() { if (!this.ready) return; const d = this.win.document; this.call('appTheme', Themes.p.light ? '' : 'dark'); Themes.apply(d.body); const [t, b] = insets(); this.call('appInsets', t, b); }
+    style() { if (!this.ready) return; const d = this.win.document; this.call('appTheme', Themes.p.light ? '' : 'dark'); Themes.apply(d.body); const [t, b] = insets(); this.call('appInsets', t, b);
+      const tb = $('#tabs'); if (this.tab && tb) this.call('appBar', Math.max(0, Math.round(innerHeight - tb.offsetTop - b))); }
     shown(on) { this.call('appShown', on); }
+    /* Leiste unten: über der Chatliste da, im Gespräch/Blatt/bei der Anmeldung weg (meldet der Chat über bridge.js → bar) */
+    bar(on) { this.barWant = !!on; this.syncBar(); }
+    syncBar() { if (this.tab && this.isOpen) setBar(this.barWant && !this.locked); }
+    tabIn(opening) {
+      const b = this.box, p = $('#pages'), e = opening ? 'cubic-bezier(.2,.9,.25,1)' : 'cubic-bezier(.22,1,.36,1)', d = reduce ? 0 : opening ? 300 : 220;
+      b.style.transition = 'none'; if (opening) { b.style.opacity = 0; b.style.translate = '26px 0'; void b.offsetWidth; }
+      b.style.transition = `opacity ${d}ms ${e},translate ${d}ms ${e}`; b.style.opacity = opening ? 1 : 0; b.style.translate = opening ? '' : '26px 0';
+      if (p) { p.style.transition = `opacity ${reduce ? 0 : opening ? 220 : 300}ms ${e}`; p.style.opacity = opening ? 0 : ''; }
+      clearTimeout(this.tT); if (!opening) this.tT = setTimeout(() => { if (!this.isOpen) b.hidden = true; }, d + 30);
+    }
     /* [js] = danach in der Seite ausführen (z. B. eine bestimmte Seite aufschlagen) */
     open(js) {
       this.build();
       if (js) { if (this.ready) this.js(js); else this.pending = js; }
-      this.box.style.zIndex = ++z;   // Anlagen über den Symbolen, wenn von dort geöffnet
+      if (!this.tab) this.box.style.zIndex = ++z;   // Anlagen über den Symbolen, wenn von dort geöffnet
       if (this.isOpen) return;
       this.isOpen = true; HelpDockShow(false);
       if (this.ready) { this.style(); this.shown(true); }
-      this.box.hidden = false; this.slide(true);
+      this.box.hidden = false;
+      if (this.tab) { if (typeof Tabs !== 'undefined' && Tabs.bar) Tabs.select('chat'); this.syncBar(); this.tabIn(true); } else this.slide(true);
     }
-    hide(now) {
+    /* [quiet] = anderer Reiter getippt: Linse nicht erst zur alten Seite zurückschicken */
+    hide(now, quiet) {
       if (!this.box || !this.isOpen || this.locked) return;
       this.isOpen = false; this.shown(false);
-      if (this === ChatWeb) Tabs.select(App.cur);   // Chat zu: Linse unten zurück zur offenen Seite
+      if (this === ChatWeb && !quiet) Tabs.select(App.cur);   // Chat zu: Linse unten zurück zur offenen Seite
       try { this.win.document.activeElement && this.win.document.activeElement.blur(); } catch (e) {}
       if (WebSheet.dirty) { WebSheet.dirty = false; syncFromStore(); setTimeout(() => render(App.cur, false), 380); }
-      if (now) { this.box.hidden = true; this.paint(1); } else this.slide(false);
+      if (this.tab) { setBar(true); if (now) { this.box.hidden = true; const p = $('#pages'); if (p) p.style.opacity = ''; } else this.tabIn(false); }
+      else if (now) { this.box.hidden = true; this.paint(1); } else this.slide(false);
       if (!all.some(s => s.isOpen)) HelpDockShow(true);
     }
     /* Im Hintergrund laden, ohne die Seite zu zeigen (Chat: ungelesene Nachrichten für die Zahl an der Sprechblase) */
@@ -57,7 +73,7 @@ const WebSheet = (() => {
     /* p = 0 → Seite ganz da, 1 → ganz rechts draußen; darunter weicht die App bis ein Viertel nach links */
     paint(p) {
       this.k = p; this.box.style.transform = p ? `translateX(${p * 100}%)` : '';
-      const open = all.filter(s => s.isOpen || (s.box && !s.box.hidden)), k = Math.max(0, ...open.map(s => 1 - s.k));
+      const open = all.filter(s => !s.tab && (s.isOpen || (s.box && !s.box.hidden))), k = Math.max(0, ...open.map(s => 1 - s.k));
       under().forEach(el => { el.style.transform = k ? `translateX(${-25 * k}vw)` : ''; });
       if (!dim) { dim = h(`<div class="wdim"></div>`); document.body.append(dim); }
       dim.style.opacity = k; dim.style.zIndex = Math.min(...open.map(s => +s.box.style.zIndex || 60).concat(60)) - 1;
@@ -78,7 +94,7 @@ const WebSheet = (() => {
     /* Wischen vom linken Rand: Seite folgt dem Finger, loslassen nach > 35 % oder schnell → zu */
     edge(el) {
       let x0 = 0, t0 = 0, on = false, W = 1;
-      el.addEventListener('pointerdown', (e) => { if (this.locked) return; on = true; x0 = e.clientX; t0 = performance.now(); W = innerWidth; el.setPointerCapture(e.pointerId); cancelAnimationFrame(this.raf); });
+      el.addEventListener('pointerdown', (e) => { if (this.locked || this.tab) return; on = true; x0 = e.clientX; t0 = performance.now(); W = innerWidth; el.setPointerCapture(e.pointerId); cancelAnimationFrame(this.raf); });
       el.addEventListener('pointermove', (e) => { if (on) this.paint(Math.max(0, Math.min(1, (e.clientX - x0) / W))); });
       const end = (e) => { if (!on) return; on = false; const dx = e.clientX - x0, v = dx / Math.max(1, performance.now() - t0);
         if (Math.abs(dx) < 6 && e.type === 'pointerup') {   // nur getippt: an die Seite darunter weitergeben (Knöpfe am Rand)
@@ -98,6 +114,8 @@ const WebSheet = (() => {
   document.addEventListener('visibilitychange', () => all.forEach(s => { if (s.ready) s.shown(s.isOpen && !document.hidden); }));
   return W;
 })();
+/* Leiste unten ein-/ausblenden (Chat als Reiter). Eigenes „translate“, damit es sich nicht mit dem Zur-Seite-Weichen (transform) beißt */
+function setBar(show) { const t = document.getElementById('tabs'); if (t) t.classList.toggle('away', !show); }
 /* Der schwebende Helfer-Knopf verschwindet, solange eine ganze Seite offen ist (HelpDock.show) */
 function HelpDockShow(on) { if (window.HelpDock) HelpDock.show(on, 'web'); }
 
@@ -107,8 +125,10 @@ const ChatWeb = new WebSheet.Sheet('chat/chat-app.html');
 
 /* Anmelde-Pflicht wie bei WhatsApp (Gate in Anlagen.kt): ohne Konto nur Registrieren / Anmelden, danach die ganze App. */
 const Gate = {
-  signedIn: () => !!Store.get('chatOn', false),
-  lock() { ChatWeb.locked = true; ChatWeb.open("typeof gateMode==='function'&&gateMode(true)"); },
+  /* Vorschau auf dem PC (localhost): nie gesperrt, damit man alles ansehen kann (Wunsch 11.12.2026). Online gilt die Pflicht wie immer. */
+  preview: /^(localhost|127\.0\.0\.1)$/.test(location.hostname),
+  signedIn: () => Gate.preview || !!Store.get('chatOn', false),
+  lock() { if (Gate.preview) return; ChatWeb.locked = true; ChatWeb.open("typeof gateMode==='function'&&gateMode(true)"); },
   done() {
     ChatWeb.js("typeof gateMode==='function'&&gateMode(false)"); ChatWeb.hide();
     toast('Willkommen bei Fahrt frei!');
