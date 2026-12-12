@@ -289,30 +289,53 @@ window.qvArm=(el,c)=>{let t=0;el.addEventListener('pointerdown',e=>{if(e.button>
 
 /* Chat gedrückt halten: Zeile wächst zur Schnellansicht (letzte Nachrichten, direkt antworten), darunter das Menü */
 window.quickView=function(c,el){
-  const P=ph.getBoundingClientRect(),r=el.getBoundingClientRect(),IN=insets(),H=ph.clientHeight-IN.b,T=Math.max(56,IN.t+12);
+  let r=el.getBoundingClientRect();const P=ph.getBoundingClientRect(),IN=insets(),H=ph.clientHeight-IN.b,T=Math.max(56,IN.t+12);
   const ms=(c.msgs||[]).filter(m=>m.t&&m.t!=='sys'&&!m.del).slice(-6);
   const who=m=>c.grp&&m.f!==0&&U[m.f]?`<i>${esc(U[m.f].fn||name(m.f))}</i>`:'';
   const p=c.grp?'':(U[c.with]||{});
   const q=document.createElement('div');q.className='qv5';
   q.innerHTML=`<div class="qh">${cAv(c,34)}<b>${esc(cName(c))}</b><small>${c.grp?((c.mem||[]).length+' Mitglieder'):(p.on?'online':'')}</small></div>
-    <div class="qm">${ms.map(m=>`<div class="qb ${m.f===0?'me':'in'}">${who(m)}${esc(preview(m))}</div>`).join('')||'<div class="qe">Noch keine Nachrichten</div>'}</div>
+    <div class="qm">${ms.map(m=>`<div class="qb ${m.f===0?'me':'in'}">${who(m)}<span>${esc(preview(m))}</span></div>`).join('')||'<div class="qe">Noch keine Nachrichten</div>'}</div>
     <div class="qr"><input placeholder="Antworten …" enterkeyhint="send" aria-label="Antworten"><button class="qs" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;
-  const t0=r.top-P.top,rl=r.left-P.left,L=16,FW=ph.clientWidth-2*L;
+  let t0=r.top-P.top,rl=r.left-P.left;const L=16,FW=ph.clientWidth-2*L;
   q.querySelectorAll('.qb').forEach((b,i)=>b.style.setProperty('--d',(120+i*45)+'ms'));
+  /* Fehler 13.12.2026 (Chat doppelt zu sehen): Der Abgleich mit dem Server baut die Liste alle paar Sekunden neu auf –
+     die neu gebaute Zeile war sichtbar, während die Vorschau darüber schwebte. Jetzt wird jede neu entstandene Zeile
+     desselben Chats sofort mit verborgen, und beim Schließen fliegt die Vorschau zur aktuellen Zeile zurück. */
+  const key=el.dataset.k,curEl=()=>(key&&[...ph.querySelectorAll('[data-k="'+key+'"]')].find(x=>!x.closest('.qv5')&&x.isConnected))||el;
   el.style.visibility='hidden';
+  const keepHidden=new MutationObserver(()=>{const e=curEl();if(e!==el){el=e;el.style.visibility='hidden'}});
+  keepHidden.observe(ph,{childList:true,subtree:true});
   let CH=Math.min(290,H*.42),top=0;
   /* Flüssig (12.12.2026): die Karte hat sofort ihre Endgröße und wird nur aufgezogen (clip-path + translate, ohne Layout je Bild).
      Ausgangslage: verschoben auf die Höhe der Zeile und auf deren Umriss zugeschnitten. */
+  /* Anzeigefehler 13.12.2026: bei langem Menü war die Karte so niedrig, dass die letzte Nachricht oben unter dem Kopf
+     angeschnitten war. Jetzt: Was nicht ganz passt, fällt weg; die letzte Nachricht wird notfalls sauber mit „…“ gekürzt. */
+  const fit=()=>{const box=q.querySelector('.qm'),bs=[...box.querySelectorAll('.qb')];if(!bs.length)return;
+    const cs=getComputedStyle(box),room=box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+    let used=0,keep=0;for(let i=bs.length-1;i>=0;i--){const h=bs[i].offsetHeight+(keep?6:0);if(used+h>room&&keep)break;used+=h;keep++}
+    bs.slice(0,bs.length-keep).forEach(b=>b.remove());
+    const last=bs[bs.length-1];if(last.offsetHeight>room){const lh=parseFloat(getComputedStyle(last).lineHeight)||18;
+      last.classList.add('qcut');last.style.setProperty('--ql',Math.max(1,Math.floor((room-(last.offsetHeight-last.querySelector('span').offsetHeight))/lh)))}   // gekürzt wird nur der Text (span), Name und Innenabstand bleiben
+    box.classList.toggle('full',keep>1)};   // Ausblenden oben nur, wenn mehrere Nachrichten übereinander stehen
   const fromRow=()=>{const v=(k,x)=>q.style.setProperty(k,Math.max(0,x)+'px');
     q.style.translate='0 '+(t0-top)+'px';v('--ct',0);v('--cl',rl-L);v('--cr',L+FW-rl-r.width);v('--cb',CH-r.height);q.style.setProperty('--crr','18px')};
   const ctl=pmFromSheet(()=>rowMenu(c),{card:q,groups:qvTake(c),
     // Karte so hoch wie möglich (höchstens 290), aber Karte + Menü passen immer zwischen Statusleiste und App-Leiste
     place:(mw,mh)=>{CH=Math.max(150,Math.min(CH,H-T-mh-30));top=Math.max(T,Math.min(t0-24,H-CH-mh-30));
-      Object.assign(q.style,{left:L+'px',width:FW+'px',top:top+'px',height:CH+'px',transition:'none'});fromRow();
+      Object.assign(q.style,{left:L+'px',width:FW+'px',top:top+'px',height:CH+'px',transition:'none'});fit();fromRow();
       return {x:(ph.clientWidth-mw)/2,y:top+CH+10}},
-    onClose:()=>{q.classList.remove('done');q.offsetWidth;q.classList.remove('on');fromRow();   // erst Zuschnitt zurück (none → inset lässt sich nicht animieren)q.style.opacity=0;
-      setTimeout(()=>{q.remove();el.style.visibility=''},420)}});
-  if(!ctl){q.remove();el.style.visibility='';return}
+    onClose:()=>{q.classList.remove('done');q.offsetWidth;q.classList.remove('on');
+      const nr=curEl().getBoundingClientRect();if(nr.height){t0=nr.top-P.top;rl=nr.left-P.left;r=nr}   // Liste neu gebaut/verschoben: Ziel ist die Zeile von jetzt
+      fromRow();   // erst Zuschnitt zurück (none → inset lässt sich nicht animieren)
+      /* Überblenden statt Umspringen (13.12.2026): Die Vorschau hat ein anderes Aussehen als die Glas-Kachel – am Ende
+         sprang das Bild um. Jetzt blendet die echte Kachel während des Zurückfliegens ein und die Vorschau aus. */
+      keepHidden.disconnect();const row=curEl();
+      row.style.opacity='0';row.style.visibility='';row.offsetWidth;
+      row.style.transition='opacity .32s ease-out 60ms';row.style.opacity='1';
+      q.style.transition='clip-path .5s var(--spring),translate .5s var(--spring),opacity .26s ease-in 90ms';q.style.opacity='0';
+      setTimeout(()=>{q.remove();row.style.transition='';row.style.opacity=''},480)}});
+  if(!ctl){keepHidden.disconnect();q.remove();el.style.visibility='';return}
   q.offsetWidth;q.style.transition='';
   requestAnimationFrame(()=>requestAnimationFrame(()=>{q.style.translate='0 0';['--ct','--cl','--cr','--cb'].forEach(k=>q.style.setProperty(k,'0px'));q.style.setProperty('--crr','22px');q.classList.add('on');
     // nach dem Aufziehen Zuschnitt weg, damit der Schatten sichtbar wird

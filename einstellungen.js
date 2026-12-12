@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.27.1';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.28.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -22,7 +22,7 @@ function glasSlider() {
   const put = (i) => { show(i); Store.set('glasStark', i / 2); if (window.G4) G4.set({ level: i / 2 }); };
   r.addEventListener('input', () => put(+r.value));
   box.querySelectorAll('.lb span').forEach(s => s.addEventListener('click', () => put(+s.dataset.v)));
-  const v = Store.get('glasStark', 0); show(Math.round((typeof v === 'number' ? v : 0) * 2));
+  const v = Store.get('glasStark', .5); show(Math.round((typeof v === 'number' ? v : .5) * 2));   // ohne eigene Wahl: Frosted Glass
   return box;
 }
 
@@ -208,7 +208,7 @@ const SettingsSheet = {
       Themes.choices().forEach(([id, lbl]) => {
         const on = id === Themes.mode, p = Themes.byId(id);
         const sw = id === 'auto' ? `<i style="background:linear-gradient(180deg,${Themes.byId('light').bg},${Themes.byId('dusk').accent},${Themes.byId('dark').bg});box-shadow:inset 0 0 0 1px rgba(var(--fg),.2)"></i>` : `<i style="background:${p.bg};box-shadow:inset 0 0 0 2.5px ${p.accent}"></i>`;
-        (OWN.includes(id) ? own : grid).append(press(h(`<button class="dch${on ? ' on' : ''}">${sw}<span>${esc(lbl)}${id === 'dusk' ? '<small class="dstd">Standard</small>' : ''}</span></button>`), () => {
+        (OWN.includes(id) ? own : grid).append(press(h(`<button class="dch${on ? ' on' : ''}">${sw}<span>${esc(lbl)}</span></button>`), () => {
           save(); Store.set('theme', id);
           if (Themes.update()) setTimeout(() => { Sheet.close(); restyleAll(); setTimeout(() => this.open(true), 420); }, 200);
           else { Sheet.close(); setTimeout(() => this.open(true), 420); }
@@ -217,8 +217,10 @@ const SettingsSheet = {
       /* schmale Geräte: Schrift wird kleiner statt „Dämm…“ (wie setAutoSizeTextTypeUniform 9–13) */
       requestAnimationFrame(() => [grid, own].forEach(g => g.querySelectorAll('.dch span').forEach(s => { let f = 13; while (s.scrollWidth > s.clientWidth + .5 && f > 9) { f -= .5; s.style.fontSize = f + 'px'; } })));
       const sub = (t, s) => h(`<div class="g4sub">${esc(t)}<small>${esc(s)}</small></div>`);
-      col.append(sub('Liquid Glass', 'Flächen aus Glas'), grid, h(`<p class="shnote">Auto: hell am Tag, Dämmerung morgens beim Sonnenaufgang und abends beim Sonnenuntergang, Nacht dazwischen – ohne Internet und ohne Standort berechnet.</p>`),
-        glasSlider(), sub('Besondere Looks', 'ohne Glas, jeder mit eigener Handschrift'), own);
+      // Besondere Looks zuerst (Wunsch 13.12.2026): unter dem großen Glas-Block mit Regler gingen sie unter
+      col.append(sub('Besondere Looks', 'ohne Glas, jeder mit eigener Handschrift'), own,
+        sub('Liquid Glass', 'Flächen aus Glas'), grid, h(`<p class="shnote">Auto: hell am Tag, Standard morgens beim Sonnenaufgang und abends beim Sonnenuntergang, Nacht dazwischen – ohne Internet und ohne Standort berechnet.</p>`),
+        glasSlider());
       col.append(sec('Nachschlagen'), mrow('Anlagen', 'Richtlinien und Unterlagen lesen und durchsuchen', () => { save(); Sheet.close(); setTimeout(() => AnlWeb.open(), 260); }));
       // Sicherung im Konto (konto.js, 12.12.2026) – wie Android: Schalter, „Jetzt sichern“, „Zurückholen“
       col.append(sec('Sicherung im Konto'));

@@ -17,11 +17,16 @@
   /* Glas-Stärke aus den Einstellungen, drei Stufen (Wunsch 12.12.2026):
      0 = Glas wie bisher (nichts geändert) · 1 = neues flüssiges Glas, ein Tick mehr Milchglas · 2 = neues Glas, klar.
      level wird intern als 0 / 0,5 / 1 geführt. Brechung, Muster und Lichtkante sind in Stufe 1 und 2 gleich. */
-  let saved = 0;   // Grundeinstellung: Stufe 0 = Standard, das gewohnte Design (Wunsch 12.12.2026), Dämmerung als Standard-Design
+  let saved = .5;   // Grundeinstellung seit 13.12.2026: Frosted Glass (Wunsch), im Standard-Design; wer die Stärke selbst gewählt hat, behält sie
   try { const s = JSON.parse(localStorage.getItem('ff.glasStark')); if (typeof s === 'number') saved = s; } catch (e) {}
-  const opt = Object.assign({ level: saved, pattern: 'wellen' }, window.G4opt || {});
+  // Vergleichsseite (prototype/glas-stufen.html): Stufe per Adresse, ohne zu speichern; frost=alt zeigt die alte Frosted-Stufe
+  const qp = new URLSearchParams(location.search); if (qp.has('glas')) saved = +qp.get('glas') || 0;
+  const opt = Object.assign({ level: saved, pattern: 'wellen', alt: qp.get('frost') === 'alt' }, window.G4opt || {});
   function derive() { const L = opt.level <= .01 ? 0 : opt.level < .99 ? .5 : 1; opt.L = L;
-    opt.K = 1.3; opt.a = 1;
+    /* Frosted Glass als echte Mitte (13.12.2026): vorher waren Muster, Kante und Brechung wie bei Liquid Glass –
+       es wirkte fast gleich. Jetzt: Muster halb so stark, schmale sanfte Kante, kein Regenbogen, Lichtkante leiser. */
+    const mid = L === .5 && !opt.alt;
+    opt.K = mid ? .45 : 1.3; opt.a = mid ? .7 : 1; opt.disp = mid ? 0 : 1; opt.pat = mid ? .45 : 1;
     opt.clear = L === 1 ? .9 : .45;          // Frosted Glass: mehr Tönung …
     opt.frost = L === 1 ? 0 : 8; }           // … und deutlich weichgezeichnet (px) – heißt seit 12.12. „Frosted Glass“, soll klar milchig wirken
   derive();
@@ -67,7 +72,7 @@ html.g4 .glass::after{background:linear-gradient(180deg,var(--g4-gloss),transpar
   function pattern() {
     const bg = doc.getElementById('bg'); if (!bg) return;
     if (!cv) { cv = doc.createElement('canvas'); cv.id = 'g4bg'; bg.appendChild(cv); }
-    const on = isGlass() && opt.L > 0 && opt.pattern !== 'keins'; cv.style.opacity = on ? 1 : 0; if (!on) return;
+    const on = isGlass() && opt.L > 0 && opt.pattern !== 'keins'; cv.style.opacity = on ? opt.pat : 0; if (!on) return;
     const sig = [opt.pattern, html.dataset.design, html.dataset.theme, innerWidth, innerHeight].join(); if (cv.dataset.sig === sig) return; cv.dataset.sig = sig;   // nur neu malen, wenn nötig (Regler ändert nur die Deckkraft)
     const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -98,7 +103,7 @@ html.g4 .glass::after{background:linear-gradient(180deg,var(--g4-gloss),transpar
       for (let k = 0; k < 5; k++) { const t = 2.1 * (1 - 3.5 / (k + 1)); const nx = px + Math.cos(t - ix) + Math.sin(t + iy), ny = py + Math.sin(t - iy) + Math.cos(t + ix); ix = nx; iy = ny;
         c += 1 / Math.hypot(px / (Math.sin(ix + t) / .005), py / (Math.cos(iy + t) / .005)); }
       c /= 5; c = 1.17 - Math.pow(c, 1.4); const val = Math.min(1, Math.pow(Math.abs(c), 8));
-      const m = (Math.sin(i * .02 + j * .013) + 1) / 2, o = (j * w + i) * 4;
+      const m = (Math.sin(i * s * .02 + j * s * .013) + 1) / 2, o = (j * w + i) * 4;   // in px gerechnet wie Android (GlasBrechung.kt waves) – gleiche Farbverläufe
       // helle Linien: Design-Farbe, in der Mitte der Linie fast weiß (wie Licht im Wasser)
       const wv = light ? 0 : val * val * .55;
       d[o] = (c1[0] * m + c2[0] * (1 - m)) * (1 - wv) + 255 * wv; d[o + 1] = (c1[1] * m + c2[1] * (1 - m)) * (1 - wv) + 255 * wv; d[o + 2] = (c1[2] * m + c2[2] * (1 - m)) * (1 - wv) + 255 * wv;
@@ -132,8 +137,8 @@ html.g4 .glass::after{background:linear-gradient(180deg,var(--g4-gloss),transpar
   function filterFor(w, h, r, kind) {
     const K = opt.K, m = Math.min(w, h);
     const b = kind === 'btn' ? m / 2 : kind === 'bar' ? m * .5 : Math.max(16, Math.min(40, m * .26));
-    const S = (kind === 'btn' ? m * .7 : kind === 'bar' ? m * .95 : b * 2.2) * K, disp = kind === 'card' ? .12 : .2;
-    const key = `${w}x${h}r${r}k${K}${kind}`; if (cache.has(key)) return cache.get(key);
+    const S = (kind === 'btn' ? m * .7 : kind === 'bar' ? m * .95 : b * 2.2) * K, disp = (kind === 'card' ? .12 : .2) * opt.disp;
+    const key = `${w}x${h}r${r}k${K}d${opt.disp}${kind}`; if (cache.has(key)) return cache.get(key);
     const id = 'g4f' + cache.size, f = doc.createElementNS(NS, 'filter');
     f.id = id; for (const [k, x] of [['x', 0], ['y', 0], ['width', w], ['height', h], ['filterUnits', 'userSpaceOnUse'], ['primitiveUnits', 'userSpaceOnUse'], ['color-interpolation-filters', 'sRGB']]) f.setAttribute(k, x);
     const pass = (sc, n, keep) => `<feDisplacementMap in="SourceGraphic" in2="m" scale="${sc.toFixed(1)}" xChannelSelector="R" yChannelSelector="G" result="d${n}"/>
