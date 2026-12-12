@@ -12,8 +12,12 @@ sc.insertBefore(top,back);top.insertBefore(back,top.firstChild);
 const meb=document.createElement('button');meb.className='meb press';meb.id='meAv';meb.setAttribute('aria-label','Dein Status');meb.onclick=()=>statusSheet();top.appendChild(meb);
 
 const ti=document.createElement('div');ti.className='l3title';
-ti.innerHTML='<div class="tt"><h1>Chats</h1><p id="l3sum"></p></div><button class="l3new press" id="l3new" aria-label="Neu"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>';
-sc.insertBefore(ti,top.nextSibling);$('l3new').onclick=()=>newSheet();
+/* Plus (12.12.2026, Vorschau druckmenue-vorschau.html abgenommen): abgerundetes Quadrat, Antippen → Plus dreht zum ×, Menü wächst aus dem Knopf */
+ti.innerHTML='<div class="tt"><h1>Chats</h1><p id="l3sum"></p></div><button class="l3new" id="l3new" aria-label="Neu"><i></i><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>';
+sc.insertBefore(ti,top.nextSibling);
+{const b=$('l3new');b.addEventListener('pointerdown',()=>b.classList.add('dn'));['pointerup','pointerleave','pointercancel'].forEach(x=>b.addEventListener(x,()=>b.classList.remove('dn')));
+ b.onclick=()=>{if(b.classList.contains('open'))return window.pmClose&&pmClose();const r=b.getBoundingClientRect();b.classList.add('open');
+   pmFromSheet(()=>newSheet(),{x:r.right,y:r.bottom+8,right:true,keep:b,onClose:()=>b.classList.remove('open')})}}
 
 const se=document.createElement('label');se.className='l3search glass';
 se.innerHTML='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
@@ -41,7 +45,7 @@ const ord=(a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(b.unread?1:0)-(a.unread?1:0);
 
 function dRow(c,html){const b=document.createElement('button');b.className='drow'+(c.unread?' unr':'');b.dataset.k='c'+c.id;
   b.innerHTML=html||`${cAv(c,48)}<span class="tx"><span class="l1"><b>${esc(cName(c))}</b>${tm(c)}</span><span class="l2">${line(c)}${marks(c)}</span></span>`;
-  longPress(b,()=>rowMenu(c),()=>openChat(c.id));if(!html)swipeRow(b,c);return b}
+  longPress(b,()=>quickView(c,b),()=>openChat(c.id));if(!html)swipeRow(b,c);return b}
 function dList(list,i,key){const w=document.createElement('div');w.className='l3dm glass l3in';w.style.setProperty('--i',i);if(key)w.dataset.k=key;list.forEach(c=>w.appendChild(dRow(c)));return w}
 function cap(t,extra,i){const d=document.createElement('div');d.className='l3cap l3in';d.style.setProperty('--i',i);d.dataset.k='cap'+t;d.innerHTML=`<span>${t}</span>${extra||''}`;return d}
 
@@ -58,12 +62,12 @@ function bigTile(c,i){const b=document.createElement('button');b.className='tile
     <div class="tm">${line(c)}</div>
     <div class="tf">${L.length?`<span class="stack">${L.slice(0,3).map(u=>av(u,24,false)).join('')}</span><span class="lv">${L.length} ${L.length===1?'lernt':'lernen'} gerade · Mitlernen</span>`
       :`<span class="mc">${on?`<i class="od"></i>${on} online`:(c.mem||[]).length+' Mitglieder'}</span>`}${kc}</div>`;
-  longPress(b,()=>rowMenu(c),()=>openChat(c.id));return b}
+  longPress(b,()=>quickView(c,b),()=>openChat(c.id));return b}
 function smallTile(c,i,solo){const b=document.createElement('button');const u=c.with,p=U[u]||{};const ty=typingIn&&typingIn.c===c.id;
   b.className='tile5 glass l3in'+(c.unread?' unr':'')+(solo?' solo':'');b.dataset.k='t'+c.id;b.style.setProperty('--i',i);
   b.innerHTML=`<div class="th">${av(u,40)}<span class="tx"><b>${esc(p.fn||name(u))}</b><small class="${p.on?'on':''}">${p.on?(p.focusing?'lernt gerade':'online'):'Direkt'}</small></span>${c.unread?`<i class="n3 ${c.muted?'mut':''}">${c.unread}</i>`:''}</div>
     ${ty?'<div class="waves"><i></i><i></i><i></i><i></i><span>schreibt</span></div>':`<div class="tm">${line(c)}</div>`}`;
-  longPress(b,()=>rowMenu(c),()=>openChat(c.id));return b}
+  longPress(b,()=>quickView(c,b),()=>openChat(c.id));return b}
 
 /* ---------- Dock ---------- */
 let cmp=false;
@@ -76,12 +80,10 @@ function dock(vis){const s=document.createElement('div');s.className='l3seg dock
   const MAXG=3,showG=G.length>MAXG?G.slice(0,MAXG-1):G,restG=G.slice(showG.length),restU=restG.reduce((s,c)=>s+(c.muted?0:(c.unread||0)),0);
   s.innerHTML='<span class="lens"></span>'+it('all',SV5.all,'Alle',bd(allU))+it('dm',SV5.dm,'Direkt',bd(dmU))+
     showG.map((c,i)=>it('g'+c.id,gav(c,38),c.name,(learnersIn(c).size?'<i class="lr5"></i>':'')+bd(c.unread,c.muted),'grp'+(i?'':' first'))).join('')+
-    (restG.length?it('more',SV5.grps,'Gruppen',bd(restU)+(restG.some(c=>learnersIn(c).size)?'<i class="lr5"></i>':''),'more'):'')+
-    it('new',SV5.plus,'Neu','','add');
+    (restG.length?it('more',SV5.grps,'Gruppen',bd(restU)+(restG.some(c=>learnersIn(c).size)?'<i class="lr5"></i>':''),'more'):'');   // „Neu“ fällt weg (12.12.2026): das Plus oben reicht
   const lens=s.querySelector('.lens'),put=(b,inst)=>{if(!b)return;if(inst)lens.style.transition='none';lens.style.left=b.offsetLeft+'px';lens.style.width=b.offsetWidth+'px';if(inst){lens.offsetWidth;lens.style.transition=''}};
   requestAnimationFrame(()=>put(s.querySelector('button.on'),true));
   s.querySelectorAll('button').forEach(b=>b.onclick=()=>{const f=b.dataset.f;
-    if(f==='new')return newSheet();
     if(f==='more')return groupsSheet(G);
     if(f[0]==='g'){const c=C.find(x=>'g'+x.id===f);if(c)openChat(c.id);return}   // Gruppe: sofort hinein, die Linse bleibt auf der Seite
     page(f,s)});
@@ -139,7 +141,7 @@ function eatClick(el){const f=e=>{e.stopImmediatePropagation();e.preventDefault(
 // Zeile: rechts = anheften, links = gelesen/ungelesen. Das Symbol taucht im frei werdenden Platz auf.
 function swipeRow(r,c){let x0=0,y0=0,dx=0,on=false,act=null,pid=0;
   r.addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY;dx=0;on=false;pid=e.pointerId});
-  r.addEventListener('pointermove',e=>{if(e.pointerId!==pid||!(e.buttons&1)&&e.pointerType==='mouse')return;const mx=e.clientX-x0,my=e.clientY-y0;
+  r.addEventListener('pointermove',e=>{if(e.pointerId!==pid||!(e.buttons&1)&&e.pointerType==='mouse'||window.pmOpen)return;   // offenes Menü: Finger wählt dort ausconst mx=e.clientX-x0,my=e.clientY-y0;
     if(!on&&Math.abs(mx)>12&&Math.abs(mx)>Math.abs(my)*1.4){on=true;try{r.setPointerCapture(pid)}catch(_){}
       act=document.createElement('div');act.className='sw5';act.style.top=r.offsetTop+'px';act.style.height=r.offsetHeight+'px';r.parentElement.appendChild(act);r.style.transition='none'}
     if(!on)return;e.stopPropagation();dx=Math.max(-120,Math.min(120,mx*.9));r.style.transform=`translateX(${dx}px)`;
@@ -157,7 +159,7 @@ function swipeRow(r,c){let x0=0,y0=0,dx=0,on=false,act=null,pid=0;
 // (nicht auf Zeilen, Leisten, Dock und Suche – die haben eigene Bewegungen)
 (function(){let x0=0,y0=0,on=false,dx=0,pid=0,ok=false;
   sc.addEventListener('pointerdown',e=>{ok=!$('q').value.trim()&&!e.target.closest('.drow,.l3now,.dock5,.kempty,.kreq,.l3top,input,label');x0=e.clientX;y0=e.clientY;on=false;dx=0;pid=e.pointerId});
-  sc.addEventListener('pointermove',e=>{if(!ok||e.pointerId!==pid)return;const mx=e.clientX-x0,my=e.clientY-y0;
+  sc.addEventListener('pointermove',e=>{if(!ok||e.pointerId!==pid||window.pmOpen)return;const mx=e.clientX-x0,my=e.clientY-y0;
     if(!on&&Math.abs(mx)>16&&Math.abs(mx)>Math.abs(my)*1.6){on=true;try{sc.setPointerCapture(pid)}catch(_){}}
     if(!on)return;const i=PAGES.indexOf(lf),edge=(mx>0&&i===0)||(mx<0&&i===PAGES.length-1);dx=edge?mx*.22:mx*.55;
     body.querySelectorAll(':scope>*:not(.dock5)').forEach(x=>{x.style.transform=`translateX(${dx}px)`;x.style.opacity=1-Math.min(.45,Math.abs(dx)/400)})});
@@ -222,4 +224,90 @@ renderList=function(anim){
     const a=document.createElement('button');a.className='l3arch l3in';a.dataset.k='arch';a.style.setProperty('--i',k++);
     a.innerHTML=`${I.arch}<span>${archOpen?'Archiv ausblenden':'Archiviert ('+arch.length+')'}</span>`;a.onclick=()=>{archOpen=!archOpen;renderList(true)};body.appendChild(a)}
   rings();home()};
+})();
+
+/* ---------- Menü wie bei Apple + Schnellansicht (12.12.2026, Vorschau druckmenue-vorschau.html abgenommen) ----------
+   Ein Menü wächst aus dem Knopf/der Zeile, der Rest wird unscharf. Die Einträge kommen aus den vorhandenen Blättern
+   (newSheet, rowMenu …): das Blatt baut sich unsichtbar auf, seine Zeilen ziehen mit ihren Aktionen ins Menü um –
+   so bleibt jede Aktion (auch die aus chat-live/-kontakte/-stumm) genau gleich.
+   Nach dem Gedrückt-halten kann der Finger zum Eintrag gleiten und loslassen = ausführen. */
+(function(){
+const ph=$('ph');let open5=null;window.pmOpen=false;
+// Klick, der direkt nach einer Aktion beim Loslassen kommt, schlucken (sonst schließt er das Blatt, das die Aktion öffnet)
+function eat(){const f=e=>{e.stopPropagation();e.preventDefault();document.removeEventListener('click',f,true)};document.addEventListener('click',f,true);setTimeout(()=>document.removeEventListener('click',f,true),450)}
+function grab(fn){if($('sh').classList.contains('on'))closeSheet();fn();$('sh').classList.remove('on');$('scrim').classList.remove('on');
+  return [...$('sb').querySelectorAll('.group')].map(g=>[...g.querySelectorAll('button.row')]).filter(g=>g.length)}
+// freier Platz: oben Statusleiste (--top), unten Leiste der App + Gestenleiste (--bot, --bar) – sonst liegt das Menü in der App dahinter (Fehler 12.12.2026)
+function insets(){const s=getComputedStyle(ph),n=k=>parseFloat(s.getPropertyValue(k))||0;return {t:n('--top'),b:n('--bot')+n('--bar')}}
+function show(groups,o){if(open5)open5.close();
+  const P=ph.getBoundingClientRect(),scr=document.createElement('div'),m=document.createElement('div');scr.className='pm5s';m.className='pm5';m.setAttribute('role','menu');
+  groups.forEach(g=>{const w=document.createElement('div');w.className='pm5g';g.forEach(b=>{b.classList.add('pm5i');b.setAttribute('role','menuitem');w.appendChild(b)});m.appendChild(w)});
+  m.querySelectorAll('.pm5i').forEach((b,i)=>b.style.setProperty('--d',(60+i*28)+'ms'));
+  ph.append(scr);
+  // Knopf (Plus) bleibt scharf über dem Schleier: Kopie an gleicher Stelle, die sich zum × dreht
+  let keep=null;if(o.keep){const r=o.keep.getBoundingClientRect();keep=o.keep.cloneNode(true);keep.removeAttribute('id');keep.classList.add('pm5k');
+    Object.assign(keep.style,{left:(r.left-P.left)+'px',top:(r.top-P.top)+'px'});ph.append(keep);o.keep.style.visibility='hidden';keep.onclick=()=>close()}
+  if(o.card)ph.append(o.card);
+  ph.append(m);
+  const W=ph.clientWidth,H=ph.clientHeight-insets().b,mw=m.offsetWidth,mh=m.offsetHeight;
+  let x,y,ox,oy='0%';
+  if(o.place){({x,y}=o.place(mw,mh));ox=50}
+  else{const ax=o.x-P.left;x=Math.max(12,Math.min(W-12-mw,o.right?ax-mw:ax-mw/2));y=o.y-P.top;
+    if(y+mh>H-16){y=Math.max(16,(o.above!=null?o.above-P.top:y)-mh-10);oy='100%'}ox=Math.max(0,Math.min(100,(ax-x)/mw*100))}
+  m.style.left=x+'px';m.style.top=y+'px';m.style.setProperty('--ox',ox+'%');m.style.setProperty('--oy',oy);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{scr.classList.add('on');m.classList.add('on');if(keep)keep.classList.add('open')}));
+  let done=false,downIn=false;
+  const hit=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest?el.closest('.pm5i'):null};
+  const hot=r=>m.querySelectorAll('.pm5i').forEach(b=>b.classList.toggle('hot',b===r));
+  // Finger muss erst zum Eintrag gezogen werden (wie bei Apple): bloßes Loslassen nach dem Halten löst nichts aus,
+  // auch wenn das Menü unter dem Finger aufgeht (Fehler 12.12.2026: Schnellansicht schaltete gleich stumm)
+  let sx=null,sy=0,moved=false;
+  const mv=e=>{if(e.pointerType==='mouse'&&!e.buttons)return;if(sx==null){sx=e.clientX;sy=e.clientY}else if(Math.hypot(e.clientX-sx,e.clientY-sy)>10)moved=true;if(moved)hot(hit(e))};
+  const up=e=>{const r=hit(e);hot(null);if(r&&!downIn&&moved){r.click();eat()}downIn=false;sx=null;moved=false};
+  const tm=e=>{if(e.cancelable&&!e.target.closest('input'))e.preventDefault()};   // solange offen: Liste scrollt nicht unter dem Finger
+  const key=e=>{if(e.key==='Escape')close()};
+  m.addEventListener('pointerdown',()=>downIn=true,true);if(o.card)o.card.addEventListener('pointerdown',()=>downIn=true,true);
+  m.addEventListener('click',e=>{if(e.target.closest('.pm5i'))close()});
+  document.addEventListener('pointermove',mv,true);document.addEventListener('pointerup',up,true);
+  document.addEventListener('touchmove',tm,{passive:false});document.addEventListener('keydown',key);
+  scr.addEventListener('pointerdown',e=>{e.preventDefault();close();eat()});
+  function close(){if(done)return;done=true;open5=null;window.pmOpen=false;
+    document.removeEventListener('pointermove',mv,true);document.removeEventListener('pointerup',up,true);
+    document.removeEventListener('touchmove',tm);document.removeEventListener('keydown',key);
+    m.classList.remove('on');m.classList.add('out');scr.classList.remove('on');if(keep)keep.classList.remove('open');o.onClose&&o.onClose();
+    setTimeout(()=>{m.remove();scr.remove();if(keep){keep.remove();o.keep.style.visibility=''}},380)}
+  open5={close,menu:m};window.pmOpen=true;return open5}
+window.pmClose=()=>open5&&open5.close();
+window.pmFromSheet=(fn,o)=>{const g=grab(fn);if(!g.length)return null;return show(g,o||{})};
+
+/* Chat gedrückt halten: Zeile wächst zur Schnellansicht (letzte Nachrichten, direkt antworten), darunter das Menü */
+window.quickView=function(c,el){
+  const P=ph.getBoundingClientRect(),r=el.getBoundingClientRect(),IN=insets(),H=ph.clientHeight-IN.b,T=Math.max(56,IN.t+12);
+  const ms=(c.msgs||[]).filter(m=>m.t&&m.t!=='sys'&&!m.del).slice(-6);
+  const who=m=>c.grp&&m.f!==0&&U[m.f]?`<i>${esc(U[m.f].fn||name(m.f))}</i>`:'';
+  const p=c.grp?'':(U[c.with]||{});
+  const q=document.createElement('div');q.className='qv5';
+  q.innerHTML=`<div class="qh">${cAv(c,34)}<b>${esc(cName(c))}</b><small>${c.grp?((c.mem||[]).length+' Mitglieder'):(p.on?'online':'')}</small></div>
+    <div class="qm">${ms.map(m=>`<div class="qb ${m.f===0?'me':'in'}">${who(m)}${esc(preview(m))}</div>`).join('')||'<div class="qe">Noch keine Nachrichten</div>'}</div>
+    <div class="qr"><input placeholder="Antworten …" enterkeyhint="send" aria-label="Antworten"><button class="qs" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;
+  const t0=r.top-P.top;Object.assign(q.style,{left:(r.left-P.left)+'px',width:r.width+'px',top:t0+'px',height:r.height+'px'});
+  q.querySelectorAll('.qb').forEach((b,i)=>b.style.setProperty('--d',(120+i*45)+'ms'));
+  el.style.visibility='hidden';
+  let CH=Math.min(290,H*.42),top=0;
+  const ctl=pmFromSheet(()=>rowMenu(c),{card:q,
+    // Karte so hoch wie möglich (höchstens 290), aber Karte + Menü passen immer zwischen Statusleiste und App-Leiste
+    place:(mw,mh)=>{CH=Math.max(150,Math.min(CH,H-T-mh-30));top=Math.max(T,Math.min(t0-24,H-CH-mh-30));return {x:(ph.clientWidth-mw)/2,y:top+CH+10}},
+    onClose:()=>{q.classList.remove('on');Object.assign(q.style,{top:t0+'px',height:r.height+'px',left:(r.left-P.left)+'px',width:r.width+'px',opacity:0});
+      setTimeout(()=>{q.remove();el.style.visibility=''},420)}});
+  if(!ctl){q.remove();el.style.visibility='';return}
+  const L=16;requestAnimationFrame(()=>requestAnimationFrame(()=>{Object.assign(q.style,{top:top+'px',height:CH+'px',left:L+'px',width:(ph.clientWidth-2*L)+'px'});q.classList.add('on')}));
+  const inp=q.querySelector('input'),box=q.querySelector('.qm');
+  // Tippen ins Feld: Menü weicht, die Vorschau rückt nach oben (Platz für die Tastatur)
+  inp.addEventListener('focus',()=>{ctl.menu.classList.add('away');q.style.top=T+'px'});
+  // App: über sendMine (mit allen Prüfungen: stumm, Wartung) in diesen Chat; Vorschau ohne Server: Nachricht nur anhängen
+  const send=()=>{const t=inp.value.trim();if(!t)return;
+    if(window.LIVE){const was=cur;cur=c;try{sendMine({t:'text',text:t})}finally{cur=was}}else push({t:'text',text:t,f:0,time:now(),r:2},c);
+    inp.value='';const b=document.createElement('div');b.className='qb me';b.textContent=t;box.appendChild(b);box.scrollTop=1e6;inp.focus()};
+  [q.querySelector('.qh'),box].forEach(x=>x.addEventListener('click',()=>{ctl.close();openChat(c.id)}));   // Vorschau antippen = Chat öffnen
+  q.querySelector('.qs').onclick=send;inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send()}})};
 })();

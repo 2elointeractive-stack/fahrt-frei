@@ -14,9 +14,68 @@
 .l3title p{margin:5px 0 0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .l3title p b{color:var(--accent);font-weight:700}
 .l3title p .lv{color:#34c77b;font-weight:650}
-.l3new{width:46px;height:46px;border-radius:23px;display:grid;place-items:center;flex:none;background:var(--accent-grad);color:var(--on-accent);
-  box-shadow:0 8px 22px -8px rgba(var(--accent-rgb),.7),inset 0 1px 0 rgba(255,255,255,.35)}
-.l3new svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+/* Plus (12.12.2026): abgerundetes Quadrat wie bei Apple – Farbfläche, Glanz von oben, Lichtkante, farbiger Schatten.
+   Offen (Kopie .pm5k über dem Schleier): Farbe weicht, Glas-Quadrat mit × */
+.l3new{position:relative;width:46px;height:46px;border-radius:15px;flex:none;display:grid;place-items:center;isolation:isolate;padding:0;border:0;
+  background:linear-gradient(180deg,rgba(var(--fg),.16),rgba(var(--fg),.07));
+  box-shadow:0 8px 20px -6px rgba(var(--accent-rgb),.7),0 2px 6px rgba(0,0,0,.18);transition:scale .5s var(--spring),box-shadow .4s}
+.l3new>i{position:absolute;inset:0;border-radius:inherit;background:var(--accent-grad);z-index:-1;transition:opacity .35s,scale .45s var(--spring)}
+.l3new::after{content:"";position:absolute;left:1px;right:1px;top:1px;height:52%;border-radius:14px 14px 9px 9px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.06));transition:opacity .35s}
+.l3new::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(150deg,rgba(255,255,255,.75),rgba(255,255,255,.12) 40%,rgba(255,255,255,.05) 60%,rgba(255,255,255,.35));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.l3new svg{position:relative;width:21px;height:21px;fill:none;stroke:var(--on-accent);stroke-width:2.6;stroke-linecap:round;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.18));transition:rotate .55s var(--spring),stroke .3s}
+.l3new.dn{scale:.86;transition:scale .14s cubic-bezier(.2,.9,.25,1)}
+.l3new.pm5k{position:absolute;z-index:61;margin:0}
+.l3new.pm5k.open{box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.l3new.pm5k.open>i{opacity:0;scale:.5}.l3new.pm5k.open::after{opacity:.35}
+.l3new.pm5k.open svg{rotate:135deg;stroke:var(--text);filter:none}
+
+/* Menü wie bei Apple */
+/* beim Halten markiert Android sonst Text im Menü (Fehler 12.12.2026) – nur das Antwortfeld bleibt markierbar */
+.pm5,.pm5s,.qv5,.pm5k,.drow,.tile5{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.qv5 input{-webkit-user-select:text;user-select:text}
+.pm5s{position:absolute;inset:0;z-index:59;background:rgba(0,0,0,0);transition:background .35s cubic-bezier(.2,.9,.25,1),backdrop-filter .35s,-webkit-backdrop-filter .35s}
+.pm5s.on{background:rgba(0,0,0,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.pm5{position:absolute;z-index:62;width:258px;max-width:calc(100% - 24px);border-radius:20px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(var(--fg),.10),rgba(var(--fg),.05)),var(--sheet);box-shadow:0 18px 50px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(var(--fg),.08);
+  transform-origin:var(--ox,50%) var(--oy,0%);scale:.2;opacity:0;filter:blur(6px);pointer-events:none;
+  transition:scale .5s var(--spring),opacity .22s cubic-bezier(.2,.9,.25,1),filter .3s,top .45s var(--spring)}
+.pm5.on{scale:1;opacity:1;filter:none;pointer-events:auto}
+.pm5.out{transition:scale .28s cubic-bezier(.2,.9,.25,1),opacity .2s,filter .2s}
+.pm5.on.away{opacity:0;scale:.9;pointer-events:none}
+.pm5g+.pm5g{border-top:6px solid rgba(0,0,0,.12)}
+.pm5 .row.pm5i{width:100%;padding:10px 14px;min-height:0;border-radius:0;background:none;gap:12px;opacity:0;translate:0 -6px;
+  transition:opacity .25s var(--d,0ms),translate .4s var(--spring) var(--d,0ms),background .15s}
+.pm5.on .row.pm5i{opacity:1;translate:0 0}
+.pm5 .row.pm5i+.row.pm5i{box-shadow:inset 0 .5px 0 rgba(var(--fg),.12)}
+.pm5 .row.pm5i.hot,.pm5 .row.pm5i:active{background:rgba(var(--fg),.1)}
+.pm5 .row.pm5i .chev,.pm5 .row.pm5i .val{display:none}
+.pm5 .row.pm5i .tx b{font-size:15px}.pm5 .row.pm5i .tx span{font-size:12px}
+
+/* Schnellansicht eines Chats */
+.qv5{position:absolute;z-index:60;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,rgba(var(--fg),.10),rgba(var(--fg),.05)),var(--sheet);box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(var(--fg),.08);
+  transition:top .5s var(--spring),left .5s var(--spring),width .5s var(--spring),height .5s var(--spring),opacity .3s}
+.qv5 .qh{display:flex;align-items:center;gap:10px;padding:11px 14px;box-shadow:inset 0 -.5px 0 rgba(var(--fg),.12);flex:none}
+.qv5 .qh b{flex:1;font-size:15px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qv5 .qh small{color:var(--muted);font-size:12px}
+.qv5 .qm{flex:1;min-height:0;padding:10px 12px;display:flex;flex-direction:column;gap:6px;justify-content:flex-end;overflow:hidden;
+  -webkit-mask:linear-gradient(transparent,#000 34px);mask:linear-gradient(transparent,#000 34px)}
+.qv5 .qb{max-width:80%;padding:7px 11px;border-radius:16px;font-size:14px;line-height:1.3;word-wrap:break-word;flex:none;opacity:0;translate:0 8px;
+  transition:opacity .3s var(--d,0ms),translate .45s var(--spring) var(--d,0ms)}
+.qv5.on .qb,.qv5 .qb:not([style]){opacity:1;translate:0 0}
+.qv5 .qb i{display:block;font-style:normal;font-size:11.5px;font-weight:700;color:var(--accent);margin-bottom:1px}
+.qv5 .qb.in{align-self:flex-start;background:rgba(var(--fg),.09);border-bottom-left-radius:5px}
+.qv5 .qb.me{align-self:flex-end;background:var(--accent-grad);color:var(--on-accent);border-bottom-right-radius:5px}
+.qv5 .qe{align-self:center;color:var(--muted);font-size:13px}
+.qv5 .qr{display:flex;gap:8px;padding:8px 10px 10px;align-items:center;flex:none}
+.qv5 input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:15px;color:var(--text);background:rgba(var(--fg),.08);border-radius:18px;padding:9px 14px;box-shadow:inset 0 0 0 1px rgba(var(--fg),.12)}
+.qv5 input::placeholder{color:var(--faint)}
+.qv5 .qs{width:36px;height:36px;border-radius:18px;flex:none;display:grid;place-items:center;background:var(--accent-grad);transition:scale .4s var(--spring)}
+.qv5 .qs:active{scale:.85}
+.qv5 .qs svg{width:18px;height:18px;fill:none;stroke:var(--on-accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 
 .l3search{display:flex;align-items:center;gap:9px;height:42px;border-radius:14px;padding:0 13px;margin-bottom:16px}
 .l3search svg{width:17px;height:17px;fill:none;stroke:var(--faint);stroke-width:2;flex:none}

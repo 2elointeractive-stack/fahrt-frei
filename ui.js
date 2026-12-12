@@ -76,6 +76,71 @@ const Undo = {
   },
 };
 
+/* Gedrückt halten wie bei Apple (12.12.2026, Vorschau druckmenue-vorschau.html abgenommen):
+   Fläche hebt sich ab, der Rest wird unscharf, ein Menü federt heraus. Finger nach dem Halten zum Eintrag gleiten und loslassen = ausführen.
+   items() liefert [{t: Titel, i: SVG-Pfad, red, sep, fn}] (erst beim Öffnen, damit Texte wie „Als unsicher merken“ stimmen).
+   Gleiche Bewegung wie HoldMenu in Ui.kt (Android). */
+function holdMenu(el, items) {
+  let t = 0, sx = 0, sy = 0;
+  const fire = (drag) => { el.dispatchEvent(new PointerEvent('pointercancel')); HoldMenu.open(el, items(), drag); };   // press() spielt dann keinen Tipp mehr ab
+  el.addEventListener('pointerdown', (e) => { if (e.button > 0 || e.target.closest('.sic')) return; sx = e.clientX; sy = e.clientY; clearTimeout(t); t = setTimeout(() => fire(true), 480); });
+  el.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(t); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(x => el.addEventListener(x, (e) => { if (e.isTrusted) clearTimeout(t); }));
+  el.addEventListener('contextmenu', (e) => { if (e.target.closest('.sic')) return; e.preventDefault(); clearTimeout(t); fire(false); });
+  return el;
+}
+const HoldMenu = {
+  open(el, items, drag) {
+    this.close(true);
+    try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
+    const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    const scr = h(`<div class="hm-s"></div>`), lift = el.cloneNode(true), m = h(`<div class="hm" role="menu"></div>`);
+    lift.classList.add('hm-lift'); lift.removeAttribute('id');
+    Object.assign(lift.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', transform: '' });
+    items.forEach((it, i) => { const b = h(`<button class="hmi${it.red ? ' red' : ''}${it.sep ? ' sep' : ''}" role="menuitem"><span class="hic"><svg viewBox="0 0 24 24"><path d="${it.i}"/></svg></span><b>${esc(it.t)}</b></button>`);
+      b.style.setProperty('--d', (60 + i * 28) + 'ms'); b._it = it; m.append(b); });
+    document.body.append(scr, lift, m);
+    el.style.visibility = 'hidden';
+    // Menü unter die Fläche, sonst darüber; waagrecht mittig zur Fläche, im Bildschirm
+    const mw = m.offsetWidth, mh = m.offsetHeight, sab = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab')) || 0;
+    const x = Math.max(12, Math.min(W - 12 - mw, r.left + r.width / 2 - mw / 2));
+    let y = r.bottom + 10, oy = '0%', shift = 0;
+    if (y + mh > H - 16 - sab) { if (r.top - 10 - mh > 16) { y = r.top - 10 - mh; oy = '100%'; }
+      else { shift = (H - 16 - sab - mh - 10) - r.bottom; y = r.bottom + shift + 10; } }   // kein Platz oben und unten: Fläche rückt nach oben
+    Object.assign(m.style, { left: x + 'px', top: y + 'px' }); m.style.setProperty('--ox', ((r.left + r.width / 2 - x) / mw * 100) + '%'); m.style.setProperty('--oy', oy);
+    requestAnimationFrame(() => requestAnimationFrame(() => { scr.classList.add('on'); m.classList.add('on'); lift.classList.add('up'); if (shift) lift.style.translate = `0 ${shift}px`; }));
+    let done = false, downIn = false;
+    const hit = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest ? t.closest('.hmi') : null; };
+    const hot = (b) => m.querySelectorAll('.hmi').forEach(x => x.classList.toggle('hot', x === b));
+    const run = (b) => { close(); setTimeout(() => b._it.fn(), 120); };
+    // erst nach echtem Ziehen (> 10 px) auswählen: bloßes Loslassen nach dem Halten löst nichts aus (wie bei Apple; Fehler 12.12.2026 im Chat)
+    let sx = null, sy = 0, moved = false;
+    const mv = (e) => { if (e.pointerType === 'mouse' && !e.buttons) return; if (sx == null) { sx = e.clientX; sy = e.clientY; } else if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) moved = true; if (moved) hot(hit(e)); };
+    const up = (e) => { const b = hit(e); hot(null); if (b && !downIn && drag && moved) { run(b); eatClick(); } downIn = false; sx = null; moved = false; };
+    const tm = (e) => { if (e.cancelable) e.preventDefault(); };
+    const key = (e) => { const bs = [...m.querySelectorAll('.hmi')], i = bs.indexOf(document.activeElement);
+      if (e.key === 'Escape') close(); else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus(); } };
+    m.addEventListener('pointerdown', () => { downIn = true; }, true);
+    m.querySelectorAll('.hmi').forEach(b => b.addEventListener('click', () => run(b)));
+    addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true);
+    addEventListener('touchmove', tm, { passive: false }); addEventListener('keydown', key);
+    scr.addEventListener('pointerdown', (e) => { e.preventDefault(); close(); eatClick(); });
+    if (!drag) setTimeout(() => m.querySelector('.hmi').focus({ preventScroll: true }), 60);
+    function close(now) {
+      if (done) return; done = true; HoldMenu.cur = null;
+      removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('touchmove', tm); removeEventListener('keydown', key);
+      const gone = () => { scr.remove(); lift.remove(); m.remove(); el.style.visibility = ''; };
+      if (now || reduce) return gone();
+      m.classList.remove('on'); m.classList.add('out'); scr.classList.remove('on'); lift.classList.remove('up'); lift.style.translate = '';
+      setTimeout(gone, 380);
+    }
+    this.cur = { close };
+  },
+  close(now) { if (this.cur) this.cur.close(now); },
+};
+/* Klick, der direkt nach einer Aktion beim Loslassen kommt, schlucken – sonst schließt er das Blatt, das die Aktion öffnet (Geister-Klick) */
+function eatClick() { const f = (e) => { e.stopPropagation(); e.preventDefault(); removeEventListener('click', f, true); }; addEventListener('click', f, true); setTimeout(() => removeEventListener('click', f, true), 450); }
+
 /* Der Helfer kennt die Frage, bei der man gerade ist (Help.ctx); der Chat selbst kommt mit helfer.js dazu */
 const Help = { ctx: null };
 

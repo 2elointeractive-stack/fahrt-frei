@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.25.2';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.26.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -9,6 +9,22 @@ extend(Data, {
   /* Einträge, an die die App beim Öffnen erinnern soll */
   appHints() { return this.all().filter(e => { const d = this.daysTo(e.date); return e.app !== false && e.rem !== 'none' && !this.isOver(e) && d <= (this.REM_DAYS[e.rem] ?? -1); }); },
 });
+
+/* Glas-Stärke (12.12.2026): drei Stufen, gespeichert als 0 / 0,5 / 1 – Grundeinstellung 0 = Standard (das gewohnte Design). Jeder stellt selbst um.
+   Namen beschreiben, wie es aussieht. glas-brechung.js setzt es sofort um. */
+const GLAS_WORD = ['Standard', 'Frosted Glass', 'Liquid Glass'];   // Wunsch 12.12.2026: links das gewohnte Design, Mitte Frosted Glass (milchig), rechts klares Liquid Glass
+function glasSlider() {
+  const box = h(`<div class="glass g4st"><div class="t">Glas-Stärke <b></b></div><input type="range" min="0" max="2" step="1" aria-label="Glas-Stärke">
+    <div class="lb">${GLAS_WORD.map((w, i) => `<span data-v="${i}">${w}</span>`).join('')}</div></div>`);
+  const r = box.querySelector('input'), b = box.querySelector('b');
+  const show = (i) => { r.value = i; r.style.setProperty('--p', i * 50 + '%'); b.textContent = GLAS_WORD[i];
+    box.querySelectorAll('.lb span').forEach(s => s.classList.toggle('on', +s.dataset.v === i)); };
+  const put = (i) => { show(i); Store.set('glasStark', i / 2); if (window.G4) G4.set({ level: i / 2 }); };
+  r.addEventListener('input', () => put(+r.value));
+  box.querySelectorAll('.lb span').forEach(s => s.addEventListener('click', () => put(+s.dataset.v)));
+  const v = Store.get('glasStark', 0); show(Math.round((typeof v === 'number' ? v : 0) * 2));
+  return box;
+}
 
 /* ---------- Logo von 2Elo Interactive: federt herein, dann läuft ein Lichtbogen einmal um den Ring ---------- */
 function studioLogo(size = 56) {
@@ -145,8 +161,13 @@ const OpenHint = {
 
 /* ---------- Einstellungen: Name, Termine, Helfer, Aussehen, Nachschlagen, Daten, Über die App ---------- */
 const SettingsSheet = {
-  open() {
-    Sheet.open((col) => {
+  // atDesign: nach einem Design-Wechsel öffnet das Blatt wieder bei den Designs statt ganz oben (wie Android, 12.12.2026)
+  open(atDesign) {
+    const inner = this.build();
+    if (atDesign) requestAnimationFrame(() => { const d = inner.querySelector('.dch'); if (d) inner.scrollTop += d.getBoundingClientRect().top - inner.getBoundingClientRect().top - 110; });
+  },
+  build() {
+    return Sheet.open((col) => {
       col.append(h(`<h2 class="shh">Einstellungen</h2>`));
       const name = field('Wie soll dich die App nennen?', Store.get('name', '')); name.enterKeyHint = 'done'; name.autocomplete = 'given-name';
       name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
@@ -179,20 +200,25 @@ const SettingsSheet = {
         switchRow('Tagesüberblick beim Start', 'Der Helfer sagt beim Öffnen der App kurz, was heute dran ist', Data.openOn, (v) => { Data.openOn = v; }),
         switchRow('Helfer meldet sich bei Fragen', 'Wenn du 45 Sekunden an einer Karte oder Frage hängst, bietet der Helfer eine Erklärung an – höchstens alle 15 Minuten', Data.nudgeOn, (v) => { Data.nudgeOn = v; }, false));
       col.append(sec('Aussehen', 's14'));
-      /* Design wählen (11 Designs + Auto): drei pro Reihe */
-      const grid = h(`<div class="dgrid"></div>`);
+      /* Design wählen, in zwei Gruppen (12.12.2026, Vorschau glas4-vorschau.html):
+         „Liquid Glass“ = Designs mit Glasflächen (Auto über die ganze Breite, darunter drei pro Reihe) + Regler Glas-Stärke,
+         „Besondere Looks“ = Designs ohne Glas mit eigenem Look. */
+      const OWN = ['papier', 'feed', 'neon', 'kreide'];
+      const grid = h(`<div class="dgrid"></div>`), own = h(`<div class="dgrid g4own"></div>`);
       Themes.choices().forEach(([id, lbl]) => {
         const on = id === Themes.mode, p = Themes.byId(id);
         const sw = id === 'auto' ? `<i style="background:linear-gradient(180deg,${Themes.byId('light').bg},${Themes.byId('dusk').accent},${Themes.byId('dark').bg});box-shadow:inset 0 0 0 1px rgba(var(--fg),.2)"></i>` : `<i style="background:${p.bg};box-shadow:inset 0 0 0 2.5px ${p.accent}"></i>`;
-        grid.append(press(h(`<button class="dch${on ? ' on' : ''}">${sw}<span>${esc(lbl)}</span></button>`), () => {
+        (OWN.includes(id) ? own : grid).append(press(h(`<button class="dch${on ? ' on' : ''}">${sw}<span>${esc(lbl)}${id === 'dusk' ? '<small class="dstd">Standard</small>' : ''}</span></button>`), () => {
           save(); Store.set('theme', id);
-          if (Themes.update()) setTimeout(() => { Sheet.close(); restyleAll(); setTimeout(() => this.open(), 420); }, 200);
-          else { Sheet.close(); setTimeout(() => this.open(), 420); }
+          if (Themes.update()) setTimeout(() => { Sheet.close(); restyleAll(); setTimeout(() => this.open(true), 420); }, 200);
+          else { Sheet.close(); setTimeout(() => this.open(true), 420); }
         }));
       });
       /* schmale Geräte: Schrift wird kleiner statt „Dämm…“ (wie setAutoSizeTextTypeUniform 9–13) */
-      requestAnimationFrame(() => grid.querySelectorAll('.dch span').forEach(s => { let f = 13; while (s.scrollWidth > s.clientWidth + .5 && f > 9) { f -= .5; s.style.fontSize = f + 'px'; } }));
-      col.append(grid, h(`<p class="shnote">Auto: hell am Tag, Dämmerung morgens beim Sonnenaufgang und abends beim Sonnenuntergang, Nacht dazwischen – ohne Internet und ohne Standort berechnet.</p>`));
+      requestAnimationFrame(() => [grid, own].forEach(g => g.querySelectorAll('.dch span').forEach(s => { let f = 13; while (s.scrollWidth > s.clientWidth + .5 && f > 9) { f -= .5; s.style.fontSize = f + 'px'; } })));
+      const sub = (t, s) => h(`<div class="g4sub">${esc(t)}<small>${esc(s)}</small></div>`);
+      col.append(sub('Liquid Glass', 'Flächen aus Glas'), grid, h(`<p class="shnote">Auto: hell am Tag, Dämmerung morgens beim Sonnenaufgang und abends beim Sonnenuntergang, Nacht dazwischen – ohne Internet und ohne Standort berechnet.</p>`),
+        glasSlider(), sub('Besondere Looks', 'ohne Glas, jeder mit eigener Handschrift'), own);
       col.append(sec('Nachschlagen'), mrow('Anlagen', 'Richtlinien und Unterlagen lesen und durchsuchen', () => { save(); Sheet.close(); setTimeout(() => AnlWeb.open(), 260); }));
       // Sicherung im Konto (konto.js, 12.12.2026) – wie Android: Schalter, „Jetzt sichern“, „Zurückholen“
       col.append(sec('Sicherung im Konto'));
@@ -203,7 +229,7 @@ const SettingsSheet = {
           h(`<p class="shnote" style="margin:8px 4px 0">Nur du kannst deine Sicherung sehen. Sie liegt auf dem Server in der EU und wird gelöscht, wenn du dein Konto löschst.</p>`));
         col.children[col.children.length - 3].classList.add('mt8', 'mb8');
       } else col.append(info('Sicherung ist aus', Konto.status()));
-      col.append(sec('Deine Daten'), mrow('Speicherstand & Zurückholen', 'Findest du jetzt in „Meine Sachen“ auf der Startseite', () => { save(); Sheet.close(); setTimeout(() => go(MINE), 260); }));
+      col.append(sec('Deine Daten'), mrow('Speicherstand & Zurückholen', 'Sichern und zurückholen – unter „Meine Sachen“ auf der Startseite', () => { save(); Sheet.close(); setTimeout(() => go(MINE), 260); }));
       // Updates nachholen (11.12.2026): neue Version holen und gleich übernehmen
       col.append(sec('Updates'), mrow(WebUpdate.ready ? 'Update verfügbar' : 'Nach Updates suchen',
         WebUpdate.ready ? 'Neue Version ist geladen – tippen zum Übernehmen' : `Du hast ${VERSION} · tippen zum Nachsehen`,

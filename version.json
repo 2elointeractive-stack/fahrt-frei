@@ -1,9 +1,13 @@
 {
-    "name":  "0.25.2",
-    "code":  34,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.25.2/Fahrt-frei_0.25.2.apk",
+    "name":  "0.26.0",
+    "code":  35,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.26.0/Fahrt-frei_0.26.0.apk",
     "notes":  [
-                  "Verbessert: Glaslinse in den Leisten bleibt bei Aktionen ruhig stehen, Knopf federt beim Tippen",
-                  "Behoben: Scrollen auf der Leiste löste manchmal einen Knopf aus"
+                  "Liquid Glass: Glas-Stärke mit drei Stufen – Standard, Frosted Glass, Liquid Glass",
+                  "Gedrückt halten wie bei Apple: Schnellmenü auf Karten, Modulen und Chats",
+                  "Chat: Schnellansicht per langem Drücken, neuer Plus-Knopf, Konto löschen",
+                  "Mitteilungen auch bei geschlossener App",
+                  "Update lädt im Hintergrund weiter – Fortschritt als Kapsel und in den Einstellungen",
+                  "Helfer lebendiger, Auswahl gleitet als Glaslinse"
               ]
 }

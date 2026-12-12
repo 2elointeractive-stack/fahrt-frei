@@ -2,12 +2,57 @@
    der kleine Glasknopf mit Gesicht auf jeder Seite (HelpDock) und „Brauchst du einen Tipp?“ (Nudge). */
 'use strict';
 
-/* Der Helfer (kleines Gesicht), zwinkert alle 5 s (Fig in Sheets.kt) */
-const fig = (size) => h(`<svg class="fig" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
-  <defs><linearGradient id="figg" x1="0" y1="8" x2="0" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3a5280"/><stop offset="1" stop-color="#1c2842"/></linearGradient></defs>
-  <rect x="9" y="8" width="46" height="40" rx="15" fill="url(#figg)"/><rect x="9.5" y="8.5" width="45" height="39" rx="15" fill="none" stroke="rgba(255,255,255,.45)"/>
-  <g class="eyes"><ellipse cx="24" cy="27" rx="5.5" ry="5.5" fill="#3ddc97"/><ellipse cx="40" cy="27" rx="5.5" ry="5.5" fill="#3ddc97"/></g>
-  <path d="M26 38Q32 42 38 38" fill="none" stroke="#ccffee" stroke-width="2.2" stroke-linecap="round"/><rect x="29" y="48" width="6" height="11" rx="2" fill="#2a3a58"/></svg>`);
+/* Der Helfer (kleines Gesicht) – lebendig wie Fig in Sheets.kt (helfer.html „Leben“): blinzelt unregelmäßig,
+   legt den Kopf schief, schaut sich um, grübelt, lächelt mit den Augen, nickt. Gemalt wird nur, solange sich etwas bewegt. */
+let figN = 0;
+const fig = (size) => { const n = ++figN;
+  const el = h(`<svg class="fig alive" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+  <defs><linearGradient id="figg${n}" x1="0" y1="8" x2="0" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3a5280"/><stop offset="1" stop-color="#1c2842"/></linearGradient>
+    <mask id="figm${n}" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><circle class="l1" cx="24" cy="45.5" r="7" fill="#000"/><circle class="l2" cx="40" cy="45.5" r="7" fill="#000"/></mask></defs>
+  <rect x="29" y="48" width="6" height="11" rx="2" fill="#2a3a58"/>
+  <g class="hd"><rect x="9" y="8" width="46" height="40" rx="15" fill="url(#figg${n})"/><rect x="9.5" y="8.5" width="45" height="39" rx="15" fill="none" stroke="rgba(255,255,255,.45)"/>
+  <g mask="url(#figm${n})"><ellipse class="e1" cx="24" cy="27" rx="5.5" ry="5.5" fill="#3ddc97"/><ellipse class="e2" cx="40" cy="27" rx="5.5" ry="5.5" fill="#3ddc97"/></g>
+  <path class="mo" d="M26 38Q32 42 38 38" fill="none" stroke="#ccffee" stroke-width="2.2" stroke-linecap="round"/></g></svg>`);
+  figLife(el); return el; };
+function figLife(svg) {
+  const q = (s) => svg.querySelector(s), hd = q('.hd'), e1 = q('.e1'), e2 = q('.e2'), l1 = q('.l1'), l2 = q('.l2'), mo = q('.mo');
+  const x = [0, 0, 0, 0, 0], v = [0, 0, 0, 0, 0], goal = [0, 0, 0, 0, 0], R = Math.random;   // Neigen, Blick x/y, Lächeln, hoch/runter
+  let t0 = performance.now(), last = 0, actEnd = 0, nextAct = t0 + 1800 + R() * 2500, nextBlink = t0 + 1500 + R() * 2000;
+  let blinkEnd = 0, blinkLen = 110, blinkMore = 0, blinkDepth = 1, nodUntil = 0, nodPh = 0, timer = 0, seen = false, tries = 0;
+  function act(t) { const d = R() < .5 ? -1 : 1, r = Math.floor(R() * 11); goal.fill(0); let ms = 1500;
+    if (r < 3) { goal[0] = 7 * d; goal[1] = 1.6 * d; goal[2] = -.4; goal[3] = .12; ms = 1700 + R() * 1200; }      // Kopf schief, neugierig
+    else if (r < 5) { goal[1] = 2.4 * d; goal[2] = (R() - .5) * 1.6; ms = 1100 + R() * 900; }                         // umschauen
+    else if (r < 7) { goal[0] = 3; goal[1] = 2; goal[2] = -2.6; ms = 2200 + R() * 1200; }                             // kurz grübeln
+    else if (r < 9) { goal[3] = .7; goal[4] = -.8; goal[0] = -2; ms = 1600 + R() * 900; }                             // lächeln mit den Augen
+    else if (r < 10) { blinkEnd = t + 110; blinkLen = 110; blinkMore = 1; blinkDepth = 1; ms = 500; }                 // doppelt blinzeln
+    else { goal[3] = .35; nodUntil = t + 1100; ms = 1100; }                                                           // nicken
+    actEnd = t + ms; nextAct = actEnd + 2600 + R() * 4500; }
+  function frame() { timer = 0;
+    // noch nicht auf der Seite → kurz später nochmal; war es schon da und ist jetzt weg (Seite neu aufgebaut) → aufhören
+    if (!svg.isConnected) { if (!seen && tries++ < 40) timer = setTimeout(frame, 250); return; }
+    seen = true;
+    const t = performance.now(), dt = last ? Math.min(.05, (t - last) / 1000) : .016; last = t; let moving = false;
+    if (t > actEnd && actEnd) { goal.fill(0); actEnd = 0; }
+    if (t > nextAct) act(t);
+    if (t > nextBlink) { const r = R(); blinkLen = r < .12 ? 280 : r < .2 ? 70 : 110 + R() * 50; blinkEnd = t + blinkLen;
+      blinkDepth = r > .9 ? .55 : 1; blinkMore = R() < .16 ? 1 : 0; nextBlink = t + 1300 + R() * R() * 7000; }
+    if (blinkMore && t > blinkEnd + 80 && t < blinkEnd + 400) { blinkEnd = t + 90; blinkLen = 90; blinkMore--; }
+    for (let i = 0; i < 5; i++) { v[i] += (55 * (goal[i] - x[i]) - 9 * v[i]) * dt; x[i] += v[i] * dt; if (Math.abs(goal[i] - x[i]) > .04 || Math.abs(v[i]) > .05) moving = true; }
+    nodPh = t < nodUntil ? nodPh + dt * 11 : 0;
+    const nod = t < nodUntil ? Math.sin(nodPh) * 1.6 * ((nodUntil - t) / 1100) : 0;
+    const bl = t < blinkEnd ? (1 - Math.abs((1 - (blinkEnd - t) / blinkLen) * 2 - 1)) * blinkDepth : 0;
+    hd.setAttribute('transform', `rotate(${x[0].toFixed(2)} 32 50) translate(0 ${(x[4] + nod).toFixed(2)})`);
+    const cy = 27 + x[2], ry = (5.5 * (1 - bl * .92)).toFixed(2), ly = (cy + 12.5 - x[3] * 6).toFixed(2);
+    e1.setAttribute('cx', (24 + x[1]).toFixed(2)); e2.setAttribute('cx', (40 + x[1]).toFixed(2));
+    for (const e of [e1, e2]) { e.setAttribute('cy', cy.toFixed(2)); e.setAttribute('ry', ry); }
+    l1.setAttribute('cx', (24 + x[1]).toFixed(2)); l2.setAttribute('cx', (40 + x[1]).toFixed(2)); l1.setAttribute('cy', ly); l2.setAttribute('cy', ly);
+    const m = x[1] * .4; mo.setAttribute('d', `M${(26 + m).toFixed(2)} 38Q${(32 + m).toFixed(2)} ${(42 + x[3] * 2.2).toFixed(2)} ${(38 + m).toFixed(2)} 38`);
+    if (moving || t < blinkEnd + 420 || t < nodUntil) requestAnimationFrame(frame);
+    else { last = 0; timer = setTimeout(() => requestAnimationFrame(frame), Math.max(16, Math.min(4000, Math.min(nextBlink, nextAct, actEnd || Infinity) - t))); }
+  }
+  // erst loslegen, wenn das Gesicht auf der Seite ist
+  setTimeout(() => requestAnimationFrame(frame), 60);
+}
 
 /* Worum es auf der Seite gerade geht – der Helfer-Knopf zeigt es kurz an (Help.ctx in Learn.kt) */
 (() => { let cur = null;

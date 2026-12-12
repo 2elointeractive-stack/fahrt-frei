@@ -63,7 +63,7 @@ const Themes = (() => {
 
   const T = {
     MORE,
-    choices: () => [['auto', 'Auto'], ['light', 'Hell'], ['dusk', 'Dämmerung'], ['dark', 'Nacht']].concat(MORE.map(p => [p.id, p.label])),
+    choices: () => [['auto', 'Auto'], ['dusk', 'Dämmerung'], ['light', 'Hell'], ['dark', 'Nacht']].concat(MORE.map(p => [p.id, p.label])),   // Standard Dämmerung zuerst (Wunsch 12.12.2026)
     byId,
     get mode() { return Store.get('theme', 'dusk'); },
     set mode(v) { Store.set('theme', v); T.update(); },

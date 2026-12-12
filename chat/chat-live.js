@@ -543,7 +543,21 @@ statusSheet=function(){_statusSheet();
   const sn=()=>{clearTimeout(nameT);const f=$('meFn').value.trim();if(!f)return;nameT=setTimeout(()=>api('profiles?id=eq.'+S.uid,{method:'PATCH',body:{first_name:f.slice(0,40),last_name:$('meLn').value.trim().slice(0,40)}})
     .then(()=>{if(APP)try{Android.setName(f)}catch(e){}}).catch(()=>toast('Name nicht gespeichert')),700)};
   $('meFn').addEventListener('input',sn);$('meLn').addEventListener('input',sn);
-  $('logout').onclick=()=>confirm2('Abmelden?','Deine Chats bleiben auf dem Server. Deine Karten und dein Lernstand bleiben auf dem Handy.','Abmelden',signOut)};
+  $('logout').onclick=()=>confirm2('Abmelden?','Deine Chats bleiben auf dem Server. Deine Karten und dein Lernstand bleiben auf dem Handy.','Abmelden',signOut);
+  if(!$('delAcc')&&!isAdm()){const d=document.createElement('button');d.id='delAcc';d.className='link';d.textContent='Konto löschen';
+    d.style.cssText='width:100%;font-size:13.5px;color:#e25555;margin-top:6px';d.onclick=deleteAccount;$('logout').after(d)}};
+/* Konto selbst löschen (12.12.2026, Server Teil 12): zuerst die eigenen Dateien beim Speicher-Dienst, dann Konto und Nachrichten */
+function deleteAccount(){
+  confirm2('Konto wirklich löschen?','Dein Konto, Profilbild, deine Nachrichten, Fotos und Sprachnachrichten werden vom Server gelöscht. Karten und Lernstand auf dem Handy bleiben. Das geht nicht rückgängig.','Konto löschen',async()=>{
+    toast('Konto wird gelöscht …');
+    try{const files=(await rpc('my_files'))||[],by={};files.forEach(f=>(by[f.bucket]=by[f.bucket]||[]).push(f.name));
+      for(const b in by)for(let i=0;i<by[b].length;i+=100)
+        await fetch(SB.url+'/storage/v1/object/'+b,{method:'DELETE',headers:{apikey:SB.key,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({prefixes:by[b].slice(i,i+100)})}).catch(()=>{});
+      await rpc('delete_my_account')}
+    catch(e){return toast('Ging nicht: '+e.message)}
+    closeSheet();signedOut();toast('Dein Konto ist gelöscht')})}
+// Einstellungen → Konto → „Konto löschen“ (in der Vorschau nur ein Hinweis) führt hier wirklich aus
+const _setAct=setAct;setAct=function(a,page){if(a==='delacc')return isAdm()?toast('Das Admin-Konto kann sich nicht selbst löschen'):deleteAccount();return _setAct(a,page)};
 async function signOut(){
   // Abmelden: dieses Gerät bekommt keine Mitteilungen mehr für das Konto
   // zuerst nichts mehr anmelden lassen (ein Abgleich während des Abmeldens trug das Gerät sonst wieder ein), dann abmelden
@@ -651,13 +665,23 @@ const _sendMine=sendMine;sendMine=function(m){
   if(ST.maint&&!ST.is_admin){toast('Der Chat ist gerade pausiert (Wartung)');return}
   _sendMine(m)};
 
+let STOR=null;   // Füllstand des Speichers (Bilder, Sprachnachrichten, Dateien) – nur der Admin sieht ihn
 async function loadAdmin(){try{const [u,r,l,s]=await Promise.all([rpc('admin_users'),rpc('admin_reports'),
     isAdm()?api('admin_log?select=action,created_at&order=id.desc&limit=40'):Promise.resolve([]),rpc('my_state')]);
-  AU=u||[];REPORTS=r||[];ALOG=l||[];ST=s||ST}catch(e){toast('Verwaltung nicht geladen: '+e.message)}}
+  AU=u||[];REPORTS=r||[];ALOG=l||[];ST=s||ST}catch(e){toast('Verwaltung nicht geladen: '+e.message)}
+  if(isAdm())try{const x=await rpc('admin_storage');STOR=Array.isArray(x)?x[0]:x}catch(e){STOR=null}}
+/* Speicher: kostenloser Plan = 1 GB für Dateien. Balken wird ab 70 % gelb, ab 90 % rot. */
+function drawStor(){let el=$('stor');if(!isAdm()||!STOR){if(el)el.remove();return}
+  const LIM=1024**3,b=+STOR.bytes||0,f=+STOR.files||0,p=Math.min(1,b/LIM),mb=b/1048576;
+  const used=mb<1?Math.round(b/1024)+' KB':mb<1000?(mb<10?mb.toFixed(1):Math.round(mb))+' MB':(b/1073741824).toFixed(2)+' GB';
+  if(!el){el=document.createElement('div');el.id='stor';el.className='stor glass';$('tiles').after(el)}
+  el.className='stor glass'+(p>=.9?' bad':p>=.7?' warn':'');
+  el.innerHTML='<div class="st1"><b>Speicher</b><span>'+used+' von 1 GB · '+f+' '+(f===1?'Datei':'Dateien')+'</span></div><div class="sbar"><i style="width:'+Math.max(1.5,p*100).toFixed(1)+'%"></i></div>'+
+    '<div class="st2">'+(p>=.9?'Fast voll – alte Bilder und Sprachnachrichten löschen oder Speicher erweitern.':p>=.7?'Wird langsam voll.':Math.round(p*100)+' % belegt – Bilder, Sprachnachrichten und Dateien aus Chats.')+'</div>'}
 function reloadAdmin(){return loadAdmin().then(()=>{if(shown==='pAdmin'){drawTiles();drawAdmin(false)}renderListIfShown()})}
 function drawTiles(){const wk=Date.now()-7*864e5;
   const T=[[AU.length,'Nutzer'],[AU.filter(r=>Date.parse(r.created_at)>wk).length,'neu (7 Tage)'],[AU.filter(r=>future(r.banned_until)).length,'gesperrt'],[REPORTS.length,'Meldungen']];
-  $('tiles').innerHTML=T.map((x,i)=>'<div class="tile glass '+(i>=2&&x[0]?'warn':'')+'"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join('')}
+  $('tiles').innerHTML=T.map((x,i)=>'<div class="tile glass '+(i>=2&&x[0]?'warn':'')+'"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join('');drawStor()}
 renderAdmin=function(t){at=t||0;
   document.querySelector('#pAdmin .shield span').textContent=isAdm()
     ?'Nur du siehst diese Seite. Private Chats kannst auch du nicht lesen, nur gemeldete Nachrichten.'

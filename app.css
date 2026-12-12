@@ -271,6 +271,30 @@ html[data-bar=vG] #tabs .tab svg{width:26px;height:26px}html[data-bar=vG] #tabs 
 #undo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 180px)}
 #undo{width:max-content;max-width:calc(100vw - 32px)}
 
+/* Gedrückt halten wie bei Apple (ui.js holdMenu, 12.12.2026) */
+.hm-s{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,0);transition:background .35s var(--ease),backdrop-filter .35s,-webkit-backdrop-filter .35s}
+.hm-s.on{background:rgba(0,0,0,.22);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+.hm-lift{position:fixed!important;z-index:41;margin:0!important;pointer-events:none;border-radius:18px;background:var(--sheet);box-sizing:border-box;
+  box-shadow:0 0 0 rgba(0,0,0,0);transition:scale .45s cubic-bezier(.3,1.35,.45,1),box-shadow .45s var(--ease),translate .45s cubic-bezier(.3,1.25,.45,1)}
+.hm-lift.up{scale:1.03;box-shadow:0 24px 60px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14)}
+.hm-lift.line{border-top:0}
+.hm{position:fixed;z-index:42;width:250px;max-width:calc(100vw - 24px);border-radius:20px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(var(--fg),.08),rgba(var(--fg),.03)),var(--sheet);box-shadow:0 18px 50px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(var(--fg),.08);
+  transform-origin:var(--ox,50%) var(--oy,0%);scale:.2;opacity:0;filter:blur(6px);pointer-events:none;
+  transition:scale .5s cubic-bezier(.3,1.35,.45,1),opacity .22s var(--ease),filter .3s}
+.hm.on{scale:1;opacity:1;filter:none;pointer-events:auto}
+.hm.out{transition:scale .28s var(--ease),opacity .2s,filter .2s}
+.hmi{display:flex;align-items:center;gap:12px;width:100%;padding:11px 16px;text-align:left;font-size:15px;color:var(--text);opacity:0;translate:0 -6px;
+  transition:opacity .25s var(--d,0ms),translate .4s cubic-bezier(.3,1.35,.45,1) var(--d,0ms),background .15s}
+.hm.on .hmi{opacity:1;translate:0 0}
+.hmi+.hmi{box-shadow:inset 0 .5px 0 rgba(var(--fg),.12)}
+.hmi.sep{box-shadow:inset 0 6px 0 rgba(0,0,0,.14)!important;padding-top:17px}
+.hmi.hot,.hmi:active,.hmi:focus-visible{background:rgba(var(--fg),.1);outline:0}
+.hmi b{flex:1;font-weight:600}
+.hic{width:30px;height:30px;border-radius:9px;flex:none;display:grid;place-items:center;color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.hic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hmi.red{color:var(--red)}.hmi.red .hic{color:var(--red);background:color-mix(in srgb,var(--red) 16%,transparent)}
+
 /* ---------- Karteikarten (cards.js) ---------- */
 .cnt{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 10px 4px}
 .stage{position:relative}
@@ -760,6 +784,10 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 .pickf.empty .pclr{display:none}
 .lbd[hidden]{display:none}
 .shtext{margin:0;font-size:15px;line-height:1.35}
+/* Eigene Anlagen: Zeile im Blatt „Anlagen verwalten“ (eigene-pdfs.js) */
+.ownrow{display:flex;align-items:center;gap:12px;margin-top:8px;padding:12px 10px 12px 14px}.ownrow .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ownrow .tx b{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis}.ownrow .tx span{font-size:12.5px;color:var(--muted)}
+.ownrow .btn{width:auto;flex:none;margin-top:0}
 .shnote{margin:8px 4px 0;font-size:13px;line-height:1.3;color:var(--muted)}.shnote.faint{color:var(--faint);margin-top:14px}
 .sec.s14{margin-top:18px}
 .mt6{margin-top:6px}.mt8{margin-top:8px}.mt16{margin-top:16px}.mt18{margin-top:18px}.mb8{margin-bottom:8px}
@@ -795,6 +823,20 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
   background:linear-gradient(180deg,var(--g-top),var(--g-bot));box-shadow:inset 0 0 0 1px rgba(var(--fg),.1)}
 .dch i{flex:none;width:16px;height:16px;border-radius:8px}
 .dch span{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Design-Gruppen + Glas-Stärke (12.12.2026) */
+.g4sub{display:flex;align-items:baseline;gap:8px;margin:14px 4px 8px;font-size:13px;font-weight:700;color:var(--text)}
+.g4sub small{font-weight:500;color:var(--faint);font-size:12px}
+.dgrid.g4own>.dch:first-child{grid-column:auto}
+.g4st{margin-top:10px;padding:12px 14px 10px;--r:18px}
+.g4st .t{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:600}
+.g4st .t b{font-size:13px;color:var(--accent);font-weight:700}
+.g4st input{-webkit-appearance:none;appearance:none;width:100%;height:30px;margin:6px 0 0;background:none;cursor:pointer;touch-action:pan-y}
+.g4st input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--p),rgba(var(--fg),.14) var(--p))}
+.g4st input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3),inset 0 0 0 .5px rgba(0,0,0,.08);transition:scale .3s cubic-bezier(.2,.9,.25,1.35)}
+.g4st input:active::-webkit-slider-thumb{scale:1.18}
+.g4st .lb{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint);margin-top:2px}
+.g4st .lb span{cursor:pointer}.g4st .lb span.on{color:var(--text);font-weight:600}
+.dch .dstd{display:block;font-size:10px;font-weight:600;line-height:1.1;color:var(--muted);letter-spacing:.02em}   /* „Standard“ unter Dämmerung */
 .dch.on{font-weight:700;background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 0 0 0 1.5px var(--accent)}
 @media (max-width:360px){.dch{font-size:11.5px;gap:5px;padding:0 5px 0 7px}}
 .about{padding:16px}

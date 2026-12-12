@@ -1,4 +1,4 @@
-const V = '8d33efeb8d97';   // von werkzeuge\web_sw.ps1 geschrieben
+const V = 'da35cfc66aed';   // von werkzeuge\web_sw.ps1 geschrieben
 /* Offline-Betrieb der Web-App: das Grundgerüst (sw-files.json) wird beim Installieren gespeichert,
    Bilder und Anlagen-Seiten beim ersten Ansehen. Der Chat (Supabase) geht immer direkt ins Internet. */
 'use strict';
@@ -30,6 +30,9 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.endsWith('/sw-files.json')) return;
   // Update-Info immer frisch vom Server (sonst merkt sich der Speicher die alte Liste „Neu“ für immer – 12.12.2026)
   if (url.pathname.endsWith('/version.json')) return;
+  /* Eigene PDFs (eigene-pdfs.js): Text und Seitenbilder liegen nur auf dem Gerät (IndexedDB „ff-own“) */
+  const own = url.pathname.match(/\/data\/(?:own\/(own\w+)\.js|anl\/(own\w+)\/p(\d+)\.jpg|hd\/(own\w+)\/(\d+)\/(\d+)\.jpg)$/);
+  if (own) { e.respondWith(ownFile(own)); return; }
   e.respondWith((async () => {
     /* Seitenaufruf (auch mit #… oder ?…): immer die gespeicherte Startseite */
     if (req.mode === 'navigate' && /\/(index\.html)?$/.test(url.pathname)) {
@@ -41,13 +44,29 @@ self.addEventListener('fetch', (e) => {
     try {
       const r = await fetch(req);
       /* Bilder, Seiten, Emojis: für später merken */
-      if (r.ok && /\.(png|jpe?g|webp|gif|svg|json|mp3|m4a|woff2?)$/i.test(url.pathname)) { const c = await caches.open(MEDIA); c.put(req, r.clone()); }
+      if (r.ok && /\.(png|jpe?g|webp|gif|svg|json|mp3|m4a|woff2?|mjs)$/i.test(url.pathname)) { const c = await caches.open(MEDIA); c.put(req, r.clone()); }
       return r;
     } catch (err) {
       return new Response('', { status: 504, statusText: 'offline' });
     }
   })());
 });
+
+function ownGet(key) {
+  return new Promise((ok) => {
+    const r = indexedDB.open('ff-own', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('blob');
+    r.onerror = () => ok(null);
+    r.onsuccess = () => { try { const q = r.result.transaction('blob').objectStore('blob').get(key); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch (err) { ok(null); } };
+  });
+}
+async function ownFile(m) {
+  // m[1]: Text · m[2],m[3]: Seite (Übersicht) · m[4],m[5],m[6]: Seite in gewünschter Breite
+  const key = m[1] ? 'js/' + m[1] : m[2] ? `img/${m[2]}/${+m[3]}/s` : `img/${m[4]}/${+m[5]}/${+m[6] > 500 ? 'l' : 's'}`;
+  const v = await ownGet(key);
+  if (v == null) return new Response('', { status: 404 });
+  return new Response(v, { headers: { 'Content-Type': m[1] ? 'text/javascript; charset=utf-8' : 'image/jpeg', 'Cache-Control': 'no-store' } });
+}
 
 /* Echtes Push vom Server (Teil 9, 10.12.2026): auch wenn die App ganz zu ist.
    Immer eine Mitteilung zeigen: Safari (iPhone) entzieht das Abo, wenn ein Push still bleibt. Ist die App offen,

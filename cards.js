@@ -39,6 +39,11 @@ const Words = {
 /* Gesprochene Fassung der Antwort (Looks.speak) */
 const speak = (c) => plain(c.a).split('\n').map(l => l.replace(/^\s*[-•◦]\s*/, '').replace(/ \| /g, ' ')).join('\n');
 
+/* Symbole fürs Gedrückt-halten-Menü (24er-Raster, Linie) */
+const HM = {
+  learn: 'M4 6h16v12H4zM8 10h8M8 14h5', add: 'M12 5v14M5 12h14', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  move: 'M3 7h7l2 2h9v10H3zM12 13h5M15 11l2 2-2 2', flag: 'M5 21V4M5 4h11l-2 4 2 4H5', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+};
 const Cards = {
   deck: 'Alle', idx: 0, again: [], againDeck: '', fromAgain: false, listView: false, query: '', flipped: false, cur: null, openDecks: new Set(),
   openDeck(d) { this.deck = d; this.idx = 0; this.listView = false; },
@@ -258,7 +263,28 @@ const Cards = {
       if (now) { [...fin.children].slice(0, 12).forEach((c, i) => { c.classList.remove('in'); c.offsetWidth; c.classList.add('in'); c.style.animationDelay = i * 30 + 'ms'; });
         clip.addEventListener('transitionend', () => { if (this.openDecks.has(d)) clip.style.height = 'auto'; }, { once: true }); }
     });
+    holdMenu(head, () => this.deckMenu(d, list));
     outer.append(head, clip); return outer;
+  },
+  /* Gedrückt halten auf einem Modul (wie bei Apple, 12.12.2026) */
+  deckMenu(d, list) {
+    const del = () => { const u = Content.deleteDeck(d); this.openDecks.delete(d); if (this.deck === d) this.deck = 'Alle';
+      render(1, false); Undo.show(`„${d}“ gelöscht`, () => { u(); render(1, false); }); };
+    return [
+      ...(list.length ? [{ t: 'Modul lernen', i: HM.learn, fn: () => { this.openDeck(d); render(1, false); } }] : []),
+      { t: 'Karte hinzufügen', i: HM.add, fn: () => this.edit(null, d) },
+      { t: 'Name, Kürzel und Farbe', i: HM.edit, fn: () => this.deckSheet(d) },
+      { t: 'Modul löschen', i: HM.trash, red: true, sep: true, fn: del },
+    ];
+  },
+  /* Gedrückt halten auf einer Karte */
+  cardMenu(c) {
+    return [
+      { t: 'Bearbeiten', i: HM.edit, fn: () => this.edit(c) },
+      { t: c.weak ? 'Nicht mehr unsicher' : 'Als unsicher merken', i: HM.flag, fn: () => { c.weak = !c.weak; Content.save(); this.fillList(); toast(c.weak ? 'Als unsicher gemerkt' : 'Nicht mehr unsicher'); } },
+      { t: 'In anderes Modul', i: HM.move, fn: () => this.edit(c) },
+      { t: 'Karte löschen', i: HM.trash, red: true, sep: true, fn: () => { const u = Content.deleteCard(c); this.fillList(); Undo.show('Karte gelöscht', () => { u(); this.fillList(); }); } },
+    ];
   },
   cardRow(c, showDeck, line) {
     const r = h(`<div class="crow${line ? ' line' : ''}"><div class="tx">${showDeck ? `<div class="cdeck"><i style="background:${Content.deckColor(c.deck)}"></i>${esc(c.deck)}</div>` : ''}
@@ -266,6 +292,7 @@ const Cards = {
     r.append(press(h(`<button class="sic" aria-label="Ändern">${ico('M15.5 4.5l4 4L9 19H5v-4zM13.5 6.5l4 4')}</button>`), () => this.edit(c)),
       press(h(`<button class="sic" aria-label="Löschen">${ico('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</button>`), () => {
         const u = Content.deleteCard(c); this.fillList(); Undo.show('Karte gelöscht', () => { u(); this.fillList(); }); }));
+    holdMenu(r, () => this.cardMenu(c));
     return r;
   },
   /* Modul anlegen (d = null) oder umbenennen, Kürzel, Farbe, löschen */
