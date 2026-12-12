@@ -1,13 +1,10 @@
 {
-    "name":  "0.26.0",
-    "code":  35,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.26.0/Fahrt-frei_0.26.0.apk",
+    "name":  "0.26.1",
+    "code":  36,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.26.1/Fahrt-frei_0.26.1.apk",
     "notes":  [
-                  "Liquid Glass: Glas-Stärke mit drei Stufen – Standard, Frosted Glass, Liquid Glass",
-                  "Gedrückt halten wie bei Apple: Schnellmenü auf Karten, Modulen und Chats",
-                  "Chat: Schnellansicht per langem Drücken, neuer Plus-Knopf, Konto löschen",
-                  "Mitteilungen auch bei geschlossener App",
-                  "Update lädt im Hintergrund weiter – Fortschritt als Kapsel und in den Einstellungen",
-                  "Helfer lebendiger, Auswahl gleitet als Glaslinse"
+                  "Chat: Zeit der letzten Nachricht als Uhrzeit, Gestern, Wochentag oder Datum",
+                  "Bildschirmleser: Tabs unten werden mit Namen vorgelesen",
+                  "Gedrückt halten: kein eckiges Kästchen mehr hinter dem Menü"
               ]
 }

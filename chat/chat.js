@@ -135,7 +135,12 @@ function last(c){const m=[...c.msgs].reverse().find(x=>x.t);if(!m)return '';if(m
   const who=m.f===0?'Du: ':(c.grp?U[m.f]?.fn+': ':'');
   const icon={card:I.card,deck:I.deck,photo:I.photo,file:I.file,voice:I.focus,poll:I.poll,quiz:I.quiz,event:I.cal,focus:I.focus}[m.t];
   return (who?`<em>${esc(who)}</em>`:'')+(icon&&!m.del?icon.replace('<svg','<svg class="k"'):'')+esc(preview(m))}
-const lastTime=c=>{const m=[...c.msgs].reverse().find(x=>x.time);return m?m.time:''};
+// Zeit der letzten Nachricht wie bei großen Messengern: heute Uhrzeit, gestern „Gestern“, diese Woche Wochentag, sonst Datum
+// (vorher nur Uhrzeit – eine Nachricht von gestern 22:05 sah aus wie aus der Zukunft, 12.12.2026)
+const lastTime=c=>{const m=[...c.msgs].reverse().find(x=>x.time);if(!m)return '';if(!m.at)return m.time;
+  const d=new Date(m.at);if(isNaN(d))return m.time;const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const k=Math.round((day(new Date())-day(d))/864e5);
+  return k<=0?m.time:k===1?'Gestern':k<7?d.toLocaleDateString('de-DE',{weekday:'long'}):d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})};
 const unreadAll=()=>C.filter(c=>!c.archived&&!c.muted).reduce((s,c)=>s+(c.unread||0),0);
 const fmtDur=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function fmtDate(iso){const d=new Date(iso+'T12:00');return d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}
