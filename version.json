@@ -1,12 +1,9 @@
 {
-    "name":  "0.25.0",
-    "code":  32,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.25.0/Fahrt-frei_0.25.0.apk",
+    "name":  "0.25.1",
+    "code":  33,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.25.1/Fahrt-frei_0.25.1.apk",
     "notes":  [
-                  "Neues App-Symbol aus Glas – hell als Standard, Farbig und Dunkel in den Einstellungen wählbar",
-                  "Neue Startanimation: Glas mit echter Lichtbrechung, am Ende wird das Signal grün",
-                  "Firmenlogo in der App jetzt aus Glas",
-                  "Updates werden schneller gefunden (auch beim Zurückkehren in die App)",
-                  "Keine „Willkommen“-Meldung mehr bei jedem Öffnen des Chats"
+                  "Behoben: „+ Neu“ in der Chat-Leiste tat nichts",
+                  "Behoben: Animation beim Öffnen einer Gruppe aus der Leiste brach ab"
               ]
 }

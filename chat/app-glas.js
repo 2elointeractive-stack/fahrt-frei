@@ -138,7 +138,13 @@
     let pid = -1; const lx = e => e.clientX - seg.getBoundingClientRect().left;
     seg.addEventListener('pointerdown', e => { if (e.button > 0 || !size()) return; pid = e.pointerId; L.dragging = true; L.tx = Math.max(0, Math.min(W, lx(e))); const n = nearest(L.tx); if (n) L.tw = n.offsetWidth; kick(); });
     seg.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; L.tx = Math.max(-8, Math.min(W + 8, lx(e))); const n = nearest(L.tx); if (n) L.tw = n.offsetWidth; kick(); });
-    const end = (e) => { if (e.pointerId !== pid) return; pid = -1; L.dragging = false; const n = nearest(L.tx); if (n && n !== cur) n.click(); if (cur) { L.tx = ctr(cur); L.tw = cur.offsetWidth; } L.press(); kick(); };
+    /* Geister-Tipp (Fehler 12.12.2026, Chat-Leiste): Beim Finger schickt der Browser NACH dem Loslassen noch einen Klick an die
+       Stelle – und zwar an das, was dann dort liegt. Wir handeln schon beim Loslassen: Öffnet das ein Blatt, traf der Klick
+       den Schleier dahinter und schloss das Blatt sofort („+ tut nichts“); öffnete es eine Seite (Gruppe), traf er die neue
+       Seite mitten im Übergang. Darum den nächsten echten Klick nach einem Finger-Tipp einmal schlucken (höchstens 600 ms). */
+    const ghost = () => { const eat = ev => { if (!ev.isTrusted) return; ev.stopImmediatePropagation(); ev.preventDefault(); off(); };
+      const off = () => { removeEventListener('click', eat, true); clearTimeout(t); }; const t = setTimeout(off, 600); addEventListener('click', eat, true); };
+    const end = (e) => { if (e.pointerId !== pid) return; pid = -1; L.dragging = false; const n = nearest(L.tx); if (n && n !== cur) { if (e.pointerType !== 'mouse') ghost(); n.click(); } if (cur) { L.tx = ctr(cur); L.tw = cur.offsetWidth; } L.press(); kick(); };
     seg.addEventListener('pointerup', end); seg.addEventListener('pointercancel', end);
     // Die Klicks übernimmt end(); Tastatur (Enter) geht durch
     seg.addEventListener('click', e => { if (e.isTrusted && e.detail > 0) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
