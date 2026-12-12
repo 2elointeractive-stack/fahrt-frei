@@ -137,7 +137,7 @@ const _rc=renderChat;renderChat=function(a,u){_rc(a,u);const c=cur;if(!c)return;
 
 /* ---------- Speicher in der Verwaltung (nur Admin) ---------- */
 const LIM={files:1024**3,db:500*1024**2};
-const mb=b=>b>=1024**3?(b/1024**3).toFixed(2).replace('.',',')+' GB':Math.max(0,Math.round(b/1024**2))+' MB';
+const mb=b=>b>=1024**3?(b/1024**3).toFixed(2).replace('.',',')+' GB':b>=1024**2*10?Math.round(b/1024**2)+' MB':b>=1024**2?(b/1024**2).toFixed(1).replace('.',',')+' MB':Math.max(0,Math.round(b/1024))+' KB';
 function bar(t,used,lim,sub){const p=Math.min(100,used/lim*100),cl=p<50?'ok':p<80?'mid':'hi';
   return `<div class="us5r"><div class="us5t"><b>${t}</b><span>${mb(used)} von ${mb(lim)}</span></div><div class="us5b ${cl}"><i style="width:${Math.max(1.5,p).toFixed(1)}%"></i></div>${sub?`<small>${sub}</small>`:''}</div>`}
 async function drawUsage(){const T=$('tiles');if(!T||(LV()&&typeof isAdm==='function'&&!isAdm()))return;
@@ -146,9 +146,10 @@ async function drawUsage(){const T=$('tiles');if(!T||(LV()&&typeof isAdm==='func
   let u;
   if(!LV())u={db:38*1024**2,buckets:[{b:'avatars',n:42,bytes:3.1*1024**2},{b:'media',n:318,bytes:131*1024**2}]};   // Beispielzahlen der Vorschau
   else try{u=await rpc('admin_usage',{})}catch(e){box.innerHTML='<div class="us5h">Speicher des Servers</div><div class="us5w">Kommt nach dem Server-Update (Teil 13).</div>';return}
-  const B=k=>(u.buckets||[]).find(x=>x.b===k)||{n:0,bytes:0},av=B('avatars'),me=B('media'),files=av.bytes+me.bytes;
+  const all=u.buckets||[],B=k=>all.find(x=>x.b===k)||{n:0,bytes:0},av=B('avatars'),me=B('media');
+  const files=all.reduce((s,x)=>s+(+x.bytes||0),0),rest=files-av.bytes-me.bytes;   // alle Ordner zählen (auch „mail“ usw.)
   box.innerHTML='<div class="us5h">Speicher des Servers</div>'+
-    bar('Dateien',files,LIM.files,`Fotos, PDFs, Sprache: ${mb(me.bytes)} (${me.n}) · Profil- und Gruppenbilder: ${mb(av.bytes)} (${av.n})`)+
+    bar('Dateien',files,LIM.files,`Fotos, PDFs, Sprache: ${mb(me.bytes)} (${me.n}) · Profil- und Gruppenbilder: ${mb(av.bytes)} (${av.n})`+(rest>0?` · Sonstiges: ${mb(rest)}`:''))+
     bar('Datenbank',u.db,LIM.db,'Konten, Chats, Nachrichten, Karten')+
     '<div class="us5w">Kostenloser Tarif. Die Download-Menge (5 GB im Monat) zeigt nur das Supabase-Dashboard.</div>'}
 const _ra=renderAdmin;renderAdmin=function(t){_ra(t);drawUsage()};

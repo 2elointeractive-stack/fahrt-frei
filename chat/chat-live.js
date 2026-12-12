@@ -672,23 +672,14 @@ const _sendMine=sendMine;sendMine=function(m){
   if(ST.maint&&!ST.is_admin){toast('Der Chat ist gerade pausiert (Wartung)');return}
   _sendMine(m)};
 
-let STOR=null;   // Füllstand des Speichers (Bilder, Sprachnachrichten, Dateien) – nur der Admin sieht ihn
+// Speicher-Füllstand: eine Karte „Speicher des Servers“ in chat-gruppe.js (Dateien aller Ordner + Datenbank)
 async function loadAdmin(){try{const [u,r,l,s]=await Promise.all([rpc('admin_users'),rpc('admin_reports'),
     isAdm()?api('admin_log?select=action,created_at&order=id.desc&limit=40'):Promise.resolve([]),rpc('my_state')]);
-  AU=u||[];REPORTS=r||[];ALOG=l||[];ST=s||ST}catch(e){toast('Verwaltung nicht geladen: '+e.message)}
-  if(isAdm())try{const x=await rpc('admin_storage');STOR=Array.isArray(x)?x[0]:x}catch(e){STOR=null}}
-/* Speicher: kostenloser Plan = 1 GB für Dateien. Balken wird ab 70 % gelb, ab 90 % rot. */
-function drawStor(){let el=$('stor');if(!isAdm()||!STOR){if(el)el.remove();return}
-  const LIM=1024**3,b=+STOR.bytes||0,f=+STOR.files||0,p=Math.min(1,b/LIM),mb=b/1048576;
-  const used=mb<1?Math.round(b/1024)+' KB':mb<1000?(mb<10?mb.toFixed(1):Math.round(mb))+' MB':(b/1073741824).toFixed(2)+' GB';
-  if(!el){el=document.createElement('div');el.id='stor';el.className='stor glass';$('tiles').after(el)}
-  el.className='stor glass'+(p>=.9?' bad':p>=.7?' warn':'');
-  el.innerHTML='<div class="st1"><b>Speicher</b><span>'+used+' von 1 GB · '+f+' '+(f===1?'Datei':'Dateien')+'</span></div><div class="sbar"><i style="width:'+Math.max(1.5,p*100).toFixed(1)+'%"></i></div>'+
-    '<div class="st2">'+(p>=.9?'Fast voll – alte Bilder und Sprachnachrichten löschen oder Speicher erweitern.':p>=.7?'Wird langsam voll.':Math.round(p*100)+' % belegt – Bilder, Sprachnachrichten und Dateien aus Chats.')+'</div>'}
+  AU=u||[];REPORTS=r||[];ALOG=l||[];ST=s||ST}catch(e){toast('Verwaltung nicht geladen: '+e.message)}}
 function reloadAdmin(){return loadAdmin().then(()=>{if(shown==='pAdmin'){drawTiles();drawAdmin(false)}renderListIfShown()})}
 function drawTiles(){const wk=Date.now()-7*864e5;
   const T=[[AU.length,'Nutzer'],[AU.filter(r=>Date.parse(r.created_at)>wk).length,'neu (7 Tage)'],[AU.filter(r=>future(r.banned_until)).length,'gesperrt'],[REPORTS.length,'Meldungen']];
-  $('tiles').innerHTML=T.map((x,i)=>'<div class="tile glass '+(i>=2&&x[0]?'warn':'')+'"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join('');drawStor()}
+  $('tiles').innerHTML=T.map((x,i)=>'<div class="tile glass '+(i>=2&&x[0]?'warn':'')+'"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join('')}
 renderAdmin=function(t){at=t||0;
   document.querySelector('#pAdmin .shield span').textContent=isAdm()
     ?'Nur du siehst diese Seite. Private Chats kannst auch du nicht lesen, nur gemeldete Nachrichten.'
