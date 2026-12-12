@@ -17,6 +17,9 @@ body.q .seg .slens{opacity:0}
 /* nur eine Linse je Umschalter (glas.js setzt .q1): alte CSS-Linsen weg, sonst zwei Pillen übereinander (12.12.2026) */
 body.q .q1>.lens,body.q .q1>.slide,body.q .q1>.slens{opacity:0!important;box-shadow:none!important;background:none!important}
 body.q .seg>canvas.qgl{position:absolute;left:-16px;top:-16px;pointer-events:none;z-index:1}
+/* Tipp auf einen Knopf der Leiste: drückt sich ein und federt zurück (eigene „scale“-Eigenschaft, die Linse nutzt „transform“) */
+body.q .q1>button{transition:scale .42s cubic-bezier(.2,.9,.25,1.35)}
+body.q .q1>button.qdown{scale:.9;transition:scale .12s cubic-bezier(.2,.9,.25,1)}
 body.q .seg .sb.on{color:var(--text)}
 
 /* Hauptknopf: Farbe der Leisten-Linse, verdünnt – kein farbiges Leuchten (das hat nur die Leiste) */

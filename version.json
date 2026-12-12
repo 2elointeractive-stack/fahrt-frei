@@ -1,9 +1,9 @@
 {
-    "name":  "0.25.1",
-    "code":  33,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.25.1/Fahrt-frei_0.25.1.apk",
+    "name":  "0.25.2",
+    "code":  34,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.25.2/Fahrt-frei_0.25.2.apk",
     "notes":  [
-                  "Behoben: „+ Neu“ in der Chat-Leiste tat nichts",
-                  "Behoben: Animation beim Öffnen einer Gruppe aus der Leiste brach ab"
+                  "Verbessert: Glaslinse in den Leisten bleibt bei Aktionen ruhig stehen, Knopf federt beim Tippen",
+                  "Behoben: Scrollen auf der Leiste löste manchmal einen Knopf aus"
               ]
 }

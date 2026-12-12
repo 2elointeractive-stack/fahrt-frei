@@ -134,17 +134,29 @@
     new MutationObserver(() => sync(false)).observe(seg, { subtree: true, attributes: true, attributeFilter: ['class'] });
     new ResizeObserver(() => { W = H = 0; if (cur && size()) { L.jump(ctr(cur), cur.offsetWidth); draw(); } else sync(true); }).observe(seg);
     requestAnimationFrame(() => sync(true));
-    // Finger: Linse folgt, beim Loslassen rastet sie ein und drückt sich
-    let pid = -1; const lx = e => e.clientX - seg.getBoundingClientRect().left;
-    seg.addEventListener('pointerdown', e => { if (e.button > 0 || !size()) return; pid = e.pointerId; L.dragging = true; L.tx = Math.max(0, Math.min(W, lx(e))); const n = nearest(L.tx); if (n) L.tw = n.offsetWidth; kick(); });
-    seg.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; L.tx = Math.max(-8, Math.min(W + 8, lx(e))); const n = nearest(L.tx); if (n) L.tw = n.offsetWidth; kick(); });
+    /* Finger (überarbeitet 12.12.2026): Ein TIPP bewegt die Linse nicht mehr sofort zum Finger. Vorher fuhr sie beim Tipp auf
+       „Neu“ oder eine Gruppe quer durch die Leiste und wieder zurück, während schon das Blatt/die Gruppe aufging – die
+       Bewegung brach mittendrin ab. Jetzt: Tipp = der Knopf drückt sich kurz ein (Feder); wird er dadurch die gewählte Seite,
+       gleitet die Linse hin, ist er eine Aktion (Blatt, Gruppe öffnen), bleibt die Linse ruhig stehen.
+       Erst wer den Finger über die Leiste ZIEHT, nimmt die Linse mit (wie bisher). */
+    let pid = -1, x0 = 0, moved = false, n0 = null; const lx = e => e.clientX - seg.getBoundingClientRect().left;
+    const down = (b, v) => { if (b) b.classList.toggle('qdown', v); };
+    seg.addEventListener('pointerdown', e => { if (e.button > 0 || !size()) return; pid = e.pointerId; x0 = lx(e); moved = false; n0 = nearest(x0); down(n0, true); });
+    seg.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; const x = lx(e);
+      if (!moved) { if (Math.abs(x - x0) < 8) return; moved = true; down(n0, false); L.dragging = true; }
+      L.tx = Math.max(-8, Math.min(W + 8, x)); const n = nearest(L.tx); if (n) L.tw = n.offsetWidth; kick(); });
     /* Geister-Tipp (Fehler 12.12.2026, Chat-Leiste): Beim Finger schickt der Browser NACH dem Loslassen noch einen Klick an die
        Stelle – und zwar an das, was dann dort liegt. Wir handeln schon beim Loslassen: Öffnet das ein Blatt, traf der Klick
        den Schleier dahinter und schloss das Blatt sofort („+ tut nichts“); öffnete es eine Seite (Gruppe), traf er die neue
        Seite mitten im Übergang. Darum den nächsten echten Klick nach einem Finger-Tipp einmal schlucken (höchstens 600 ms). */
     const ghost = () => { const eat = ev => { if (!ev.isTrusted) return; ev.stopImmediatePropagation(); ev.preventDefault(); off(); };
       const off = () => { removeEventListener('click', eat, true); clearTimeout(t); }; const t = setTimeout(off, 600); addEventListener('click', eat, true); };
-    const end = (e) => { if (e.pointerId !== pid) return; pid = -1; L.dragging = false; const n = nearest(L.tx); if (n && n !== cur) { if (e.pointerType !== 'mouse') ghost(); n.click(); } if (cur) { L.tx = ctr(cur); L.tw = cur.offsetWidth; } L.press(); kick(); };
+    const end = (e) => { if (e.pointerId !== pid) return; pid = -1; down(n0, false);
+      if (e.type === 'pointercancel') { if (moved) { L.dragging = false; if (cur) { L.tx = ctr(cur); L.tw = cur.offsetWidth; } kick(); } return; } // Scrollen: nichts auslösen
+      const n = moved ? nearest(L.tx) : n0; L.dragging = false;
+      if (n && n !== cur) { if (e.pointerType !== 'mouse') ghost(); n.click(); }
+      if (cur) { L.tx = ctr(cur); L.tw = cur.offsetWidth; }
+      if (moved || n === cur) L.press(); kick(); };
     seg.addEventListener('pointerup', end); seg.addEventListener('pointercancel', end);
     // Die Klicks übernimmt end(); Tastatur (Enter) geht durch
     seg.addEventListener('click', e => { if (e.isTrusted && e.detail > 0) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
