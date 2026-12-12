@@ -97,7 +97,8 @@ function dayLabel(iso){const d=new Date(iso),t=new Date();const n=Math.round((ne
 
 /* ---------- Daten vom Server ---------- */
 const MSEL='id,chat_id,sender,kind,body,card,data,file_path,file_name,file_size,reply_to,forwarded,edited_at,deleted,created_at';
-const CSEL='id,is_group,name,kind,description,pinned_message,created_at,chat_members(user_id,role,last_read_at,muted,extra,joined_at)';
+// „*“: neue Spalten (Teil 13: Gruppenbild, Gruppeneinstellungen) kommen mit, sobald der Server sie hat – vorher kein Fehler
+const CSEL='*,chat_members(user_id,role,last_read_at,muted,extra,joined_at)';
 let RAW={},RX={},PEND={},BLK=new Set(),lastId=0,lastFull=0,visible=!APP,polling=false,pollT=null,tmpId=1e12;
 let LOC=LS.get('loc',{chats:{},hidden:[]});const saveLoc=()=>LS.set('loc',LOC);
 const isTmp=id=>id>=1e12;
@@ -112,6 +113,9 @@ function sysText(r){const du=r.sender===S.uid,who=du?'Du':((U[ux(r.sender)]||{})
   if(k==='removed')return who+hat+nm(v)+' entfernt';
   if(k==='admin')return who+hat+nm(v)+' zum Gruppen-Admin gemacht';
   if(k==='renamed')return who+hat+'die Gruppeninfo geändert';
+  if(b==='pic:off')return who+hat+'das Gruppenbild entfernt';
+  if(k==='pic')return who+hat+'das Gruppenbild geändert';
+  if(k==='rules')return who+hat+'die Gruppeneinstellungen geändert';
   // Teil 6: role+:<id>:<rolle> · role-:<id>:<rolle> · pin:<id> · unpin (ann:<text> wird als Ansage gezeigt, siehe toMsg)
   if(k==='role+'||k==='role-'){const [id,ro]=v.split(':');const RL={ks1:'Klassensprecher 1',ks2:'Klassensprecher 2',material:'Material',pate:'Lernpate',clown:'Klassenclown',admin:'Gruppen-Admin'}[ro]||ro;
     return k==='role+'?who+hat+nm(id)+' die Rolle „'+RL+'“ gegeben':who+hat+nm(id)+' die Rolle „'+RL+'“ genommen'}
@@ -156,6 +160,9 @@ function putChat(r){let c=chatOf(r.id);if(!c){c={id:r.id,msgs:[],unread:0};C.pus
   c.roles={};c.joinedAt={};mem.forEach(x=>{const i=ux(x.user_id);c.roles[i]=x.extra||[];c.joinedAt[i]=x.joined_at?Date.parse(x.joined_at):0});
   if(!c.grp)c.with=c.mem.find(u=>u!==0);
   c.pin=r.pinned_message||null;c.muted=!!(mine&&mine.muted);
+  // Teil 13: Gruppenbild + Gruppeneinstellungen (fehlen die Spalten, gilt der alte Stand: nur Admins ändern die Info)
+  c.picPath=r.avatar_path||null;c.pic=avUrl(r.avatar_path);c.srv13=('only_admins_info' in r);
+  c.rules={send:!!r.only_admins_send,info:r.only_admins_info!==false,add:!!r.only_admins_add};
   const sr=mine&&mine.last_read_at;if(!c.myRead||(sr&&Date.parse(sr)>Date.parse(c.myRead)))c.myRead=sr||c.myRead||null;
   c.others=mem.filter(x=>x.user_id!==S.uid).map(x=>({u:ux(x.user_id),t:x.last_read_at?Date.parse(x.last_read_at):0}));
   const lp=LOC.chats[c.id]||{};c.pinned=!!lp.pinned;c.archived=!!lp.archived;return c}
@@ -773,10 +780,13 @@ warnSheet=function(u,after){const r=AU.find(x=>x.id===uu(u));if(r)warnLive(r,aft
 /* ---------- Schnittstelle zur App ---------- */
 function appBack(){
   if(window.picView&&picView.cur){picView.cur();return true}
+  // Menü beim Gedrückt-halten (Schnellansicht) zuerst schließen – vorher sprang Zurück gleich zur Startseite (Fehler 12.12.2026)
+  if(window.pmOpen&&window.pmClose){pmClose();return true}
   if($('ctx').classList.contains('on')){closeCtx();return true}
   if($('sh').classList.contains('on')){closeSheet();return true}
   if($('emo').classList.contains('on')){emo(false);return true}
   if(shown==='pChat'){$('cBack').click();return true}
+  if(shown==='pAdmin'||shown==='pSet'){renderList(false);go('pList');return true}   // Verwaltung / Einstellungen → zurück zur Chat-Liste
   if(shown==='pReg'&&rs>0&&rs<4){regTo(rs-1);return true}
   return false}
 /* Anmelde-Pflicht (App ohne Konto gesperrt, Wunsch 09.12.2026): Begrüßung bleibt wie sie ist (dein Wunsch), nur kein „‹ Start“ */

@@ -37,14 +37,17 @@
 /* beim Halten markiert Android sonst Text im Menü (Fehler 12.12.2026) – nur das Antwortfeld bleibt markierbar */
 .pm5,.pm5s,.qv5,.pm5k,.drow,.tile5{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .qv5 input{-webkit-user-select:text;user-select:text}
-.pm5s{position:absolute;inset:0;z-index:59;background:rgba(0,0,0,0);transition:background .35s cubic-bezier(.2,.9,.25,1),backdrop-filter .35s,-webkit-backdrop-filter .35s}
-.pm5s.on{background:rgba(0,0,0,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+/* Flüssig auch auf schwachen Handys (12.12.2026, „laggy“): die Unschärfe bleibt fest und wird nur ein-/ausgeblendet
+   (eine wachsende Unschärfe wird jedes Bild neu berechnet); das Menü wächst nur mit scale/opacity, ohne filter:blur */
+.pm5s{position:absolute;inset:0;z-index:59;background:rgba(0,0,0,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  opacity:0;transition:opacity .3s cubic-bezier(.2,.9,.25,1);will-change:opacity}
+.pm5s.on{opacity:1}
 .pm5{position:absolute;z-index:62;width:258px;max-width:calc(100% - 24px);border-radius:20px;overflow:hidden;
   background:linear-gradient(180deg,rgba(var(--fg),.10),rgba(var(--fg),.05)),var(--sheet);box-shadow:0 18px 50px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(var(--fg),.08);
-  transform-origin:var(--ox,50%) var(--oy,0%);scale:.2;opacity:0;filter:blur(6px);pointer-events:none;
-  transition:scale .5s var(--spring),opacity .22s cubic-bezier(.2,.9,.25,1),filter .3s,top .45s var(--spring)}
-.pm5.on{scale:1;opacity:1;filter:none;pointer-events:auto}
-.pm5.out{transition:scale .28s cubic-bezier(.2,.9,.25,1),opacity .2s,filter .2s}
+  transform-origin:var(--ox,50%) var(--oy,0%);scale:.2;opacity:0;pointer-events:none;will-change:transform,opacity;
+  transition:scale .5s var(--spring),opacity .22s cubic-bezier(.2,.9,.25,1),translate .45s var(--spring)}
+.pm5.on{scale:1;opacity:1;pointer-events:auto}
+.pm5.out{transition:scale .28s cubic-bezier(.2,.9,.25,1),opacity .2s}
 .pm5.on.away{opacity:0;scale:.9;pointer-events:none}
 .pm5g+.pm5g{border-top:6px solid rgba(0,0,0,.12)}
 .pm5 .row.pm5i{width:100%;padding:10px 14px;min-height:0;border-radius:0;background:none;gap:12px;opacity:0;translate:0 -6px;
@@ -58,7 +61,11 @@
 /* Schnellansicht eines Chats */
 .qv5{position:absolute;z-index:60;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;
   background:linear-gradient(180deg,rgba(var(--fg),.10),rgba(var(--fg),.05)),var(--sheet);box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(var(--fg),.08);
-  transition:top .5s var(--spring),left .5s var(--spring),width .5s var(--spring),height .5s var(--spring),opacity .3s}
+  /* wächst per clip-path aus der Zeile (vorher top/left/width/height = Layout in jedem Bild); Größe steht von Anfang an fest */
+  clip-path:inset(var(--ct,0) var(--cr,0) var(--cb,0) var(--cl,0) round var(--crr,22px));will-change:clip-path,transform;
+  transition:clip-path .5s var(--spring),translate .5s var(--spring),opacity .3s,box-shadow .3s}
+.qv5:not(.done){box-shadow:none}
+.qv5.done{clip-path:none}
 .qv5 .qh{display:flex;align-items:center;gap:10px;padding:11px 14px;box-shadow:inset 0 -.5px 0 rgba(var(--fg),.12);flex:none}
 .qv5 .qh b{flex:1;font-size:15px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qv5 .qh small{color:var(--muted);font-size:12px}
 .qv5 .qm{flex:1;min-height:0;padding:10px 12px;display:flex;flex-direction:column;gap:6px;justify-content:flex-end;overflow:hidden;

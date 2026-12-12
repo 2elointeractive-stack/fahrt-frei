@@ -45,7 +45,7 @@ const ord=(a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(b.unread?1:0)-(a.unread?1:0);
 
 function dRow(c,html){const b=document.createElement('button');b.className='drow'+(c.unread?' unr':'');b.dataset.k='c'+c.id;
   b.innerHTML=html||`${cAv(c,48)}<span class="tx"><span class="l1"><b>${esc(cName(c))}</b>${tm(c)}</span><span class="l2">${line(c)}${marks(c)}</span></span>`;
-  longPress(b,()=>quickView(c,b),()=>openChat(c.id));if(!html)swipeRow(b,c);return b}
+  longPress(b,()=>quickView(c,b),()=>openChat(c.id));window.qvArm&&qvArm(b,c);if(!html)swipeRow(b,c);return b}
 function dList(list,i,key){const w=document.createElement('div');w.className='l3dm glass l3in';w.style.setProperty('--i',i);if(key)w.dataset.k=key;list.forEach(c=>w.appendChild(dRow(c)));return w}
 function cap(t,extra,i){const d=document.createElement('div');d.className='l3cap l3in';d.style.setProperty('--i',i);d.dataset.k='cap'+t;d.innerHTML=`<span>${t}</span>${extra||''}`;return d}
 
@@ -62,12 +62,12 @@ function bigTile(c,i){const b=document.createElement('button');b.className='tile
     <div class="tm">${line(c)}</div>
     <div class="tf">${L.length?`<span class="stack">${L.slice(0,3).map(u=>av(u,24,false)).join('')}</span><span class="lv">${L.length} ${L.length===1?'lernt':'lernen'} gerade · Mitlernen</span>`
       :`<span class="mc">${on?`<i class="od"></i>${on} online`:(c.mem||[]).length+' Mitglieder'}</span>`}${kc}</div>`;
-  longPress(b,()=>quickView(c,b),()=>openChat(c.id));return b}
+  longPress(b,()=>quickView(c,b),()=>openChat(c.id));window.qvArm&&qvArm(b,c);return b}
 function smallTile(c,i,solo){const b=document.createElement('button');const u=c.with,p=U[u]||{};const ty=typingIn&&typingIn.c===c.id;
   b.className='tile5 glass l3in'+(c.unread?' unr':'')+(solo?' solo':'');b.dataset.k='t'+c.id;b.style.setProperty('--i',i);
   b.innerHTML=`<div class="th">${av(u,40)}<span class="tx"><b>${esc(p.fn||name(u))}</b><small class="${p.on?'on':''}">${p.on?(p.focusing?'lernt gerade':'online'):'Direkt'}</small></span>${c.unread?`<i class="n3 ${c.muted?'mut':''}">${c.unread}</i>`:''}</div>
     ${ty?'<div class="waves"><i></i><i></i><i></i><i></i><span>schreibt</span></div>':`<div class="tm">${line(c)}</div>`}`;
-  longPress(b,()=>quickView(c,b),()=>openChat(c.id));return b}
+  longPress(b,()=>quickView(c,b),()=>openChat(c.id));window.qvArm&&qvArm(b,c);return b}
 
 /* ---------- Dock ---------- */
 let cmp=false;
@@ -278,7 +278,14 @@ function show(groups,o){if(open5)open5.close();
     setTimeout(()=>{m.remove();scr.remove();if(keep){keep.remove();o.keep.style.visibility=''}},380)}
   open5={close,menu:m};window.pmOpen=true;return open5}
 window.pmClose=()=>open5&&open5.close();
-window.pmFromSheet=(fn,o)=>{const g=grab(fn);if(!g.length)return null;return show(g,o||{})};
+window.pmFromSheet=(fn,o)=>{const g=(o&&o.groups)||grab(fn);if(!g.length)return null;return show(g,o||{})};
+/* Vorbereiten, solange der Finger noch drückt (12.12.2026, Ruckler beim Aufgehen): die Einträge entstehen ~200 ms nach dem
+   Aufsetzen, beim Aufgehen nach 450 ms läuft dann nur noch die Bewegung */
+let prep=null;
+window.qvPrep=c=>{try{prep={c,g:grab(()=>rowMenu(c)),t:Date.now()}}catch(e){prep=null}};
+window.qvTake=c=>{const p=prep;prep=null;return p&&p.c===c&&Date.now()-p.t<3000&&p.g.length?p.g:null};
+window.qvArm=(el,c)=>{let t=0;el.addEventListener('pointerdown',e=>{if(e.button>0||window.pmOpen)return;clearTimeout(t);t=setTimeout(()=>qvPrep(c),200)});
+  ['pointerup','pointercancel','pointermove'].forEach(k=>el.addEventListener(k,e=>{if(k!=='pointermove'||e.buttons===0)clearTimeout(t)}))};
 
 /* Chat gedrückt halten: Zeile wächst zur Schnellansicht (letzte Nachrichten, direkt antworten), darunter das Menü */
 window.quickView=function(c,el){
@@ -290,20 +297,29 @@ window.quickView=function(c,el){
   q.innerHTML=`<div class="qh">${cAv(c,34)}<b>${esc(cName(c))}</b><small>${c.grp?((c.mem||[]).length+' Mitglieder'):(p.on?'online':'')}</small></div>
     <div class="qm">${ms.map(m=>`<div class="qb ${m.f===0?'me':'in'}">${who(m)}${esc(preview(m))}</div>`).join('')||'<div class="qe">Noch keine Nachrichten</div>'}</div>
     <div class="qr"><input placeholder="Antworten …" enterkeyhint="send" aria-label="Antworten"><button class="qs" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;
-  const t0=r.top-P.top;Object.assign(q.style,{left:(r.left-P.left)+'px',width:r.width+'px',top:t0+'px',height:r.height+'px'});
+  const t0=r.top-P.top,rl=r.left-P.left,L=16,FW=ph.clientWidth-2*L;
   q.querySelectorAll('.qb').forEach((b,i)=>b.style.setProperty('--d',(120+i*45)+'ms'));
   el.style.visibility='hidden';
   let CH=Math.min(290,H*.42),top=0;
-  const ctl=pmFromSheet(()=>rowMenu(c),{card:q,
+  /* Flüssig (12.12.2026): die Karte hat sofort ihre Endgröße und wird nur aufgezogen (clip-path + translate, ohne Layout je Bild).
+     Ausgangslage: verschoben auf die Höhe der Zeile und auf deren Umriss zugeschnitten. */
+  const fromRow=()=>{const v=(k,x)=>q.style.setProperty(k,Math.max(0,x)+'px');
+    q.style.translate='0 '+(t0-top)+'px';v('--ct',0);v('--cl',rl-L);v('--cr',L+FW-rl-r.width);v('--cb',CH-r.height);q.style.setProperty('--crr','18px')};
+  const ctl=pmFromSheet(()=>rowMenu(c),{card:q,groups:qvTake(c),
     // Karte so hoch wie möglich (höchstens 290), aber Karte + Menü passen immer zwischen Statusleiste und App-Leiste
-    place:(mw,mh)=>{CH=Math.max(150,Math.min(CH,H-T-mh-30));top=Math.max(T,Math.min(t0-24,H-CH-mh-30));return {x:(ph.clientWidth-mw)/2,y:top+CH+10}},
-    onClose:()=>{q.classList.remove('on');Object.assign(q.style,{top:t0+'px',height:r.height+'px',left:(r.left-P.left)+'px',width:r.width+'px',opacity:0});
+    place:(mw,mh)=>{CH=Math.max(150,Math.min(CH,H-T-mh-30));top=Math.max(T,Math.min(t0-24,H-CH-mh-30));
+      Object.assign(q.style,{left:L+'px',width:FW+'px',top:top+'px',height:CH+'px',transition:'none'});fromRow();
+      return {x:(ph.clientWidth-mw)/2,y:top+CH+10}},
+    onClose:()=>{q.classList.remove('done');q.offsetWidth;q.classList.remove('on');fromRow();   // erst Zuschnitt zurück (none → inset lässt sich nicht animieren)q.style.opacity=0;
       setTimeout(()=>{q.remove();el.style.visibility=''},420)}});
   if(!ctl){q.remove();el.style.visibility='';return}
-  const L=16;requestAnimationFrame(()=>requestAnimationFrame(()=>{Object.assign(q.style,{top:top+'px',height:CH+'px',left:L+'px',width:(ph.clientWidth-2*L)+'px'});q.classList.add('on')}));
+  q.offsetWidth;q.style.transition='';
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{q.style.translate='0 0';['--ct','--cl','--cr','--cb'].forEach(k=>q.style.setProperty(k,'0px'));q.style.setProperty('--crr','22px');q.classList.add('on');
+    // nach dem Aufziehen Zuschnitt weg, damit der Schatten sichtbar wird
+    setTimeout(()=>{if(q.classList.contains('on'))q.classList.add('done')},480)}));
   const inp=q.querySelector('input'),box=q.querySelector('.qm');
   // Tippen ins Feld: Menü weicht, die Vorschau rückt nach oben (Platz für die Tastatur)
-  inp.addEventListener('focus',()=>{ctl.menu.classList.add('away');q.style.top=T+'px'});
+  inp.addEventListener('focus',()=>{ctl.menu.classList.add('away');q.style.translate='0 '+(T-top)+'px'});
   // App: über sendMine (mit allen Prüfungen: stumm, Wartung) in diesen Chat; Vorschau ohne Server: Nachricht nur anhängen
   const send=()=>{const t=inp.value.trim();if(!t)return;
     if(window.LIVE){const was=cur;cur=c;try{sendMine({t:'text',text:t})}finally{cur=was}}else push({t:'text',text:t,f:0,time:now(),r:2},c);

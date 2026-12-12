@@ -31,7 +31,7 @@ const I={
  focus:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M10 3h4"/></svg>',
  user:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
  grp:'<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"/></svg>',
- mute:'<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 10.4-4M18 11v3l2 3H8M4 4l16 16M10 20a2 2 0 0 0 4 0"/></svg>',
+ mute:'<svg viewBox="0 0 24 24"><path d="M7.15 5.47A6 6 0 0 1 18 9v4.5l1.5 3H18"/><path d="M15 16.5H4.5L6 13.5V9a6 6 0 0 1 .13-1.25"/><path d="M10 19.5a2 2 0 0 0 4 0"/><path d="M3.5 3.5l17 17"/></svg>',
  pin:'<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg>',
  arch:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="4" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>',
  block:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg>',
@@ -450,7 +450,7 @@ $('act').onclick=()=>{if($('comp').classList.contains('typing-on'))sendText()};
 $('cam').onclick=()=>pickPhoto(true);
 $('clip').onclick=attachSheet;
 $('cBack').onclick=()=>{stopVoice();renderList(false);go('pList')};
-$('cMenu').onclick=chatMenu;
+$('cMenu').onclick=()=>chatMenu();   // nicht chatMenu direkt: sonst kommen spätere Ergänzungen (chat-live, chat-gruppe) nie an
 $('cWho').onclick=()=>{if(cur.grp){seg($('gseg'),3,i=>{gtab=i;renderChat(true)});gtab=3;renderChat(true)}else profileSheet(cur.with)};
 $('cSearch').onclick=chatSearch;
 $('unblock').onclick=()=>{U[cur.with].blocked=false;renderChat(false);toast(U[cur.with].fn+' ist nicht mehr blockiert')};

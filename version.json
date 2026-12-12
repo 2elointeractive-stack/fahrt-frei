@@ -1,10 +1,10 @@
 {
-    "name":  "0.26.2",
-    "code":  37,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.26.2/Fahrt-frei_0.26.2.apk",
+    "name":  "0.27.0",
+    "code":  38,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.27.0/Fahrt-frei_0.27.0.apk",
     "notes":  [
-                  "Startanimation: Licht und Grün kommen seitlich in die Signallinse, Streifen fließen einzeln herein",
-                  "Glas und Streifen der Startanimation in den Farben des Designs, bei Hell klares Glas",
-                  "Chat-Tab öffnet nach dem Start ohne Ruckeln"
+                  "Gruppeninfo wie bei WhatsApp: Bild, Name und Beschreibung antippen und ändern",
+                  "Gruppeneinstellungen: wer schreibt, wer die Info ändert, wer Leute hinzufügt",
+                  "Gedrückt halten in der Chat-Liste läuft flüssiger, neues Stumm-Symbol"
               ]
 }
