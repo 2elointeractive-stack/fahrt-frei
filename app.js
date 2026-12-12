@@ -266,7 +266,7 @@ const Home = {
     const t = this.todo(), done = Data.learnedToday(), streak = Data.streak(), small = innerWidth < 370;
     const hero = h(`<div class="hero tinted"><div class="row"></div></div>`);
     const tx = h(`<div style="flex:1;min-width:0"><div class="kick">HEUTE DRAN</div><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p>
-      ${streak > 0 ? `<span class="fire">🔥 ${streak === 1 ? '1 Tag' : streak + ' Tage'} am Stück</span>` : ''}</div>`);   // „Leg los – Serie starten“ entfernt (12.12.2026: zu kindisch)
+      </div>`);   // kein Serien-Abzeichen mehr („Leg los“ / „🔥 x Tage am Stück“), Wunsch 12.12.2026: zu kindisch
     hero.firstChild.append(this.ring(small ? 78 : 88, done, this.GOAL), tx);
     const mins = Math.max(1, Math.ceil(t.n * 25 / 60));
     hero.append(h(`<div class="stats"><div><b class="tnum">${t.open}</b><span>offen</span></div><div><b class="tnum">${t.weak}</b><span>unsicher</span></div><div><b class="tnum">${t.empty ? '–' : `~${mins} min`}</b><span>Dauer</span></div></div>`));

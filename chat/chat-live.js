@@ -597,7 +597,8 @@ function waitStep(banned){const st=document.querySelector('.step[data-s="4"]');
   st.querySelector('.rs').innerHTML=banned?'Du kannst im Moment keine Nachrichten lesen oder schreiben. Lernen geht ganz normal weiter.'+
     (ST.ban_reason?'<br><br><b>Grund:</b> '+esc(ST.ban_reason):'')+(ST.banned_until?'<br><b>Gesperrt bis:</b> '+until(ST.banned_until):''):'Dein Konto wird kurz geprüft und dann freigeschaltet.<br><br>So bleiben in den Gruppen nur Leute, die wirklich dazugehören.';
   if(shown!=='pReg')go('pReg');regTo(4)}
-done=function(){registered=true;if(APP)try{Android.myName(me.fn||"");Android.signedIn(true)}catch(e){}C.forEach(c=>applyChat(c,true));renderList(true);go('pList');setTimeout(()=>toast('Willkommen, '+me.fn+'!'),400);setTimeout(notices,1600);home();schedule()};
+/* Kein „Willkommen, …!“ mehr (Wunsch 12.12.2026: kam bei jedem Öffnen des Chats, hatte keinen Sinn) */
+done=function(){registered=true;if(APP)try{Android.myName(me.fn||"");Android.signedIn(true)}catch(e){}C.forEach(c=>applyChat(c,true));renderList(true);go('pList');setTimeout(notices,1600);home();schedule()};
 
 $('r0').onclick=$('r0b').onclick=()=>{regErr(1,'');regTo(1)};
 $('r1').onclick=async()=>{const email=$('mail').value.trim().toLowerCase();busy($('r1'),true,'Code wird geschickt …');regErr(1,'');

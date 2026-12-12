@@ -179,7 +179,7 @@ $('file').onchange=e=>readImg(e.target.files[0],src=>{me.img=src;$('pick').inner
 function readImg(f,cb){if(!f)return;const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(f)}
 $('r3').onclick=()=>{me.fn=$('fn').value.trim();me.ln=$('ln').value.trim();if(!adminMode&&RULES.approve){regTo(4);return}done()};
 $('r4').onclick=done;
-function done(){registered=true;renderList(true);go('pList');setTimeout(()=>toast('Willkommen, '+me.fn+'!'),400)}
+function done(){registered=true;renderList(true);go('pList')}   // ohne „Willkommen, …!“ (Wunsch 12.12.2026)
 
 /* ---------- Chatliste ---------- */
 let lf='all';

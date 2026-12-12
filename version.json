@@ -1,13 +1,12 @@
 {
-    "name":  "0.24.0",
-    "code":  31,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.24.0/Fahrt-frei_0.24.0.apk",
+    "name":  "0.25.0",
+    "code":  32,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.25.0/Fahrt-frei_0.25.0.apk",
     "notes":  [
-                  "Sicherung im Konto: Nach einer Neu-Installation holst du Karten, Lernstand und Termine mit einem Tipp zurück",
-                  "Neue Chat-Hintergründe zur Auswahl",
-                  "Flüssigere Wechsel bei Wissen (Signale · Spurplan · Arbeitsmittel) und bei den Signal-Filtern",
-                  "Farbige Knöpfe etwas kräftiger, Startseite ruhiger",
-                  "Behoben: kleiner Kasten in Karten und Knöpfen",
-                  "Behoben: abgeschnittene lange Wörter; Chat bleibt beim Designwechsel lesbar"
+                  "Neues App-Symbol aus Glas – hell als Standard, Farbig und Dunkel in den Einstellungen wählbar",
+                  "Neue Startanimation: Glas mit echter Lichtbrechung, am Ende wird das Signal grün",
+                  "Firmenlogo in der App jetzt aus Glas",
+                  "Updates werden schneller gefunden (auch beim Zurückkehren in die App)",
+                  "Keine „Willkommen“-Meldung mehr bei jedem Öffnen des Chats"
               ]
 }

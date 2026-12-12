@@ -1,4 +1,4 @@
-const V = '44ab22e34c98';   // von werkzeuge\web_sw.ps1 geschrieben
+const V = 'cdfac66712b8';   // von werkzeuge\web_sw.ps1 geschrieben
 /* Offline-Betrieb der Web-App: das Grundgerüst (sw-files.json) wird beim Installieren gespeichert,
    Bilder und Anlagen-Seiten beim ersten Ansehen. Der Chat (Supabase) geht immer direkt ins Internet. */
 'use strict';
@@ -28,6 +28,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;   // Chat-Server, Uploads: nicht anfassen
   if (url.pathname.endsWith('/sw-files.json')) return;
+  // Update-Info immer frisch vom Server (sonst merkt sich der Speicher die alte Liste „Neu“ für immer – 12.12.2026)
+  if (url.pathname.endsWith('/version.json')) return;
   e.respondWith((async () => {
     /* Seitenaufruf (auch mit #… oder ?…): immer die gespeicherte Startseite */
     if (req.mode === 'navigate' && /\/(index\.html)?$/.test(url.pathname)) {

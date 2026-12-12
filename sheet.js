@@ -131,7 +131,7 @@ const Gate = {
   lock() { if (Gate.preview) return; ChatWeb.locked = true; ChatWeb.open("typeof gateMode==='function'&&gateMode(true)"); },
   done() {
     ChatWeb.js("typeof gateMode==='function'&&gateMode(false)"); ChatWeb.hide();
-    toast('Willkommen bei Fahrt frei!');
+    // kein „Willkommen bei Fahrt frei!“ mehr (Wunsch 12.12.2026: keine Grüße)
     setTimeout(() => { if (!Store.get('name', '') && window.Welcome) Welcome.open(); }, 600);
   },
   /* vom Chat gemeldet (bridge.js → signedIn) */

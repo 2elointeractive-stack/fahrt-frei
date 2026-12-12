@@ -1,150 +1,237 @@
 /* Startanimation (Splash.kt), Sperre der ganzen App (AppLock.kt), Offline-Betrieb (sw.js) */
 'use strict';
 
-/* ---------- Startanimation passend zum Icon (prototype/start2.html, wie Splash.kt) ----------
-   Lichtkugeln blenden ein, das Milchglas-Stellpult schwebt mit Feder herein, die Fahrstraße läuft als „F“, zwei grüne Lichter
-   gehen an; „Fahrt frei“ steigt darunter auf und fliegt am Ende genau auf den Titel der Startseite.
-   Ruhig gezeichnet: Lichtkugeln, Milchglas und Schatten werden einmal vorgemalt (kein Weichzeichner pro Bild). */
+/* ---------- Startanimation zum Symbol B „Signal“ (prototype/app-icon-glas.html, Wahl 13.12.2026, wie Splash.kt) ----------
+   Streifen gleiten der Reihe nach herein, das Glas-F wird gestellt, die Glaslinse fällt ein, ein Lichtzug fährt über das F,
+   ein Lichtband mit Farbsaum zieht über das Glas, am Ende kommt das Signal auf Fahrt (Linse leuchtet grün). „Fahrt frei“ steigt
+   darunter auf und fliegt auf den Titel der Startseite. Glas = derselbe WebGL2-Shader wie in Splash.kt (höchstens 900 px breit
+   gerechnet). Ohne WebGL2 gibt es keine Startanimation (die Startseite erscheint sofort). */
 const Splash = {
-  T: 2450, END: 3350, hold: null,   // länger seit 11.12.2026 (wie Splash.kt): Weiche stellt um, zweiter Zug
+  HAND: 3250, END: 4150, hold: null,
   run(done) {
     if (reduce || App.cur !== 0) return done();
-    const cv = h(`<canvas class="splash" aria-hidden="true"></canvas>`); document.body.append(cv);
-    const cx = cv.getContext('2d'), dpr = Math.min(3, devicePixelRatio || 1);
-    const ein = bez(.2, .9, .25, 1), spring = (t) => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-6.5 * t) * Math.cos(9.5 * t);   // Feder: schnell rein, leicht nachfedern
-    const k = (t, from, dur) => Math.min(1, Math.max(0, (t - from) / dur)), mix = (a, b, f) => a + (b - a) * f;
+    const W = innerWidth, H = innerHeight;
+    const gcv = h(`<canvas class="splash" aria-hidden="true"></canvas>`);
+    const f = Math.min(1, 900 / W), BW = Math.max(2, Math.round(W * f)), BH = Math.max(2, Math.round(H * f));
+    gcv.width = BW; gcv.height = BH;
+    const gl = gcv.getContext('webgl2', { alpha: false, antialias: false, premultipliedAlpha: false });
+    const G = gl && this.glas(gl, BW, BH);
+    if (!G) return done();
     const th = Themes.p;
-    const rgba = (c) => { if (!c || c === 'transparent') return [0, 0, 0, 0]; if (c.startsWith('#')) { const n = parseInt(c.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]; }
-      const m = c.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m[3] ?? 1]; };
-    const BG = rgba(th.bg), TX = rgba(th.text), col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-    /* dunkles Glas: auf hellem Grund Textfarbe, sonst Grundfarbe stark abgedunkelt */
-    const CARD = th.light ? col(TX, .42) : `rgba(${Math.round(BG[0] * .3)},${Math.round(BG[1] * .3)},${Math.round(BG[2] * .3)},.5)`;
+    gcv.style.background = th.bg;
+    const cv = h(`<canvas class="splash" aria-hidden="true"></canvas>`);
+    document.body.append(gcv, cv);
+    const cx = cv.getContext('2d'), dpr = Math.min(3, devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr;
+    const ein = bez(.2, .9, .25, 1), cl = (v) => Math.min(1, Math.max(0, v));
+    const spring = (t, w, z) => { if (t <= 0) return 0; const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)); };
+    const k = (t, from, dur) => cl((t - from) / dur), mix = (a, b, q) => a + (b - a) * q;
+    const rgba = (c) => { if (c.startsWith('#')) { const n = parseInt(c.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; } return c.match(/[\d.]+/g).map(Number); };
+    const TX = rgba(th.text), col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
     const font = getComputedStyle(document.body).fontFamily, word = 'Fahrt frei';
     cx.font = `800 30px ${font}`; cx.letterSpacing = '-.6px';
     const adv = [...word].map((ch, i) => cx.measureText(word.slice(0, i + 1)).width - cx.measureText(word.slice(0, i)).width);
     const ww = adv.reduce((a, b) => a + b, 0);
-    let W, H, s, cs, CX, CY, orbs, frost, shadow, pad;
-    const P = (x, y) => [CX + (x - 54) * cs, CY + (y - 54) * cs];
-    /* „F“ wie das Symbol M10 (prototype/icon-auswahl.html, gewählt 11.12.2026) – wie Splash.kt: Stamm, Bogen oben, Abzweig
-       tangential über eine Weiche. Wege als Punktfolgen im Symbol-Raster (F um 60/63), auf das Stellpult (Mitte 54) gesetzt. */
-    const FP = (x, y) => P(54 + (x - 60) * .95, 54 + (y - 63) * .95);
-    const way = (a, b, c3, d) => { const pts = [[40, 90], a]; for (let i = 1; i <= 16; i++) { const u = i / 16, v = 1 - u; pts.push([v * v * a[0] + 2 * u * v * b[0] + u * u * c3[0], v * v * a[1] + 2 * u * v * b[1] + u * u * c3[1]]); } pts.push(d);
-      const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, acc, L: acc[acc.length - 1] }; };
-    const W1 = way([40, 50], [40, 36], [54, 36], [82, 36]), W2 = way([40, 74], [40, 62], [52, 62], [66, 62]), STEM = 16;
-    /* Stück [a, b] (Länge im Symbol-Raster) eines Wegs als Pfad anlegen */
-    const part = (w, a, b) => { if (b <= a) return; cx.beginPath(); let started = false;
-      for (let i = 1; i < w.pts.length; i++) { const l0 = w.acc[i - 1], l1 = w.acc[i]; if (l1 < a || l0 > b) continue; const p0 = w.pts[i - 1], p1 = w.pts[i], s0 = Math.max(0, (a - l0) / (l1 - l0)), s1 = Math.min(1, (b - l0) / (l1 - l0));
-        if (!started) { cx.moveTo(...FP(p0[0] + (p1[0] - p0[0]) * s0, p0[1] + (p1[1] - p0[1]) * s0)); started = true; } cx.lineTo(...FP(p0[0] + (p1[0] - p0[0]) * s1, p0[1] + (p1[1] - p0[1]) * s1)); } cx.stroke(); };
-    const atW = (w, d) => { d = Math.max(0, Math.min(w.L, d)); let i = 1; while (i < w.acc.length - 1 && w.acc[i] < d) i++; const p0 = w.pts[i - 1], p1 = w.pts[i], f = (d - w.acc[i - 1]) / ((w.acc[i] - w.acc[i - 1]) || 1);
-      return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, Math.atan2(p1[1] - p0[1], p1[0] - p0[0])]; };
-    const inout = (x) => x < .5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
-    const canvas = (w, hh) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(hh)); return c; };
-    const size = () => {
-      W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
-      s = W / 390; cs = 156 / 74 * s; CX = W / 2; CY = H * .36;
-      /* Lichtkugeln in den Farben des Designs, einmal weich gemalt (1/4 Größe genügt) */
-      const q = 4; orbs = canvas(W / q, H / q); const o = orbs.getContext('2d'); o.scale(1 / q, 1 / q); o.fillStyle = th.bg; o.fillRect(0, 0, W, H);
-      const cols = [th.blob1, th.blob2, th.blob3], fall = [th.accent, th.acc2 || th.accBot || th.accent, th.accent], fb = th.light ? [.2, .16, .12] : [.26, .22, .16];
-      [[.1, .12, .55], [.95, .5, .6], [.85, .05, .35]].forEach(([px, py, pr], i) => {
-        let c = rgba(cols[i]), al;
-        if (c[3] < .02) { c = rgba(fall[i]); al = fb[i]; } else al = Math.min(.6, c[3] * (th.light ? 1.1 : 1.5));
-        const x = px * W, y = py * H, r = pr * W, soft = 130 * s, R = r + soft;
-        const g = o.createRadialGradient(x, y, 0, x, y, R);
-        [[0, 1], [Math.max(.01, (r - soft) / R), 1], [Math.max(.02, (r - soft * .4) / R), .82], [r / R, .5], [(r + soft * .5) / R, .18], [1, 0]].forEach(([p, f]) => g.addColorStop(p, col(c, al * f)));
-        o.fillStyle = g; o.beginPath(); o.arc(x, y, R, 0, 7); o.fill();
-      });
-      /* Milchglas: weiter auf 1/32 verkleinert, beim Zeichnen weich hochgezogen */
-      frost = canvas(W / 32, H / 32); frost.getContext('2d').drawImage(orbs, 0, 0, frost.width, frost.height);
-      /* Schatten unter dem Stellpult */
-      const cw = 74 * cs, cr = 22 * cs; pad = 60 * s;
-      const d = dpr, off = 10000;   // Schatten-Werte gelten in Bildpunkten (ohne Transformation) → direkt in Gerätepixeln malen
-      shadow = canvas((cw + 2 * pad) * d, (cw + 2 * pad) * d); const sc = shadow.getContext('2d');
-      sc.shadowColor = 'rgba(0,0,0,.35)'; sc.shadowBlur = 40 * s * d; sc.shadowOffsetY = 14 * s * d + off; sc.fillStyle = '#000';
-      sc.beginPath(); sc.roundRect(pad * d, pad * d - off, cw * d, cw * d, cr * d); sc.fill();   // Form außerhalb, nur der Schatten fällt ins Bild
-    };
-    size();
-    /* echter Titel bleibt unsichtbar, solange das Wortzeichen fliegt */
     const title = () => document.querySelector('.page.on .title');
     const hideTitle = (on) => { const t = title(); if (t) t.style.opacity = on ? '0' : ''; };
     hideTitle(true);
     const t0 = performance.now(); let handed = false, finished = false, raf = 0;
-    /* Fahrweg von c bis p (Anteile) im Farbverlauf, Leuchten als breite durchscheinende Striche (kein Weichzeichner) */
-    const lit = (w, c, p, a) => {
-      if (p <= c || a <= 0) return; const fs = .95 * cs, base = cx.globalAlpha, [gx0, gy0] = FP(40, 90), [gx1, gy1] = FP(80, 36);
-      const g = cx.createLinearGradient(gx0, gy0, gx1, gy1); g.addColorStop(0, '#ffb27a'); g.addColorStop(.55, '#ff79a8'); g.addColorStop(1, '#c39bff'); cx.strokeStyle = g;
-      [[.12, 15], [.26, 10], [1, 6]].forEach(([al, lw]) => { cx.globalAlpha = base * a * al; cx.lineWidth = lw * fs; part(w, c * w.L, p * w.L); });
-      cx.globalAlpha = base;
-    };
-    /* Lichtzug: Kapsel mit Leuchten, folgt dem Weg */
-    const train = (w, d, a) => {
-      if (a <= 0) return; const fs = .95 * cs, [x, y, an] = atW(w, d), base = cx.globalAlpha; cx.save(); cx.translate(...FP(x, y)); cx.rotate(an); cx.fillStyle = '#fff';
-      [[.22, 6.6, 3.8], [.45, 5.4, 2.9], [1, 4.4, 2.2]].forEach(([al, hw, hh]) => { cx.globalAlpha = base * a * al; cx.beginPath(); cx.roundRect(-hw * fs, -hh * fs, 2 * hw * fs, 2 * hh * fs, hh * fs); cx.fill(); });
-      cx.restore(); cx.globalAlpha = base;
-    };
     const finish = () => {
       if (finished) return; finished = true; cancelAnimationFrame(raf);
-      if (!handed) handOver(); hideTitle(false); cv.remove(); removeEventListener('resize', size); done();
+      if (!handed) handOver(); hideTitle(false); gcv.remove(); cv.remove(); G.free(); done();
     };
-    const handOver = () => { handed = true; if (App.cur === 0) { render(0); hideTitle(true); } };
+    const handOver = () => { handed = true; gcv.style.background = 'transparent'; if (App.cur === 0) { render(0); hideTitle(true); } };
+    const glyph = Math.min(W, 430) * 150 / 360, CY = H * .38;   // auf Tablet/Rechner nicht riesig
     const frame = (now) => {
-      const t = this.hold != null ? this.hold : now - t0; if (t >= this.T && !handed) handOver();   // hold: Bild anhalten (nur zum Prüfen)
-      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); cx.globalAlpha = 1;
-      /* Abdeckung: Grundfarbe + Lichtkugeln (treiben ganz leicht, nur verschoben), blendet am Ende aus */
-      const cover = 1 - ein(k(t, this.T, 600));
-      if (cover > 0) {
-        cx.fillStyle = col(BG, cover); cx.fillRect(0, 0, W, H);
-        const la = ein(k(t, 0, 500)), dr = 10 * s * Math.sin(t / 900);
-        if (la > 0) { cx.globalAlpha = cover * la; cx.drawImage(orbs, dr - 16 * s, -dr * .6 - 16 * s, W + 32 * s, H + 32 * s);   /* Überstand: kein wandernder Streifen am Rand (11.12.2026) */ cx.globalAlpha = 1; }
-      }
-      /* Stellpult: schwebt mit Feder herein, zieht sich am Ende zurück */
-      const out = ein(k(t, this.T, 650)), cin = spring(k(t, 80, 900)), ca = ein(k(t, 80, 380)) * (1 - out);
-      if (ca > .004) {
-        cx.save(); const sc = (.72 + .28 * cin) * (1 - .14 * out); cx.translate(CX, CY - 36 * s * out); cx.scale(sc, sc); cx.translate(-CX, -CY);
-        const cx0 = CX - 37 * cs, cy0 = CY - 37 * cs, cw = 74 * cs, cr = 22 * cs;
-        cx.globalAlpha = ca; cx.drawImage(shadow, cx0 - pad, cy0 - pad, cw + 2 * pad, cw + 2 * pad);
-        cx.beginPath(); cx.roundRect(cx0, cy0, cw, cw, cr); cx.fillStyle = CARD; cx.fill();
-        cx.save(); cx.clip(); cx.imageSmoothingEnabled = true; cx.globalAlpha = ca * .55; cx.drawImage(frost, -20 * s, -20 * s, W + 40 * s, H + 40 * s); cx.globalAlpha = ca;
-        const sh = cx.createLinearGradient(0, cy0, 0, cy0 + cw); sh.addColorStop(0, 'rgba(255,255,255,.26)'); sh.addColorStop(.42, 'rgba(255,255,255,.03)'); sh.addColorStop(1, 'rgba(255,255,255,.1)');
-        cx.fillStyle = sh; cx.fillRect(cx0, cy0, cw, cw); cx.restore();
-        const rim = cx.createLinearGradient(cx0, cy0, cx0 + cw, cy0 + cw); rim.addColorStop(0, 'rgba(255,255,255,.95)'); rim.addColorStop(.35, 'rgba(255,255,255,.18)'); rim.addColorStop(.7, 'rgba(255,255,255,.12)'); rim.addColorStop(1, 'rgba(255,255,255,.6)');
-        cx.beginPath(); cx.roundRect(cx0 + .7 * s, cy0 + .7 * s, cw - 1.4 * s, cw - 1.4 * s, cr); cx.lineWidth = 1.6 * s; cx.strokeStyle = rim; cx.stroke();
-        /* Gleise (schwach) mit Lücke an der Weiche: auf gerade fehlt der Anfang des Abzweigs, umgestellt das Stück Stamm darüber */
-        cx.lineCap = 'round'; cx.lineJoin = 'round';
-        const tr = ein(k(t, 200, 420)), sw = ein(k(t, 1360, 380)), fs = .95 * cs;
-        if (tr > 0) { cx.globalAlpha = ca * tr * .2; cx.strokeStyle = cx.fillStyle = '#fff'; cx.lineWidth = 6 * fs; cx.lineCap = 'butt';   // gerade Enden: an der Weiche kein heller Doppelpunkt
-          part(W1, 0, STEM); part(W1, STEM + 3.5 * sw, W1.L); part(W2, STEM + 3.5 * (1 - sw), W2.L); cx.lineCap = 'round';
-          [[[40, 90], 0], [[82, 36], -Math.PI / 2], [[66, 62], -Math.PI / 2]].forEach(([[x, y], a0]) => { cx.beginPath(); cx.arc(...FP(x, y), 3 * fs, a0, a0 + Math.PI); cx.fill(); });
-          cx.globalAlpha = ca; }
-        /* 1. Fahrweg gerade hoch, Lichtzug fährt durch, dahinter löst sich der Fahrweg auf */
-        const q1 = inout(k(t, 700, 620)), c1 = t >= 700 ? Math.max(0, q1 - .08) : 0;
-        lit(W1, c1, ein(k(t, 380, 520)), 1 - ein(k(t, 1300, 160)));
-        if (t >= 700 && t < 1420) train(W1, q1 * W1.L, 1 - Math.max(0, Math.min(1, (q1 - .9) / .1)));
-        /* 2. Weiche um, Fahrweg in den Abzweig, zweiter Zug fährt hinein und hält */
-        lit(W2, 0, ein(k(t, 1760, 380)), 1);
-        if (t >= 2000) train(W2, ein(k(t, 2000, 600)) * (W2.L - 7), 1);
-        cx.restore(); cx.globalAlpha = 1;
-      }
+      const t = this.hold != null ? this.hold : now - t0; const ts = t / 1000 - .15;
+      if (t >= this.HAND && !handed) handOver();
+      G.frame(ts, th.light);
+      gcv.style.opacity = 1 - ein(k(t, this.HAND, 650));
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
       /* „2ELO INTERACTIVE“ unten */
-      const ba = k(t, 900, 600) * (1 - k(t, this.T, 300));
-      if (ba > 0) { cx.font = `600 11.5px ${font}`; cx.letterSpacing = '1.6px'; cx.textAlign = 'center'; cx.fillStyle = col(TX, .4 * ba);
+      const ba = .9 * k(ts, 1.2, .6) * (1 - k(t, this.HAND, 300));
+      if (ba > 0) { cx.font = `600 11.5px ${font}`; cx.letterSpacing = '1.6px'; cx.textAlign = 'center'; cx.fillStyle = col(TX, .45 * ba);
         const sab = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab')) || 0; cx.fillText('2ELO INTERACTIVE', W / 2, H - sab - 46); cx.letterSpacing = '0px'; }
-      /* Wortzeichen: Buchstaben steigen gestaffelt unter dem Stellpult auf, dann Flug auf den Titel der Startseite */
-      const big = 1.35; cx.font = `800 30px ${font}`; cx.textAlign = 'left'; cx.letterSpacing = '-.6px';
-      const bx0 = W / 2 - ww * big / 2, by0 = CY + 37 * cs + 70 * s; let bx1 = bx0, by1 = by0, sc1 = big;
-      const tt = t >= this.T && title();
+      /* Wortzeichen: Buchstaben steigen gestaffelt unter dem Glas auf, dann Flug auf den Titel der Startseite */
+      const big = 1.3; cx.font = `800 30px ${font}`; cx.textAlign = 'left'; cx.letterSpacing = '-.6px';
+      const bx0 = W / 2 - ww * big / 2, by0 = CY + glyph * .5 + 64; let bx1 = bx0, by1 = by0, sc1 = big;
+      const tt = t >= this.HAND && title();
       if (tt) { const r = tt.getBoundingClientRect(), st = getComputedStyle(tt); sc1 = parseFloat(st.fontSize) / 30; bx1 = r.left + parseFloat(st.paddingLeft); by1 = r.top + parseFloat(st.paddingTop) + parseFloat(st.fontSize) * .93; }
-      const f = ein(k(t, this.T, 800)), sc = mix(big, sc1, f);
-      cx.save(); cx.translate(mix(bx0, bx1, f), mix(by0, by1, f)); cx.scale(sc, sc);
+      const q = ein(k(t, this.HAND, 800)), sc = mix(big, sc1, q);
+      cx.save(); cx.translate(mix(bx0, bx1, q), mix(by0, by1, q)); cx.scale(sc, sc);
       let x = 0;
-      for (let i = 0; i < word.length; i++) { const p = ein(k(t, 820 + 38 * i, 620)); if (p > 0) { cx.fillStyle = col(TX, p); cx.fillText(word[i], x, 22 * s * (1 - p) / sc); } x += adv[i]; }
+      for (let i = 0; i < word.length; i++) { const s = ts - 1.45 - .04 * i, p = ein(cl(s / .6)); if (p > 0) { cx.fillStyle = col(TX, p); cx.fillText(word[i], x, 18 * (1 - spring(s, 10, .6)) / sc); } x += adv[i]; }
       cx.restore();
       if (t >= this.END) finish(); else raf = requestAnimationFrame(frame);
     };
-    addEventListener('resize', size);
     cv.addEventListener('pointerdown', finish);   // Antippen überspringt
     raf = requestAnimationFrame(frame);
   },
+
+  /* Glas wie Splash.kt (Gl): Abstandsfeld des F, Grund mit Lichtkugeln, Zustand je Zeit */
+  glas(gl, W, H) {
+    try {
+      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
+      const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, SPLASH_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, SPLASH_FS));
+      gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p); gl.useProgram(p);
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      const tp = () => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
+      /* Abstandsfeld: r = Abstand zur Strichkante, g = Weglänge ab dem Fuß des Stamms */
+      const FN = 384, pts = [[150, 407], [150, 183]];
+      for (let i = 1; i <= 24; i++) { const q = i / 24, u = 1 - q; pts.push([u * u * 150 + 2 * u * q * 150 + q * q * 228, u * u * 183 + 2 * u * q * 105 + q * q * 105]); }
+      pts.push([376, 105]);
+      const S = []; let tot = 0;
+      for (let i = 0; i < pts.length - 1; i++) { const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], l = Math.hypot(dx, dy); S.push([pts[i][0], pts[i][1], dx, dy, 1 / Math.max(l * l, 1e-9), tot, l]); tot += l; }
+      const fd = new Float32Array(FN * FN * 2), kk = 512 / FN;
+      for (let j = 0; j < FN; j++) { const y = (j + .5) * kk; for (let i = 0; i < FN; i++) { const x = (i + .5) * kk; let m = 1e9, pm = 0;
+        for (const s of S) { let t = ((x - s[0]) * s[2] + (y - s[1]) * s[3]) * s[4]; t = Math.min(Math.max(t, 0), 1); const ex = x - s[0] - s[2] * t, ey = y - s[1] - s[3] * t, d = ex * ex + ey * ey; if (d < m) { m = d; pm = s[5] + s[6] * t; } }
+        fd[(j * FN + i) * 2] = Math.min(Math.sqrt(m) - 26, 160); fd[(j * FN + i) * 2 + 1] = pm; } }
+      const tx = [gl.createTexture(), gl.createTexture()];
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx[0]); tp(); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, FN, FN, 0, gl.RG, gl.FLOAT, fd);
+      /* Grund wie bisher: Farbe des Designs + drei weiche Lichtkugeln (Viertelgröße) */
+      const th = Themes.p, q = 4, ob = document.createElement('canvas'); ob.width = Math.max(1, Math.round(W / q)); ob.height = Math.max(1, Math.round(H / q));
+      const o = ob.getContext('2d'); o.scale(1 / q, 1 / q); o.fillStyle = th.bg; o.fillRect(0, 0, W, H);
+      const rgba = (c) => { if (!c || c === 'transparent') return [0, 0, 0, 0]; if (c.startsWith('#')) { const n = parseInt(c.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]; } const m = c.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m[3] ?? 1]; };
+      const cols = [th.blob1, th.blob2, th.blob3], fall = [th.accent, th.acc2 || th.accBot || th.accent, th.accent], fb = th.light ? [.2, .16, .12] : [.26, .22, .16], sc = W / 390;
+      [[.1, .12, .55], [.95, .5, .6], [.85, .05, .35]].forEach(([px, py, pr], i) => {
+        let c = rgba(cols[i]), al; if (c[3] < .02) { c = rgba(fall[i]); al = fb[i]; } else al = Math.min(.6, c[3] * (th.light ? 1.1 : 1.5));
+        const x = px * W, y = py * H, r = pr * W, soft = 130 * sc, R = r + soft, g = o.createRadialGradient(x, y, 0, x, y, R);
+        [[0, 1], [Math.max(.01, (r - soft) / R), 1], [Math.max(.02, (r - soft * .4) / R), .82], [r / R, .5], [(r + soft * .5) / R, .18], [1, 0]].forEach(([pp, ff]) => g.addColorStop(pp, `rgba(${c[0]},${c[1]},${c[2]},${al * ff})`));
+        o.fillStyle = g; o.beginPath(); o.arc(x, y, R, 0, 7); o.fill();
+      });
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tx[1]); tp(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ob);
+      const U = {}; for (const n of ['uSdf', 'uBase', 'uRes', 'uCtr', 'uL', 'uPPU', 'uDark', 'uSweep', 'uDisp', 'uDraw', 'uRun', 'uGlint', 'uLamp', 'uTileC', 'uA', 'uStep', 'uLW', 'uLA', 'uC1', 'uC2', 'uDisk', 'uLC']) U[n] = gl.getUniformLocation(p, n);
+      gl.uniform1i(U.uSdf, 0); gl.uniform1i(U.uBase, 1); gl.viewport(0, 0, W, H);
+      if (gl.getError() !== gl.NO_ERROR) return null;
+      const cl = (v) => Math.min(1, Math.max(0, v)), ein = (v) => 1 - Math.pow(1 - cl(v), 3.2), inout = (v) => { const x = cl(v); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+      const spring = (t, w, z) => { if (t <= 0) return 0; const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)); };
+      const LENS = [262, 262, 50], MID = [263, 256], EXT = 353, HAND = 3.25, k = W / innerWidth;
+      return {
+        frame(t, light) {
+          const dark = !light;
+          const draw = t < .25 ? -60 : -30 + (tot + 90) * inout((t - .25) / .95), scl = .9 + .1 * spring(t - .25 - .95 * .6, 9, .5), lr = LENS[2] * spring(t - 1.05, 11, .5);
+          const run = -60 + (tot + 160) * inout((t - 1.3) / .9), glint = t > 1.25 && t < 2.3 ? .7 : 0, ks = (t - 1.75) / 1.3;
+          const sweep = -1.7 + inout(ks) * 3.9, disp = .22 + .55 * Math.sin(Math.PI * cl(ks)), lamp = inout((t - 2.25) / .5), out = ein((t - HAND) / .65);
+          const ppu0 = Math.min(W, 430 * k) * 150 / 360 / EXT, ppu = ppu0 * scl * (1 - .12 * out), cyTop = H * .38 - 34 * k * out;
+          const cxx = W / 2 - (MID[0] - 256) * ppu0, cyy = cyTop - (MID[1] - 256) * ppu0;
+          gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uCtr, cxx, H - cyy); gl.uniform2f(U.uL, -.6, -.8);
+          gl.uniform1f(U.uPPU, ppu); gl.uniform1f(U.uDark, dark ? 1 : 0); gl.uniform1f(U.uSweep, sweep); gl.uniform1f(U.uDisp, disp);
+          gl.uniform1f(U.uDraw, draw); gl.uniform1f(U.uRun, run); gl.uniform1f(U.uGlint, glint); gl.uniform1f(U.uLamp, lamp); gl.uniform1f(U.uTileC, dark ? .3 : -.4);
+          gl.uniform1f(U.uA, cl((t + .15) / 1.6)); gl.uniform1f(U.uStep, Math.max(W, H) / 26); gl.uniform1f(U.uLW, Math.max(1.5, Math.max(W, H) / 900));
+          gl.uniform1f(U.uLA, dark ? .195 : .155);
+          gl.uniform3f(U.uLC, ...(dark ? [190, 140, 240] : [120, 70, 190]).map((v) => v / 255));
+          gl.uniform3f(U.uC1, ...(dark ? [255, 158, 110] : [224, 106, 60]).map((v) => v / 255));
+          gl.uniform3f(U.uC2, ...(dark ? [178, 122, 230] : [139, 79, 208]).map((v) => v / 255));
+          gl.uniform3f(U.uDisk, LENS[0], LENS[1], lr < 1 ? 0 : lr);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        },
+        free() { try { gl.deleteTexture(tx[0]); gl.deleteTexture(tx[1]); gl.deleteBuffer(b); gl.deleteProgram(p); const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); } catch (e) {} },
+      };
+    } catch (e) { return null; }
+  },
 };
+const SPLASH_VS = `#version 300 es
+in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
+/* Glas-Shader – genau wie in Splash.kt (FS) */
+const SPLASH_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSdf,uBase;
+uniform vec2 uRes,uCtr,uL;
+uniform float uPPU,uDark,uSweep,uDisp,uDraw,uRun,uGlint,uLamp,uTileC,uA,uStep,uLW,uLA;
+uniform vec3 uC1,uC2,uDisk,uLC;
+out vec4 o;
+float gB=23.;
+vec2 fld(vec2 p){vec2 uv=p/512.;vec2 v=texture(uSdf,uv).rg;vec2 q=abs(uv-.5)-.5;if(max(q.x,q.y)>0.)v.x=max(v.x,160.);return v;}
+float glyphSD(vec2 p){vec2 v=fld(p);float ov=v.y-uDraw;float d=v.x;if(ov>0.){float hw=26.;d=sqrt(max(d+hw,0.)*max(d+hw,0.)+ov*ov)-hw;}return d;}
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+float shapeSD(vec2 p){float d=glyphSD(p);if(uDisk.z>.5)d=smin(d,length(p-uDisk.xy)-uDisk.z,6.);return d;}
+float hgt(float sd){float e=clamp(-sd/gB,0.,1.);return sqrt(1.-(1.-e)*(1.-e));}
+vec3 tintAt(vec2 p){float k=clamp(dot(p-vec2(120.,130.),vec2(.62,.78))/360.,0.,1.);return mix(uC1,uC2,k);}
+float envL(vec2 r){float a=dot(r,uL),b=dot(r,vec2(-uL.y,uL.x));
+ float key=smoothstep(.30,.55,a)*smoothstep(.98,.55,abs(b));
+ float strip=smoothstep(.50,.62,-a)*smoothstep(.92,.74,-a)*smoothstep(.9,.4,abs(b));
+ return key+strip*.7;}
+float band(vec2 q,float w){float x=(dot(q,normalize(vec2(1.,.75)))-uSweep)/w;return exp(-x*x);}
+float eo5(float v){return 1.-pow(1.-v,5.);}
+// Streifen wie bei den Firmenbildern: schräg, kommen der Reihe nach von links und laufen weich aus
+float lines(vec2 uv){
+ float W=uRes.x,H=uRes.y;vec2 P=vec2(uv.x,1.-uv.y)*uRes;
+ float s=P.x-(H-P.y)*.6;float j=(s+H)/uStep;float N=ceil((W+2.*H)/uStep);float a=0.;
+ for(int k=-2;k<=3;k++){float jn=floor(j)+float(k);if(jn<0.||jn>N)continue;float u=jn/max(N-1.,1.);
+  float qa=clamp((uA-u*.5)/.5,0.,1.);if(qa<=0.)continue;
+  float x=-H+jn*uStep-(1.-eo5(qa))*uStep*2.2;
+  float al=1.-pow(1.-clamp(qa*1.25,0.,1.),3.);
+  a=max(a,al*smoothstep(uLW*.5+.8,uLW*.5-.8,abs(s-x)*.857));}
+ return a;}
+vec3 bgAt(vec2 uv,float m){vec3 b=texture(uBase,vec2(uv.x,1.-uv.y)).rgb;return mix(b,uLC,clamp(lines(uv)*uLA*m,0.,1.));}
+void main(){
+ vec2 fc=gl_FragCoord.xy;vec2 uv=fc/uRes;
+ vec2 p=(fc-uCtr)/uPPU*vec2(1.,-1.)+256.;
+ float dLens=uDisk.z>.5?length(p-uDisk.xy)-uDisk.z:1e3;
+ if(dLens<8.)gB=mix(23.,uDisk.z*.92,smoothstep(8.,-6.,dLens));
+ float sd=shapeSD(p);
+ vec3 bg=bgAt(uv,1.);
+ const vec3 GRN=vec3(.27,.93,.56);
+ if(uLamp>0.&&uDisk.z>.5){float dl=length(p-uDisk.xy);bg=mix(bg,uDark>.5?bg+GRN*.55:mix(bg,GRN*.9,.45),uLamp*.5*exp(-pow(max(dl-uDisk.z,0.)/42.,2.)));}
+ vec2 so=-uL*12.+vec2(0.,10.);
+ float sh=1.-smoothstep(-16.,8.,shapeSD(p-so));
+ vec3 tAt=tintAt(p);
+ bg*=1.-sh*(uDark>.5?.30:.10);
+ bg=mix(bg,bg*mix(vec3(1.),tAt,.55),sh*(uDark>.5?.0:.35));
+ float sc=shapeSD(p+uL*26.-vec2(0.,6.));
+ float ring=exp(-pow((sc+7.)/7.,2.)),fill=1.-smoothstep(-22.,2.,sc);
+ vec3 ct=min(tintAt(p+uL*26.)*1.25+.18,1.);
+ float amt=ring*.22+fill*.16;
+ bg=uDark>.5?bg+ct*amt*.32:mix(bg,ct,amt*.42);
+ float cov=smoothstep(.8,-.8,sd*uPPU);
+ if(cov<=0.){o=vec4(bg,1.);return;}
+ float e=.7,Hs=10.;
+ vec2 g=vec2(hgt(shapeSD(p+vec2(e,0.)))-hgt(shapeSD(p-vec2(e,0.))),hgt(shapeSD(p+vec2(0.,e)))-hgt(shapeSD(p-vec2(0.,e))))/(2.*e)*Hs;
+ float sl=length(g);vec3 n=normalize(vec3(-g,1.));
+ vec2 dir=sl>1e-4?-g/sl:vec2(0.);
+ float h=hgt(sd);
+ float s=1.-clamp(-sd/gB,0.,1.);
+ vec2 o0=-dir*gB*(.18*s+1.25*s*s*s*s);
+ vec2 ou=vec2(o0.x,-o0.y)*uPPU/uRes;
+ float dd=(.10+uDisp*.35)*1.1;
+ vec3 rf=vec3(bgAt(uv+ou*(1.-dd),1.15).r,bgAt(uv+ou,1.15).g,bgAt(uv+ou*(1.+dd),1.15).b);
+ vec3 col;
+ if(uDark<.5){vec3 lt=mix(vec3(1.),tAt,.42+.40*(1.-h)*(1.-h));col=rf*lt*1.02;}
+ else{float edge=(1.-h)*(1.-h);col=rf*mix(vec3(1.),tAt*1.6,.55)+tAt*(.12+.62*edge);}
+ vec2 fv=fld(p);float dlt=uRun-fv.y;float gz=(exp(-pow(dlt/22.,2.))+.45*exp(-pow((dlt-40.)/46.,2.))*step(0.,dlt))*uGlint;
+ col+=vec3(1.,.95,.88)*gz*(.55+.45*h)*(uDark>.5?.9:.75);
+ if(uDisk.z>.5){float dl=length(p-uDisk.xy)/uDisk.z;float li=uLamp*smoothstep(1.02,.2,dl);
+  col=mix(col,GRN*(.85+.35*h),li*.78);col+=vec3(.75,1.,.85)*uLamp*pow(max(1.-dl,0.),3.)*.35;}
+ if(uTileC>0.)col=mix(col,vec3(1.,.985,.975),uTileC*(.35+.45*h));
+ if(uTileC<0.)col=mix(col,col*tAt*1.35,-uTileC*(.6+.4*h));
+ float topY=clamp((p.y-90.)/330.,0.,1.);
+ col+=vec3(1.)*(1.-topY)*.06*(.4+.6*h);
+ float rim=smoothstep(.15,2.2,sl);
+ vec2 pl=vec2(-uL.y,uL.x);
+ float tl=max(dot(dir,uL),0.),br=max(dot(dir,-uL),0.)*.7;
+ float ee=clamp(-sd/gB,0.,1.);
+ vec3 spec=vec3(exp(-pow((ee-.10)/.13,2.)),exp(-pow((ee-.28)/.14,2.)),exp(-pow((ee-.46)/.15,2.)));
+ float side=.15+.85*max(dot(dir,pl),0.)+.5*max(dot(dir,-pl),0.);
+ float dk=exp(-pow((ee-.55)/.22,2.))*rim;
+ col*=1.-dk*(uDark>.5?.38:.40)*(.55+.45*max(dot(dir,-pl),0.));
+ col+=spec*side*(.55+uDisp*1.2)*(uDark>.5?.9:1.15)*rim;
+ col+=vec3(1.)*rim*(tl+br)*(uDark>.5?.42:.55);
+ vec2 r=2.*n.z*n.xy;float F=smoothstep(.05,1.6,sl)*.85;
+ vec3 env=vec3(envL(r*(1.-uDisp*.35)),envL(r),envL(r*(1.+uDisp*.35)));
+ vec3 envC=mix(uDark>.5?vec3(.05,.04,.09):vec3(.16,.13,.22),vec3(1.,.98,.96),env);
+ col=mix(col,envC,F*(uDark>.5?.55:.72));
+ float gl=pow(max(dot(n,normalize(vec3(uL,.55))),0.),22.);
+ col+=vec3(1.,.98,.95)*gl*(uDark>.5?.85:.75);
+ float ln=exp(-pow((ee-.05)/.045,2.));
+ col=mix(col,vec3(1.),clamp(ln*(.25+.75*tl+.45*br),0.,1.)*(uDark>.5?.75:.9));
+ vec2 qs=(p-256.)/260.;vec2 nb=n.xy*.35;
+ vec3 sw=vec3(band(qs+nb*(1.-uDisp*1.5),.16),band(qs+nb,.16),band(qs+nb*(1.+uDisp*1.5),.16));
+ col+=sw*(.32+.75*rim)*(uDark>.5?.8:.7);
+ o=vec4(mix(bg,clamp(col,0.,1.),cov),1.);
+}`;
 /* Kubische Bézier-Kurve wie PathInterpolator */
 function bez(x1, y1, x2, y2) {
   const X = (t) => 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3, Y = (t) => 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3;
