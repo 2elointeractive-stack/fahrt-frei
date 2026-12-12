@@ -1,10 +1,10 @@
 {
-    "name":  "0.26.1",
-    "code":  36,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.26.1/Fahrt-frei_0.26.1.apk",
+    "name":  "0.26.2",
+    "code":  37,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.26.2/Fahrt-frei_0.26.2.apk",
     "notes":  [
-                  "Chat: Zeit der letzten Nachricht als Uhrzeit, Gestern, Wochentag oder Datum",
-                  "Bildschirmleser: Tabs unten werden mit Namen vorgelesen",
-                  "Gedrückt halten: kein eckiges Kästchen mehr hinter dem Menü"
+                  "Startanimation: Licht und Grün kommen seitlich in die Signallinse, Streifen fließen einzeln herein",
+                  "Glas und Streifen der Startanimation in den Farben des Designs, bei Hell klares Glas",
+                  "Chat-Tab öffnet nach dem Start ohne Ruckeln"
               ]
 }

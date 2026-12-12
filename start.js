@@ -103,12 +103,20 @@ const Splash = {
         o.fillStyle = g; o.beginPath(); o.arc(x, y, R, 0, 7); o.fill();
       });
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tx[1]); tp(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ob);
-      const U = {}; for (const n of ['uSdf', 'uBase', 'uRes', 'uCtr', 'uL', 'uPPU', 'uDark', 'uSweep', 'uDisp', 'uDraw', 'uRun', 'uGlint', 'uLamp', 'uTileC', 'uA', 'uStep', 'uLW', 'uLA', 'uC1', 'uC2', 'uDisk', 'uLC']) U[n] = gl.getUniformLocation(p, n);
+      const U = {}; for (const n of ['uSdf', 'uBase', 'uRes', 'uCtr', 'uL', 'uPPU', 'uDark', 'uSweep', 'uDisp', 'uDraw', 'uRun', 'uGlint', 'uLamp', 'uTileC', 'uA', 'uStep', 'uLW', 'uLA', 'uC1', 'uC2', 'uDisk', 'uLC', 'uClr']) U[n] = gl.getUniformLocation(p, n);
       gl.uniform1i(U.uSdf, 0); gl.uniform1i(U.uBase, 1); gl.viewport(0, 0, W, H);
       if (gl.getError() !== gl.NO_ERROR) return null;
       const cl = (v) => Math.min(1, Math.max(0, v)), ein = (v) => 1 - Math.pow(1 - cl(v), 3.2), inout = (v) => { const x = cl(v); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
       const spring = (t, w, z) => { if (t <= 0) return 0; const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)); };
       const LENS = [262, 262, 50], MID = [263, 256], EXT = 353, HAND = 3.25, k = W / innerWidth;
+      /* Glas- und Streifenfarben je Design (12.12.2026, wie Splash.kt COLS); Dämmerung wie bisher, Hell = klares Glas */
+      const COLS = (() => {
+        const f = (c) => rgba(c).slice(0, 3).map((v) => v / 255), mx = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+        if (th.id === 'dusk') return { c1: [1, 158 / 255, 110 / 255], c2: [178 / 255, 122 / 255, 230 / 255], lc: [190 / 255, 140 / 255, 240 / 255], la: .195 };
+        const a = f(th.accent), b = f({ light: '#8b5cf6', dark: '#b49bff' }[th.id] || th.acc2 || th.accBot || th.accent);
+        const c1 = Math.min(...a) > 225 / 255 ? mx(a, b, .45) : a;
+        return th.light ? { c1, c2: b, lc: mx(b, [0, 0, 0], .25), la: .16 } : { c1, c2: b, lc: mx(b, [1, 1, 1], .35), la: .2 };
+      })();
       return {
         frame(t, light) {
           const dark = !light;
@@ -120,11 +128,9 @@ const Splash = {
           gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uCtr, cxx, H - cyy); gl.uniform2f(U.uL, -.6, -.8);
           gl.uniform1f(U.uPPU, ppu); gl.uniform1f(U.uDark, dark ? 1 : 0); gl.uniform1f(U.uSweep, sweep); gl.uniform1f(U.uDisp, disp);
           gl.uniform1f(U.uDraw, draw); gl.uniform1f(U.uRun, run); gl.uniform1f(U.uGlint, glint); gl.uniform1f(U.uLamp, lamp); gl.uniform1f(U.uTileC, dark ? .3 : -.4);
-          gl.uniform1f(U.uA, cl((t + .15) / 1.6)); gl.uniform1f(U.uStep, Math.max(W, H) / 26); gl.uniform1f(U.uLW, Math.max(1.5, Math.max(W, H) / 900));
-          gl.uniform1f(U.uLA, dark ? .195 : .155);
-          gl.uniform3f(U.uLC, ...(dark ? [190, 140, 240] : [120, 70, 190]).map((v) => v / 255));
-          gl.uniform3f(U.uC1, ...(dark ? [255, 158, 110] : [224, 106, 60]).map((v) => v / 255));
-          gl.uniform3f(U.uC2, ...(dark ? [178, 122, 230] : [139, 79, 208]).map((v) => v / 255));
+          gl.uniform1f(U.uA, cl((t + .1) / 2.15)); gl.uniform1f(U.uStep, Math.max(W, H) / 26); gl.uniform1f(U.uLW, Math.max(1.5, Math.max(W, H) / 900));
+          gl.uniform1f(U.uLA, COLS.la); gl.uniform3f(U.uLC, ...COLS.lc); gl.uniform3f(U.uC1, ...COLS.c1); gl.uniform3f(U.uC2, ...COLS.c2);
+          gl.uniform1f(U.uClr, th.id === 'light' ? 1 : 0);
           gl.uniform3f(U.uDisk, LENS[0], LENS[1], lr < 1 ? 0 : lr);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         },
@@ -140,7 +146,7 @@ const SPLASH_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uSdf,uBase;
 uniform vec2 uRes,uCtr,uL;
-uniform float uPPU,uDark,uSweep,uDisp,uDraw,uRun,uGlint,uLamp,uTileC,uA,uStep,uLW,uLA;
+uniform float uPPU,uDark,uSweep,uDisp,uDraw,uRun,uGlint,uLamp,uTileC,uA,uStep,uLW,uLA,uClr;
 uniform vec3 uC1,uC2,uDisk,uLC;
 out vec4 o;
 float gB=23.;
@@ -155,15 +161,17 @@ float envL(vec2 r){float a=dot(r,uL),b=dot(r,vec2(-uL.y,uL.x));
  float strip=smoothstep(.50,.62,-a)*smoothstep(.92,.74,-a)*smoothstep(.9,.4,abs(b));
  return key+strip*.7;}
 float band(vec2 q,float w){float x=(dot(q,normalize(vec2(1.,.75)))-uSweep)/w;return exp(-x*x);}
-float eo5(float v){return 1.-pow(1.-v,5.);}
-// Streifen wie bei den Firmenbildern: schräg, kommen der Reihe nach von links und laufen weich aus
+float eo3(float v){return 1.-pow(1.-v,3.);}
+// Streifen wie beim Logo: schräg, fließen der Reihe nach von links herein, gleiten weich an ihren Platz und
+// leuchten beim Ankommen kurz auf (sonst sah man das Hereinfließen kaum – Wunsch 12.12.2026, prototype/startanimation-neu.html)
 float lines(vec2 uv){
  float W=uRes.x,H=uRes.y;vec2 P=vec2(uv.x,1.-uv.y)*uRes;
  float s=P.x-(H-P.y)*.6;float j=(s+H)/uStep;float N=ceil((W+2.*H)/uStep);float a=0.;
- for(int k=-2;k<=3;k++){float jn=floor(j)+float(k);if(jn<0.||jn>N)continue;float u=jn/max(N-1.,1.);
-  float qa=clamp((uA-u*.5)/.5,0.,1.);if(qa<=0.)continue;
-  float x=-H+jn*uStep-(1.-eo5(qa))*uStep*2.2;
+ for(int k=-2;k<=4;k++){float jn=floor(j)+float(k);if(jn<0.||jn>N)continue;float u=jn/max(N-1.,1.);
+  float qa=clamp((uA-u*.58)/.42,0.,1.);if(qa<=0.)continue;
+  float x=-H+jn*uStep-(1.-eo3(qa))*uStep*3.2;
   float al=1.-pow(1.-clamp(qa*1.25,0.,1.),3.);
+  al*=1.+1.6*pow(1.-qa,1.5)*smoothstep(0.,.12,qa);
   a=max(a,al*smoothstep(uLW*.5+.8,uLW*.5-.8,abs(s-x)*.857));}
  return a;}
 vec3 bgAt(vec2 uv,float m){vec3 b=texture(uBase,vec2(uv.x,1.-uv.y)).rgb;return mix(b,uLC,clamp(lines(uv)*uLA*m,0.,1.));}
@@ -175,15 +183,16 @@ void main(){
  float sd=shapeSD(p);
  vec3 bg=bgAt(uv,1.);
  const vec3 GRN=vec3(.27,.93,.56);
- if(uLamp>0.&&uDisk.z>.5){float dl=length(p-uDisk.xy);bg=mix(bg,uDark>.5?bg+GRN*.55:mix(bg,GRN*.9,.45),uLamp*.5*exp(-pow(max(dl-uDisk.z,0.)/42.,2.)));}
+ if(uLamp>0.&&uDisk.z>.5){float dl=length(p-uDisk.xy);bg=mix(bg,uDark>.5?bg+GRN*.55:mix(bg,GRN*.9,.45),uLamp*uLamp*.5*exp(-pow(max(dl-uDisk.z,0.)/42.,2.)));}
  vec2 so=-uL*12.+vec2(0.,10.);
  float sh=1.-smoothstep(-16.,8.,shapeSD(p-so));
  vec3 tAt=tintAt(p);
  bg*=1.-sh*(uDark>.5?.30:.10);
- bg=mix(bg,bg*mix(vec3(1.),tAt,.55),sh*(uDark>.5?.0:.35));
+ bg=mix(bg,bg*mix(vec3(1.),tAt,.55),sh*(uDark>.5?.0:.35)*(1.-uClr*.8));
  float sc=shapeSD(p+uL*26.-vec2(0.,6.));
  float ring=exp(-pow((sc+7.)/7.,2.)),fill=1.-smoothstep(-22.,2.,sc);
  vec3 ct=min(tintAt(p+uL*26.)*1.25+.18,1.);
+ ct=mix(ct,vec3(1.),uClr*.75);   // Klarglas (Hell): das Glas wirft helles, fast farbloses Licht
  float amt=ring*.22+fill*.16;
  bg=uDark>.5?bg+ct*amt*.32:mix(bg,ct,amt*.42);
  float cov=smoothstep(.8,-.8,sd*uPPU);
@@ -194,21 +203,37 @@ void main(){
  vec2 dir=sl>1e-4?-g/sl:vec2(0.);
  float h=hgt(sd);
  float s=1.-clamp(-sd/gB,0.,1.);
- vec2 o0=-dir*gB*(.18*s+1.25*s*s*s*s);
+ // Brechung über die ganze Wölbung (Glasstab/Linse), nicht nur am Rand; Klarglas wölbt den Hintergrund stärker
+ vec2 o0=-dir*gB*(1.6*s+1.8*s*s*s*s)*(1.+.45*uClr);
  vec2 ou=vec2(o0.x,-o0.y)*uPPU/uRes;
  float dd=(.10+uDisp*.35)*1.1;
- vec3 rf=vec3(bgAt(uv+ou*(1.-dd),1.15).r,bgAt(uv+ou,1.15).g,bgAt(uv+ou*(1.+dd),1.15).b);
+ float mL=uDark>.5?1.9:1.;   // dunkle Designs: gebrochene Streifen im Glas deutlicher (Glas bündelt das Licht)
+ vec3 rf=vec3(bgAt(uv+ou*(1.-dd),mL).r,bgAt(uv+ou,mL).g,bgAt(uv+ou*(1.+dd),mL).b);
  vec3 col;
- if(uDark<.5){vec3 lt=mix(vec3(1.),tAt,.42+.40*(1.-h)*(1.-h));col=rf*lt*1.02;}
- else{float edge=(1.-h)*(1.-h);col=rf*mix(vec3(1.),tAt*1.6,.55)+tAt*(.12+.62*edge);}
- vec2 fv=fld(p);float dlt=uRun-fv.y;float gz=(exp(-pow(dlt/22.,2.))+.45*exp(-pow((dlt-40.)/46.,2.))*step(0.,dlt))*uGlint;
+ if(uDark<.5){vec3 lt=mix(vec3(1.),tAt,(.42+.40*(1.-h)*(1.-h))*(1.-uClr*.9));col=rf*lt*(1.02-.02*uClr);}
+ // klareres Glas: der gebrochene Hintergrund scheint durch, die Farbe sitzt vor allem am Rand
+ else{float edge=(1.-h)*(1.-h);col=rf*mix(vec3(1.),tAt*1.5,.3)*1.08+tAt*(.04+.5*edge);}
+ vec2 fv=fld(p);float dlt=uRun-fv.y;
+ // Die Linse liegt nicht auf dem Weg: der Lichtzug springt auf ihrer Höhe vom Stamm seitlich hinein und läuft quer hindurch
+ // (vorher tauchte das Licht mitten im Kreis auf)
+ if(uDisk.z>.5){float inL=smoothstep(4.,-4.,dLens);dlt=mix(dlt,uRun-(145.+(p.x-176.)),inL);}
+ float gz=(exp(-pow(dlt/22.,2.))+.45*exp(-pow((dlt-40.)/46.,2.))*step(0.,dlt))*uGlint;
  col+=vec3(1.,.95,.88)*gz*(.55+.45*h)*(uDark>.5?.9:.75);
- if(uDisk.z>.5){float dl=length(p-uDisk.xy)/uDisk.z;float li=uLamp*smoothstep(1.02,.2,dl);
-  col=mix(col,GRN*(.85+.35*h),li*.78);col+=vec3(.75,1.,.85)*uLamp*pow(max(1.-dl,0.),3.)*.35;}
- if(uTileC>0.)col=mix(col,vec3(1.,.985,.975),uTileC*(.35+.45*h));
- if(uTileC<0.)col=mix(col,col*tAt*1.35,-uTileC*(.6+.4*h));
+ float liL=0.;
+ if(uDisk.z>.5){vec2 q=(p-uDisk.xy)/uDisk.z;float dl=length(q);
+  // Grün füllt die Linse weich von der Seite des Stamms her (Front vom Glas gebogen), gleichmäßig – kein heller Punkt in der Mitte
+  float xr=q.x-n.x*.9+.25*q.y*q.y;float front=-1.7+uLamp*3.5;
+  float li=smoothstep(front+.7,front-.7,xr)*step(.001,uLamp)*smoothstep(1.06,.62,dl);liL=li;
+  float shade=.86+.2*h+.08*dot(q,uL);
+  vec3 thru=(rf-vec3(dot(rf,vec3(.333))))*.9;
+  col=mix(col,GRN*shade*1.08+thru,li*.82);
+  col+=vec3(.55,1.,.75)*li*.1;
+  col+=vec3(.8,1.,.9)*li*exp(-dot(q-uL*.35,q-uL*.35)/.14)*.12;}
+ // Design-Färbung des Glases – die leuchtende Signallinse bleibt in jedem Design grün
+ if(uTileC>0.)col=mix(col,vec3(1.,.985,.975),uTileC*(.35+.45*h)*(1.-liL));
+ if(uTileC<0.)col=mix(col,col*tAt*1.35,-uTileC*(.6+.4*h)*(1.-liL)*(1.-uClr));
  float topY=clamp((p.y-90.)/330.,0.,1.);
- col+=vec3(1.)*(1.-topY)*.06*(.4+.6*h);
+ col+=vec3(1.)*(1.-topY)*.06*(.4+.6*h)*(1.-uClr);
  float rim=smoothstep(.15,2.2,sl);
  vec2 pl=vec2(-uL.y,uL.x);
  float tl=max(dot(dir,uL),0.),br=max(dot(dir,-uL),0.)*.7;
@@ -222,14 +247,14 @@ void main(){
  vec2 r=2.*n.z*n.xy;float F=smoothstep(.05,1.6,sl)*.85;
  vec3 env=vec3(envL(r*(1.-uDisp*.35)),envL(r),envL(r*(1.+uDisp*.35)));
  vec3 envC=mix(uDark>.5?vec3(.05,.04,.09):vec3(.16,.13,.22),vec3(1.,.98,.96),env);
- col=mix(col,envC,F*(uDark>.5?.55:.72));
+ col=mix(col,envC,F*(uDark>.5?.55:.72)*(1.-.85*uClr));   // Klarglas: Spiegelung nur an der Wölbung, Fläche bleibt durchsichtig
  float gl=pow(max(dot(n,normalize(vec3(uL,.55))),0.),22.);
  col+=vec3(1.,.98,.95)*gl*(uDark>.5?.85:.75);
  float ln=exp(-pow((ee-.05)/.045,2.));
  col=mix(col,vec3(1.),clamp(ln*(.25+.75*tl+.45*br),0.,1.)*(uDark>.5?.75:.9));
  vec2 qs=(p-256.)/260.;vec2 nb=n.xy*.35;
  vec3 sw=vec3(band(qs+nb*(1.-uDisp*1.5),.16),band(qs+nb,.16),band(qs+nb*(1.+uDisp*1.5),.16));
- col+=sw*(.32+.75*rim)*(uDark>.5?.8:.7);
+ col+=sw*(.32*(1.-.7*uClr)+.75*rim)*(uDark>.5?.8:.7);
  o=vec4(mix(bg,clamp(col,0.,1.),cov),1.);
 }`;
 /* Kubische Bézier-Kurve wie PathInterpolator */
