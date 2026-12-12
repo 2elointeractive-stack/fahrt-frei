@@ -3,14 +3,19 @@
    (blasser/heller), damit die Leiste immer vorn bleibt. body.q schaltet es ein. */
 
 /* ---------- Farben je Leiste: q1/q2 = die Farben der Leisten-Linse, qb = womit sie „verdünnt“ werden ---------- */
-body.q{--qb:var(--sheet);--q1:var(--accent);--q2:var(--accent);--qk:56%;--qon:var(--text)}
-html[data-theme=light] body.q{--qb:#ffffff;--qk:42%}
+/* 12.12.2026 „ein Tick mehr Farbe“ (Vorschau vorschau-knoepfe.html): 56 → 64 %, hell 42 → 52 % */
+body.q{--qb:var(--sheet);--q1:var(--accent);--q2:var(--accent);--qk:64%;--qon:var(--text)}
+html[data-theme=light] body.q{--qb:#ffffff;--qk:52%}
+/* dunkle Designs: weicher Schatten unter der hellen Knopfschrift, damit sie auf der kräftigeren Farbe lesbar bleibt (wie Ui.kt btn) */
+html:not([data-theme=light]):not([data-bar=vF]) body.q .btn:not(.ghost):not(.danger):not(.link){text-shadow:0 1px 2px rgba(0,0,0,.35)}
 html[data-bar=vD] body.q{--q2:color-mix(in srgb,var(--accent) 45%,#ff4fa0)}
 html[data-bar=vE] body.q{--q2:#7b5cff}
 html[data-bar=vG] body.q{--q2:color-mix(in srgb,var(--accent) 70%,#ffffff)}
 
 /* Umschalter: die CSS-Linse weicht der Gel-Linse (vorschau-glas.js) */
 body.q .seg .slens{opacity:0}
+/* nur eine Linse je Umschalter (glas.js setzt .q1): alte CSS-Linsen weg, sonst zwei Pillen übereinander (12.12.2026) */
+body.q .q1>.lens,body.q .q1>.slide,body.q .q1>.slens{opacity:0!important;box-shadow:none!important;background:none!important}
 body.q .seg>canvas.qgl{position:absolute;left:-16px;top:-16px;pointer-events:none;z-index:1}
 body.q .seg .sb.on{color:var(--text)}
 
@@ -29,8 +34,8 @@ body.q .glass::before,body.q .tinted::before{background:linear-gradient(135deg,c
 html[data-bar=vF] body.q .glass::before{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 55%,transparent),rgba(255,255,255,.04) 35%,rgba(255,255,255,.03) 65%,color-mix(in srgb,#ff3fd2 40%,transparent))}
 
 /* Chips: aktiver Chip wie eine kleine Linse, ruhiger als die Leiste */
-body.q .chip.on{color:var(--text);background:linear-gradient(135deg,color-mix(in srgb,var(--q1) 30%,transparent),color-mix(in srgb,var(--q2) 22%,transparent));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px color-mix(in srgb,var(--q1) 50%,transparent)}
+body.q .chip.on{color:var(--text);background:linear-gradient(135deg,color-mix(in srgb,var(--q1) 38%,transparent),color-mix(in srgb,var(--q2) 28%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px color-mix(in srgb,var(--q1) 60%,transparent)}
 html[data-bar=vF] body.q .chip.on{background:color-mix(in srgb,var(--accent) 8%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 60%,transparent)}
 
 /* ---------- Überall: Drücken = Licht blüht unter dem Finger, Kante leuchtet kurz ---------- */

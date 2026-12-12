@@ -37,10 +37,23 @@ const Signals = {
     f.addEventListener('input', () => { this.query = f.value.trim().toLowerCase(); this.fillList(); });
     col.append(f);
     const r = h(`<div class="chips bleed sgch"></div>`);
-    ['Alle', ...this.groups, 'Allgemeines'].forEach(g => r.append(chip(g === 'Nebensignale (Ne)' ? 'Ne-Signale' : g, g === this.grp, () => { this.grp = g; render(3, false); })));
+    // Filter: nur Chips und Liste wechseln (wie Tasten & Melder), nicht die ganze Seite – wirkte abrupt (12.12.2026)
+    const fillChips = () => { const x = r.scrollLeft; r.innerHTML = '';
+      ['Alle', ...this.groups, 'Allgemeines'].forEach(g => r.append(chip(g === 'Nebensignale (Ne)' ? 'Ne-Signale' : g, g === this.grp, () => { if (g === this.grp) return; this.grp = g; fillChips(); this.refreshList(); })));
+      r.scrollLeft = x; };
+    fillChips();
     col.append(r);
     this.box = h(`<div></div>`); col.append(this.box); this.fillList();
     requestAnimationFrame(() => { const on = r.querySelector('.chip.on'); if (on) r.scrollLeft = Math.max(0, on.offsetLeft - 40); });
+  },
+  /* Liste weich wechseln (wie spurplan.js refresh) */
+  refreshList() {
+    const box = this.box; if (!box) return; if (reduce) return this.fillList();
+    box.style.transition = 'opacity .12s, transform .12s'; box.style.opacity = 0; box.style.transform = 'translateY(4px)';
+    clearTimeout(this._rt); this._rt = setTimeout(() => {
+      this.fillList(); box.style.transition = 'none'; box.style.opacity = 1; box.style.transform = '';
+      [...box.children].slice(0, 8).forEach((c, i) => { c.classList.remove('in2'); c.offsetWidth; c.classList.add('in2'); c.style.animationDelay = (i * 30) + 'ms'; });
+    }, 120);
   },
   hit(s) { const q = this.query; return !q || `${s.n} ${s.m} ${s.x} ${s.g}`.toLowerCase().includes(q); },
   fillList() {

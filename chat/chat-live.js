@@ -271,7 +271,13 @@ async function presOpen(){
 function presLater(){clearTimeout(presRT);if(!presWant)return;presRetry=Math.min(presRetry+1,6);presRT=setTimeout(()=>{if(presWant&&fg())presOpen()},1000*Math.pow(2,presRetry))}
 /* „Online anzeigen“ umgeschaltet: sofort an- oder abmelden, ohne die Leitung neu aufzubauen */
 window.presShow=on=>presSend('presence',on?{type:'presence',event:'track',payload:{t:Date.now()}}:{type:'presence',event:'untrack'});
-function presTick(){if(S&&registered&&fg()){if(!PW)presOpen()}else if(PW||presWant)presClose()}
+function presTick(){if(S&&registered&&fg()){if(!PW)presOpen()}else if(PW||presWant)presClose();seenTick()}
+/* „Zuletzt online“ (nur der Admin sieht es, server/supabase-chat-teil11): solange die App offen ist, höchstens 1× pro Minute melden,
+   beim Wechsel in den Hintergrund noch einmal – unabhängig von „Online anzeigen“ (das gilt nur für andere Nutzer) */
+let seenAt=0,seenFg=false;
+function seenTick(){const on=!!(S&&registered&&fg());if(!on&&!seenFg)return;
+  if(on?Date.now()-seenAt>6e4:seenFg){seenAt=Date.now();rpc('touch_seen',{dev:APP?'Android':/iPhone|iPad/.test(navigator.userAgent)?'iPhone':'Browser'}).catch(()=>{})}
+  seenFg=on}
 document.addEventListener('visibilitychange',presTick);
 window.addEventListener('pagehide',presClose);
 setInterval(presTick,3000);   // Android meldet Vordergrund über window.APPFG (kein Ereignis) – deshalb zusätzlich nachsehen
@@ -618,6 +624,10 @@ const future=t=>!!t&&(t==='infinity'||Date.parse(t)>Date.now());
 const until=t=>t==='infinity'||Date.parse(t)>Date.now()+3e12?'dauerhaft':new Date(t).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' Uhr';
 const dd=t=>t?new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'–';
 const nm=r=>((r.first_name||'')+' '+(r.last_name||'')).trim()||'Ohne Namen';
+/* Zuletzt online (nur Admin): „jetzt online“, „vor 12 Min.“, „heute 14:20“, „gestern 09:05“, sonst Datum */
+const seenTxt=t=>{if(!t)return '';const m=(Date.now()-Date.parse(t))/6e4;if(m<2)return 'jetzt online';if(m<60)return 'online vor '+Math.max(2,Math.round(m))+' Min.';
+  const d=new Date(t),hm=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),day=x=>new Date(x).toDateString();
+  return 'online '+(day(d)===day(Date.now())?'heute '+hm:day(d)===day(Date.now()-864e5)?'gestern '+hm:dd(t))};
 const WHY={spam:'Spam oder Betrug',insult:'Beleidigung oder Mobbing',content:'Unangemessene Inhalte',other:'Etwas anderes'};
 function uav(r,s){const ini=((r.first_name||'?')[0]+((r.last_name||'')[0]||'')).toUpperCase();return '<span class="av" style="--s:'+s+'px;background:'+COL[hashC(r.id)%COL.length]+'">'+esc(ini)+'</span>'}
 async function loadState(){try{ST=(await rpc('my_state'))||{}}catch(e){return}
@@ -656,16 +666,18 @@ drawAdmin=function(anim){const A=$('abody');A.innerHTML='';
   if(ST.maint)A.insertAdjacentHTML('beforeend','<div class="banner2">Wartung ist an: Niemand außer dir kann gerade schreiben.</div>');
   if(at===0){
     A.insertAdjacentHTML('beforeend','<div class="search glass" style="margin:4px 0 8px">'+I.search+'<input id="aq" placeholder="'+(isAdm()?'Name oder E-Mail suchen':'Name suchen')+'" value="'+esc(aq)+'"></div>'+
-      '<div class="filt" id="af">'+[['all','Alle'],['new','Neu'],['ban','Gesperrt'],['mod','Moderatoren']].map(([k,l])=>'<button data-f="'+k+'" class="'+(af===k?'on':'')+'">'+l+'</button>').join('')+'</div>');
+      '<div class="filt" id="af">'+[['all','Alle'],...(isAdm()?[['act','Aktiv']]:[]),['new','Neu'],['ban','Gesperrt'],['mod','Moderatoren']].map(([k,l])=>'<button data-f="'+k+'" class="'+(af===k?'on':'')+'">'+l+'</button>').join('')+'</div>');
     $('aq').oninput=()=>{aq=$('aq').value;const p=$('aq').selectionStart;drawAdmin(false);$('aq').focus();$('aq').selectionStart=$('aq').selectionEnd=p};
     A.querySelectorAll('#af button').forEach(b=>b.onclick=()=>{af=b.dataset.f;drawAdmin(true)});
     if(!AU.length){A.insertAdjacentHTML('beforeend','<div class="empty">Wird geladen …</div>');return}
     const q=aq.trim().toLowerCase(),wk=Date.now()-7*864e5;
     AU.filter(r=>(!q||nm(r).toLowerCase().includes(q)||(r.email||'').includes(q))&&(af==='all'||(af==='new'&&Date.parse(r.created_at)>wk)
+        ||(af==='act'&&Date.parse(r.last_seen)>wk)
         ||(af==='ban'&&(future(r.banned_until)||future(r.muted_until)))||(af==='mod'&&(r.role==='mod'||r.is_admin))))
+     .sort((a,b)=>af==='act'?Date.parse(b.last_seen)-Date.parse(a.last_seen):0)   // Aktiv: zuletzt online oben (7 Tage)
      .forEach((r,i)=>{const b=document.createElement('button');b.className='urow'+(anim?' st':'');b.style.setProperty('--i',i);const self=r.id===S.uid;
       const sub=[self?'Du':'',r.email||'',future(r.banned_until)?'gesperrt bis '+until(r.banned_until)+(r.ban_scope==='app'?' · ganze App':' · nur Chat')
-        :future(r.muted_until)?'stumm bis '+until(r.muted_until):'seit '+dd(r.created_at)].filter(Boolean).join(' · ');
+        :future(r.muted_until)?'stumm bis '+until(r.muted_until):seenTxt(r.last_seen)||'seit '+dd(r.created_at)].filter(Boolean).join(' · ');
       const tag=future(r.banned_until)?'<span class="tagx b">gesperrt</span>':r.is_admin?'<span class="tagx a">Admin</span>':r.role==='mod'?'<span class="tagx a">Moderator</span>'
         :future(r.muted_until)?'<span class="tagx w">stumm</span>':r.reports>0?'<span class="tagx w">'+r.reports+'× gemeldet</span>':'';
       b.innerHTML=uav(r,42)+'<span class="tx"><b>'+esc(nm(r))+'</b><span>'+esc(sub)+'</span></span>'+tag;
@@ -703,6 +715,7 @@ function liveUserSheet(r,after){if(!r)return;const fn=r.first_name||'diese Perso
   openSheet('<div class="prof">'+uav(r,76)+'<b>'+esc(nm(r))+'</b><span>'+(adm?esc(r.email||''):'Die E-Mail sieht nur der Admin')+'</span></div>'+
    '<div class="group glass" style="margin-top:12px"><div class="row"><span class="tx"><b>Registriert</b></span><span class="val">'+dd(r.created_at)+'</span></div>'+
    '<div class="row"><span class="tx"><b>Zuletzt angemeldet</b></span><span class="val">'+dd(r.last_sign_in)+'</span></div>'+
+   (adm?'<div class="row"><span class="tx"><b>Zuletzt online</b></span><span class="val">'+(r.last_seen?esc(seenTxt(r.last_seen).replace(/^online /,'').replace('jetzt online','gerade jetzt'))+(r.seen_device?' · '+esc(r.seen_device):''):'noch nicht erfasst')+'</span></div>':'')+
    '<div class="row"><span class="tx"><b>Offene Meldungen</b></span><span class="val">'+r.reports+'</span></div>'+
    '<div class="row"><span class="tx"><b>Verwarnt</b></span><span class="val">'+r.warn_count+'×</span></div></div>'+
    (r.is_admin?'<div class="hint">Das ist ein Admin-Konto.</div>':

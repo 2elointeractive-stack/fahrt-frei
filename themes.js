@@ -89,6 +89,9 @@ const Themes = (() => {
       const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = n.bg;
       if (n === T.p && T.done) return false;
       T.p = n; T.done = true; T.apply(document.documentElement);
+      // eingebettete Seiten (Chat, Anlagen, Helfer) gleich mitziehen – egal, wer das Design wechselt (12.12.2026:
+      // sonst blieb der Chat bei einem Wechsel ohne restyleAll dunkel → helle Schrift auf hellem „Papier“)
+      setTimeout(() => { try { WebSheet.restyle(); if (HelpWeb.restyle) HelpWeb.restyle(); } catch (e) {} }, 0);
       return true;
     },
   };

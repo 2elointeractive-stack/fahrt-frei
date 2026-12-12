@@ -11,26 +11,20 @@ window.WALLS=[
  {n:'Standard',c:m=>'none'},
  {n:'Gleisplan',c:m=>enc(svg(120,120,'<g fill="none" stroke="'+m.ink+'" stroke-opacity="'+m.a+'" stroke-width="1.4"><path d="M0 30h46l24 24h50M0 90h30l30-30M70 120V84l18-18"/><circle cx="46" cy="30" r="2.5"/><circle cx="88" cy="66" r="2.5"/></g>'))},
  {n:'Punkte',c:m=>'radial-gradient('+(dk()?'rgba(255,255,255,.10)':'rgba(21,33,58,.12)')+' 1.2px,transparent 1.4px) 0 0/18px 18px'},
- {n:'Farbe',c:m=>'linear-gradient(180deg,rgba(61,111,245,.14),rgba(52,199,123,.10))'},
- {n:'Fahrplan',c:m=>enc(svg(160,160,'<g stroke="'+m.ink+'" stroke-opacity="'+(m.a*.7)+'" stroke-width="1"><path d="M0 .5h160M0 40.5h160M0 80.5h160M0 120.5h160M.5 0v160M80.5 0v160"/></g><g fill="none" stroke="'+m.ink+'" stroke-opacity="'+(m.a*1.6)+'" stroke-width="1.6"><path d="M0 150L70 10M60 160L150 0M120 160L160 90"/></g>'))},
- {n:'Signale',c:m=>enc(svg(110,110,'<g opacity="'+(m.a*2.6)+'"><rect x="14" y="12" width="12" height="22" rx="3" fill="none" stroke="'+m.ink+'" stroke-width="1.4"/><circle cx="20" cy="18" r="2.6" fill="#3ddc97"/><circle cx="20" cy="27" r="2.6" fill="none" stroke="'+m.ink+'"/><path d="M20 34v14" stroke="'+m.ink+'" stroke-width="1.4"/><rect x="70" y="62" width="12" height="22" rx="3" fill="none" stroke="'+m.ink+'" stroke-width="1.4"/><circle cx="76" cy="68" r="2.6" fill="#ff6b6b"/><circle cx="76" cy="77" r="2.6" fill="#ffc845"/><path d="M76 84v14" stroke="'+m.ink+'" stroke-width="1.4"/></g>'))},
  {n:'Stelltisch',c:m=>enc(svg(200,140,'<rect width="200" height="140" fill="'+(dk()?'#0d1512':'#e7ede9')+'"/><g fill="none" stroke-width="3"><path d="M0 40h70l30 30h100" stroke="'+m.ink+'" stroke-opacity=".22"/><path d="M0 70h200" stroke="#ffd25a" stroke-opacity=".45"/><path d="M0 110h120l30-40" stroke="'+m.ink+'" stroke-opacity=".22"/></g><circle cx="170" cy="64" r="3" fill="#3ddc97" opacity=".7"/>'))},
- {n:'Kariert',c:m=>{const l=dk()?'rgba(255,255,255,.06)':'rgba(61,111,245,.10)';return 'linear-gradient('+l+' 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,'+l+' 1px,transparent 1px) 0 0/20px 20px'}},
- {n:'Sternenhimmel',c:m=>enc(svg(140,140,'<rect width="140" height="140" fill="#0a1430"/>'+[[12,20,1.2],[60,8,.8],[100,30,1.4],[30,70,.9],[80,60,1.1],[125,90,.8],[50,115,1.3],[100,125,.9],[15,100,.7],[70,95,.6]].map(s=>'<circle cx="'+s[0]+'" cy="'+s[1]+'" r="'+s[2]+'" fill="#fff" opacity="'+(.4+s[2]*.3)+'"/>').join('')+'<path d="M108 52l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="#ffe9a8" opacity=".85"/>'))},
- {n:'Abendrot',c:m=>dk()?'linear-gradient(170deg,#3a1d3f,#1d1838 55%,#0d1226)':'linear-gradient(170deg,#ffd9c2,#f3d6f5 55%,#e4e6ff)'},
- {n:'Story',c:m=>dk()?'linear-gradient(160deg,#5a2a10,#5a1838 45%,#3a1660)':'linear-gradient(160deg,#ffcf9e,#ffb1c8 45%,#d9b8ff)'},
- {n:'Doodles',c:m=>enc(svg(170,170,'<g fill="none" stroke="'+m.ink+'" stroke-opacity="'+(m.a*1.7)+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+
-   '<rect x="12" y="16" width="34" height="20" rx="5"/><path d="M18 22h8M30 22h8M12 30h34"/><circle cx="20" cy="40" r="3"/><circle cx="38" cy="40" r="3"/>'+
-   '<path d="M110 22c-4-6-13-3-11 4 2 5 11 10 11 10s9-5 11-10c2-7-7-10-11-4z"/><path d="M72 70l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/><path d="M140 80l-8 14h8l-6 14"/>'+
-   '<path d="M20 110h22v24H20zM31 110v24M20 116h9"/><circle cx="95" cy="130" r="11"/><path d="M90 128h.5M100 128h.5M90 134c3 3 7 3 10 0"/>'+
-   '<path d="M150 140c5 0 8 4 8 8M146 150c-2 4 2 8 6 8"/><path d="M60 155q6-8 12 0t12 0"/></g>'))},
- {n:'Konfetti',c:m=>enc(svg(150,150,[['#ff9f5a',20,18,25],['#ff4f7b',90,12,-30],['#a54dff',130,50,60],['#3dd6a0',40,70,10],['#3d8bff',100,90,-45],['#ffc845',15,125,35],['#ff4f7b',70,135,80],['#3dd6a0',135,125,-15]].map(c=>'<rect x="'+c[1]+'" y="'+c[2]+'" width="9" height="4" rx="2" fill="'+c[0]+'" opacity="'+(dk()?.55:.7)+'" transform="rotate('+c[3]+' '+c[1]+' '+c[2]+')"/>').join('')+'<circle cx="60" cy="35" r="2.5" fill="#ffc845" opacity=".6"/><circle cx="120" cy="20" r="2" fill="#3d8bff" opacity=".6"/><circle cx="45" cy="105" r="2.5" fill="#a54dff" opacity=".6"/>'))},
- {n:'Seifenblasen',c:m=>enc(svg(220,220,'<g opacity="'+(dk()?.22:.45)+'"><circle cx="40" cy="50" r="34" fill="#ffb1c8"/><circle cx="160" cy="40" r="22" fill="#b8d4ff"/><circle cx="120" cy="140" r="44" fill="#c8f2dc"/><circle cx="30" cy="180" r="20" fill="#e3c8ff"/><circle cx="200" cy="200" r="16" fill="#ffe0a8"/></g>'))},
- {n:'Wellen',c:m=>enc(svg(120,40,'<path d="M0 20q15-14 30 0t30 0 30 0 30 0" fill="none" stroke="'+m.ink+'" stroke-opacity="'+m.a+'" stroke-width="1.4"/>'))},
- {n:'Nordlicht',anim:1,c:m=>dk()?'radial-gradient(60% 40% at 20% 15%,rgba(40,230,170,.35),transparent),radial-gradient(50% 40% at 85% 45%,rgba(150,90,255,.32),transparent),#071622':'radial-gradient(60% 40% at 20% 15%,rgba(40,230,170,.30),transparent),radial-gradient(50% 40% at 85% 45%,rgba(150,90,255,.25),transparent),#eef6f4'},
- {n:'Retro',cover:1,c:m=>enc(svg(380,790,'<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf5c"/><stop offset="1" stop-color="#ff4f7b"/></linearGradient></defs><rect width="380" height="790" fill="'+(dk()?'#1a0f2e':'#fde9f2')+'"/><circle cx="190" cy="430" r="120" fill="url(#s)" opacity="'+(dk()?.45:.55)+'"/>'+[0,1,2,3,4].map(i=>'<rect x="60" y="'+(450+i*20)+'" width="260" height="'+(4+i*2)+'" fill="'+(dk()?'#1a0f2e':'#fde9f2')+'"/>').join('')+'<g stroke="#c44dff" stroke-opacity=".35">'+[0,1,2,3,4,5,6].map(i=>'<path d="M'+(190+(i-3)*30)+' 560L'+(190+(i-3)*130)+' 790"/>').join('')+[0,1,2,3,4].map(i=>'<path d="M0 '+(560+i*i*12)+'H380"/>').join('')+'</g>'))},
- {n:'Papierflieger',c:m=>enc(svg(200,200,'<g fill="none" stroke="'+m.ink+'" stroke-opacity="'+(m.a*1.8)+'" stroke-width="1.5" stroke-linejoin="round"><path d="M30 60l40-16-12 34-8-12z M50 66l8-22"/><path d="M70 44q50-10 60 40t50 40" stroke-dasharray="4 6"/><path d="M150 150l34-14-10 28-7-10z"/></g>'))}];
-window.wallCss=i=>{const w=WALLS[i]||WALLS[0];return w.c(INK())+(w.cover?' center/cover':'')};
+ {n:'Nordlicht',c:m=>dk()?'radial-gradient(60% 40% at 20% 15%,rgba(40,230,170,.35),transparent),radial-gradient(50% 40% at 85% 45%,rgba(150,90,255,.32),transparent),#071622':'radial-gradient(60% 40% at 20% 15%,rgba(40,230,170,.30),transparent),radial-gradient(50% 40% at 85% 45%,rgba(150,90,255,.25),transparent),#eef6f4'},
+ ];
+/* Neuer Satz (Vorschau chat-hintergruende4.html, Auswahl des Nutzers 12.12.2026) – Bilder aus chat-walls4.js, hell/dunkel,
+   Glas/Seide/Papierschnitt/Lernmuster in den Farben des App-Designs. Nordlicht steht still (keine Bewegung mehr). */
+const PICK=['Abendmeer','Tiefsee','Dünen','Galaxie','Glas','Seide','Papierschnitt','Bauhaus','Botanik','Lernmuster'];
+const hex=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle='#000';x.fillStyle=String(c||'').trim()||'#7aa2ff';const v=x.fillStyle;return v[0]==='#'?v:'#7aa2ff'};
+const acc=()=>{const cs=getComputedStyle(document.body),a=hex(cs.getPropertyValue('--accent')),g=cs.getPropertyValue('--accent-grad').match(/#[0-9a-f]{3,8}|rgba?\([^)]*\)/gi);return [a,g&&g.length>1?hex(g[g.length-1]):a]};
+const wcache={};
+if(window.W4)PICK.forEach(n=>{const w=W4.ALL.find(x=>x.n===n);if(w)WALLS.push({n,c:()=>{const [A,B]=acc(),k=n+dk()+(w.acc?A+B:'');return wcache[k]||(wcache[k]=W4.css(w,dk(),A,B))}})});
+/* Gespeicherte Nummern aus dem alten Satz (18 Stück) auf den neuen umstellen – einmalig, prefs.wv=2 */
+const OLD2NEW={0:'Standard',1:'Gleisplan',2:'Punkte',3:'Seide',4:'Gleisplan',5:'Gleisplan',6:'Stelltisch',7:'Punkte',8:'Galaxie',9:'Abendmeer',10:'Seide',11:'Lernmuster',12:'Bauhaus',13:'Glas',14:'Seide',15:'Nordlicht',16:'Abendmeer',17:'Lernmuster'};
+window.migWall=()=>{if(typeof prefs==='undefined'||!prefs||prefs.wv===2)return;const i=Math.max(0,WALLS.findIndex(w=>w.n===OLD2NEW[prefs.wall|0]));prefs.wall=i;prefs.wv=2};
+window.wallCss=i=>{migWall();const w=WALLS[i]||WALLS[0];return w.c(INK())+(w.cover?' center/cover':'')};
 window.paintWall=(el,i)=>{el.className='wall';el.style.background=wallCss(i)};
 
 /* ---------- Farbe der eigenen Blasen (-1 = wie das App-Design) ---------- */
@@ -40,11 +34,11 @@ window.ownCss=o=>o.g?'linear-gradient(135deg,'+o.g.join(',')+')':o.c?'rgb('+o.c+
 window.paintOwn=()=>{const o=OWNC[(prefs.bub|0)]||OWNC[0],s=document.body.style;document.body.classList.toggle('own',!!o.c);
  if(o.c){s.setProperty('--own',ownCss(o));s.setProperty('--ownrgb',o.c)}};
 
-const _ap=applyPrefs;applyPrefs=function(){_ap();paintWall($('wall'),prefs.wall|0);paintOwn()};
-new MutationObserver(()=>{if(cur)paintWall($('wall'),prefs.wall|0)}).observe(document.body,{attributes:true,attributeFilter:['data-theme']});
-// Nordlicht bewegt sich ruhig (~15×/s), nur wenn sichtbar
-setInterval(()=>{if(typeof prefs==='undefined'||!prefs)return;const w=WALLS[prefs.wall|0];if(!w||!w.anim||shown!=='pChat'||document.hidden)return;const t=Date.now()/5000,a=20+Math.sin(t)*14,b=80+Math.cos(t*.8)*12;
- $('wall').style.background=w.c(INK()).replace('at 20% 15%','at '+a+'% 15%').replace('at 85% 45%','at '+b+'% 45%')},66);
+const _ap=applyPrefs;applyPrefs=function(){migWall();_ap();paintWall($('wall'),prefs.wall|0);paintOwn()};
+const _cs=chatSettings;chatSettings=function(){migWall();return _cs.apply(this,arguments)};
+// Design gewechselt (hell/dunkel oder Akzentfarbe): Hintergrund neu malen
+new MutationObserver(()=>{if(cur)paintWall($('wall'),prefs.wall|0)}).observe(document.body,{attributes:true,attributeFilter:['data-theme','style']});
+// (Nordlicht bewegte sich früher alle 66 ms – Wunsch 12.12.2026: Hintergründe stehen still)
 
 /* ---------- Bewegung wie die Glaslinse der Tab-Leiste ---------- */
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;

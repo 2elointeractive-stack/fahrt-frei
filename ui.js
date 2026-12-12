@@ -90,7 +90,7 @@ const floorMod = (a, n) => ((a % n) + n) % n;
 /* ---------- Kleine Bausteine (Learn.kt) ---------- */
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /* Element erscheint gestaffelt (rise(v, i)) */
-function rise(el, i = 0) { if (!el || reduce) return el; el.classList.remove('in'); el.offsetWidth; el.classList.add('in'); el.style.animationDelay = (i * 45) + 'ms'; return el; }
+function rise(el, i = 0) { if (!el || reduce) return el; el.classList.remove('in'); el.offsetWidth; el.classList.add('in'); el.style.animationDelay = (Math.min(i, 6) * 28) + 'ms'; return el; }   // wie rise() in Ui.kt
 const sec = (t, cls = '') => h(`<div class="sec ${cls}">${esc(t)}</div>`);
 const titleRow = (t) => h(`<div class="thead"><h1>${esc(t)}</h1></div>`);
 /* Glasfläche mit Innenabstand (a.pad) */

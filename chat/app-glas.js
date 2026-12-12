@@ -89,6 +89,10 @@
   function redrawAll() { all.forEach(f => f()); }
   function attach(seg) {
     if (seg._q) return; seg._q = 1;
+    /* Nur EINE Linse: ältere Linsen im Umschalter (CSS-.lens/.slide/.slens, Gel-Leinwand aus lens.js) ausblenden – sonst lagen
+       zwei Pillen übereinander („Knöpfe doppelt“, gemeldet 12.12.2026 im Gruppen-Chat, galt für alle Umschalter) */
+    seg.classList.add('q1');
+    seg.querySelectorAll(':scope>canvas.glc').forEach(c => c.remove());
     const L = new Track(), cv = document.createElement('canvas'); cv.className = 'qgl'; seg.insertBefore(cv, seg.firstChild); const g = cv.getContext('2d');
     const btns = () => [...seg.querySelectorAll(':scope>button')], ctr = b => b.offsetLeft + b.offsetWidth / 2;
     let cur = null, ready = false, running = false, last = 0, acc = 0, W = 0, H = 0, dpr = 1;

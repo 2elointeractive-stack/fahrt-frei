@@ -190,13 +190,18 @@ setInterval(() => AppLock.check(), 30000);   // befristete Sperre läuft ab
 const WebUpdate = {
   reg: null, ready: false, later: false, busy: false,
   apply(msg = 'Auf die neueste Version aktualisiert') { this.ready = false; sessionStorage.setItem('ff.toast', msg); location.reload(); },
-  offer() {
+  async offer() {
     if (!this.ready || this.shown) return;
     if (Sheet.el || document.hidden) { setTimeout(() => this.offer(), 1500); return; }   // erst, wenn kein anderes Blatt offen ist
     this.shown = true;
+    // Was ist neu? Dieselbe Liste wie im Android-Update (version.json, schreibt android_update.ps1) – 12.12.2026
+    let info = null; try { info = await (await fetch('version.json', { cache: 'no-store' })).json(); } catch (e) {}
+    const notes = info && Array.isArray(info.notes) ? info.notes.slice(0, 6) : [];
     Sheet.open((col) => {
-      col.append(h(`<h2 class="shh" style="margin-bottom:4px">Update verfügbar</h2>`),
-        h(`<p style="margin:0 0 18px;color:var(--muted);font-size:14.5px;line-height:1.4">Eine neue Version von Fahrt frei ist geladen. Dein Lernstand, deine Karten und dein Kalender bleiben erhalten.</p>`),
+      col.append(h(`<h2 class="shh" style="margin-bottom:4px">Update verfügbar${info && info.name ? ' · ' + esc(info.name) : ''}</h2>`),
+        h(`<p style="margin:0 0 ${notes.length ? 10 : 18}px;color:var(--muted);font-size:14.5px;line-height:1.4">Eine neue Version von Fahrt frei ist geladen. Dein Lernstand, deine Karten und dein Kalender bleiben erhalten.</p>`));
+      if (notes.length) col.append(h(`<ul style="margin:0 0 18px;padding-left:20px;font-size:14.5px;line-height:1.4">${notes.map((n) => `<li style="margin-bottom:4px">${esc(n)}</li>`).join('')}</ul>`));
+      col.append(
         btn('Jetzt aktualisieren', '', () => { Sheet.close(); setTimeout(() => this.apply(), 250); }),
         btn('Später', 'ghost upl', () => { this.later = true; Sheet.close(); toast('Du findest das Update in den Einstellungen'); }));
     });
@@ -221,6 +226,8 @@ const WebUpdate = {
   },
 };
 window.WebUpdate = WebUpdate;
+/* Sicherung im Konto (konto.js): beim Öffnen nachsehen, beim Verlassen sichern */
+if (window.Konto) Konto.start();
 
 /* ---------- Offline: Service Worker (nicht auf dem Entwicklungs-Rechner, außer zum Testen mit ff.swdev) ---------- */
 if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || localStorage.getItem('ff.swdev'))) {

@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.23.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.24.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -27,7 +27,8 @@ function studioLogo(size = 56) {
 
 /* ---------- Nutzungsbedingungen, Datenschutz, Lizenzen (Legal.kt) ---------- */
 const Legal = {
-  VERSION: 1, CONTACT: '2elo.interactive@gmail.com',
+  // VERSION 2 (12.12.2026): Sicherung im Konto – alle bestätigen einmal neu
+  VERSION: 2, CONTACT: '2elo.interactive@gmail.com',
   TERMS: [
     ['Worum es geht', '„Fahrt frei“ ist eine kostenlose Lern-App zur Vorbereitung auf die Prüfungen zum Fahrdienstleiter. Herausgeber ist Selman Düm (2Elo Interactive). Die App ist ein privates Lernangebot und steht in keiner Verbindung zur Deutschen Bahn AG oder einem anderen Eisenbahnunternehmen.'],
     ['Keine Gewähr', 'Die Inhalte werden sorgfältig aus den Unterlagen erstellt, trotzdem können Fehler enthalten sein oder Regeln sich ändern. Maßgeblich sind immer die gültigen Richtlinien, Unterlagen und Weisungen deines Unternehmens und deiner Ausbilder. Die App ersetzt weder Ausbildung noch Unterlagen und darf nicht für Entscheidungen im echten Bahnbetrieb verwendet werden.'],
@@ -37,7 +38,8 @@ const Legal = {
     ['Kostenlos', 'Die App ist kostenlos, ohne Werbung und ohne In-App-Käufe. Es gibt keinen Anspruch darauf, dass die App oder der Chat jederzeit verfügbar ist; Funktionen können sich ändern oder eingestellt werden.'],
     ['Änderungen', 'Ändern sich diese Bedingungen wesentlich, fragt dich die App beim nächsten Start noch einmal nach deiner Zustimmung.']],
   PRIVACY: [
-    ['Auf deinem Gerät', 'Lernstand, Karteikarten (auch eigene), Kalender, Ergebnisse und Einstellungen bleiben auf deinem Gerät (im Speicher des Browsers bzw. der Web-App). Sie werden nur dann als Datei gespeichert, wenn du selbst „Speicherstand herunterladen“ wählst.'],
+    ['Auf deinem Gerät', 'Lernstand, Karteikarten (auch eigene), Kalender, Ergebnisse und Einstellungen liegen auf deinem Gerät (im Speicher des Browsers bzw. der Web-App). Als Datei werden sie nur gespeichert, wenn du selbst „Speicherstand herunterladen“ wählst.'],
+    ['Sicherung im Konto', 'Bist du angemeldet, sichert die App diesen Stand zusätzlich in deinem Konto auf dem Server (Supabase, EU) – damit nach Neu-Installieren oder auf einem neuen Gerät alles wieder da ist. Nur du kannst die Sicherung sehen. Abschalten geht unter Einstellungen › Sicherung im Konto; beim Löschen des Kontos wird sie gelöscht.'],
     ['Auf dem Server', 'Für Konto und Chat speichert die App bei ihrem Server-Anbieter (Supabase): deine E-Mail-Adresse, deinen Namen und dein Profilbild, deinen Kontakt-Code, deine Kontakte und Gruppen sowie deine Nachrichten. Die E-Mail-Adresse sehen andere nur, wenn du die Suche per E-Mail erlaubst; Admins sehen sie zur Verwaltung.'],
     ['Kein Tracking', 'Keine Werbung, keine Analyse-Werkzeuge, keine Weitergabe an Dritte. Anmelde-Codes werden per E-Mail verschickt.'],
     ['Berechtigungen', 'Kamera nur zum Scannen von Kontakt-QR-Codes, Mikrofon nur für Sprachnachrichten – jeweils erst, wenn du es selbst antippst.'],
@@ -58,7 +60,7 @@ const Legal = {
     col.append(studioLogo(64), h(`<h1>Bevor es losgeht</h1>`), h(`<p class="lsub">Bitte lies dir kurz durch, wie die App funktioniert und was mit deinen Daten passiert.</p>`));
     [['📘', 'Lernhilfe, kein Ersatz: Maßgeblich sind immer die gültigen Richtlinien und deine Ausbilder.'],
       ['💬', 'Im Chat: respektvoll bleiben, keine vertraulichen Unterlagen teilen. Verstöße können zur Sperre führen.'],
-      ['🔒', 'Kein Tracking, keine Werbung. Lernstand bleibt auf dem Gerät, Konto und Chat liegen auf dem Server.']].forEach(([i, s]) => col.append(h(`<div class="soft lpt"><span>${i}</span><p>${s}</p></div>`)));
+      ['🔒', 'Kein Tracking, keine Werbung. Lernstand liegt auf dem Gerät und wird in deinem Konto gesichert, Konto und Chat liegen auf dem Server.']].forEach(([i, s]) => col.append(h(`<div class="soft lpt"><span>${i}</span><p>${s}</p></div>`)));
     const r = h(`<div class="row2 lrow2"></div>`);
     r.append(btn('Nutzungsbedingungen', 'ghost sm', () => this.read('Nutzungsbedingungen', this.TERMS)), btn('Datenschutz', 'ghost sm', () => this.read('Datenschutz', this.PRIVACY)));
     col.append(r, btn('Akzeptieren und weiter', '', () => {
@@ -192,6 +194,15 @@ const SettingsSheet = {
       requestAnimationFrame(() => grid.querySelectorAll('.dch span').forEach(s => { let f = 13; while (s.scrollWidth > s.clientWidth + .5 && f > 9) { f -= .5; s.style.fontSize = f + 'px'; } }));
       col.append(grid, h(`<p class="shnote">Auto: hell am Tag, Dämmerung morgens beim Sonnenaufgang und abends beim Sonnenuntergang, Nacht dazwischen – ohne Internet und ohne Standort berechnet.</p>`));
       col.append(sec('Nachschlagen'), mrow('Anlagen', 'Richtlinien und Unterlagen lesen und durchsuchen', () => { save(); Sheet.close(); setTimeout(() => AnlWeb.open(), 260); }));
+      // Sicherung im Konto (konto.js, 12.12.2026) – wie Android: Schalter, „Jetzt sichern“, „Zurückholen“
+      col.append(sec('Sicherung im Konto'));
+      if (Konto.signedIn()) {
+        col.append(switchRow('Automatisch sichern', Konto.status(), Konto.on, (v) => { Konto.on = v; if (v) Konto.push(); }),
+          mrow('Jetzt sichern', 'Vor einem Handywechsel – danach ist alles im Konto', () => Konto.push(true)),
+          mrow('Aus dem Konto zurückholen', 'Stand aus deinem Konto auf dieses Gerät holen', () => { save(); Sheet.close(); setTimeout(() => Konto.check(true, true), 260); }),
+          h(`<p class="shnote" style="margin:8px 4px 0">Nur du kannst deine Sicherung sehen. Sie liegt auf dem Server in der EU und wird gelöscht, wenn du dein Konto löschst.</p>`));
+        col.children[col.children.length - 3].classList.add('mt8', 'mb8');
+      } else col.append(info('Sicherung ist aus', Konto.status()));
       col.append(sec('Deine Daten'), mrow('Speicherstand & Zurückholen', 'Findest du jetzt in „Meine Sachen“ auf der Startseite', () => { save(); Sheet.close(); setTimeout(() => go(MINE), 260); }));
       // Updates nachholen (11.12.2026): neue Version holen und gleich übernehmen
       col.append(sec('Updates'), mrow(WebUpdate.ready ? 'Update verfügbar' : 'Nach Updates suchen',
@@ -200,7 +211,7 @@ const SettingsSheet = {
       col.append(sec('Über die App'));
       const about = h(`<div class="glass about" style="--r:22px"><div class="arow"><div class="tx"><b>Fahrt frei</b><span>Lern-App Fahrdienstleiter · Version ${VERSION}</span></div></div></div>`);
       about.firstChild.prepend(studioLogo(56));
-      [['Herausgeber', 'Selman Düm'], ['Studio', '2Elo Interactive'], ['Kosten', 'Kostenlos · ohne Werbung'], ['Daten', 'Lernstand auf dem Gerät · kein Tracking']].forEach(([k, v]) =>
+      [['Herausgeber', 'Selman Düm'], ['Studio', '2Elo Interactive'], ['Kosten', 'Kostenlos · ohne Werbung'], ['Daten', 'Auf dem Gerät, gesichert im Konto · kein Tracking']].forEach(([k, v]) =>
         about.append(h(`<div class="kv"><span>${k}</span><b>${v}</b></div>`)));
       col.append(about);
       const legal = (t, sub, parts) => { const m = mrow(t, sub, () => { save(); Legal.read(t, parts, () => this.open()); }); m.classList.add('mt8'); return m; };

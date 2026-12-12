@@ -213,7 +213,9 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 const App = { cur: 0, pages: [] };
 /* Nach dem Einblenden Animation freigeben – sonst hält „forwards“ opacity/transform fest und spätere Bewegungen wirken nicht */
 document.addEventListener('animationend', (e) => { if (e.animationName === 'rise' && e.target.classList) { e.target.classList.remove('in'); e.target.style.animationDelay = ''; } });
-function stagger(col) { [...col.children].forEach((c, i) => { c.classList.add('in'); c.style.animationDelay = (i * 45) + 'ms'; }); }
+/* Gestaffelt herein wie rise() in Ui.kt: höchstens 6 Stufen à 28 ms – lange Listen „kamen“ sonst über eine Sekunde lang herein
+   und die ganze Zeit liefen Dutzende Animationen gleichzeitig (Ruckeln, gemeldet 12.12.2026) */
+function stagger(col) { [...col.children].forEach((c, i) => { c.classList.add('in'); c.style.animationDelay = (Math.min(i, 6) * 28) + 'ms'; }); }
 
 const Home = {
   GOAL: 20, wSel: null, modsOpen: false,
@@ -264,7 +266,7 @@ const Home = {
     const t = this.todo(), done = Data.learnedToday(), streak = Data.streak(), small = innerWidth < 370;
     const hero = h(`<div class="hero tinted"><div class="row"></div></div>`);
     const tx = h(`<div style="flex:1;min-width:0"><div class="kick">HEUTE DRAN</div><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p>
-      <span class="fire">🔥 ${streak > 0 ? (streak === 1 ? '1 Tag' : streak + ' Tage') + ' am Stück' : 'Leg los – Serie starten'}</span></div>`);
+      ${streak > 0 ? `<span class="fire">🔥 ${streak === 1 ? '1 Tag' : streak + ' Tage'} am Stück</span>` : ''}</div>`);   // „Leg los – Serie starten“ entfernt (12.12.2026: zu kindisch)
     hero.firstChild.append(this.ring(small ? 78 : 88, done, this.GOAL), tx);
     const mins = Math.max(1, Math.ceil(t.n * 25 / 60));
     hero.append(h(`<div class="stats"><div><b class="tnum">${t.open}</b><span>offen</span></div><div><b class="tnum">${t.weak}</b><span>unsicher</span></div><div><b class="tnum">${t.empty ? '–' : `~${mins} min`}</b><span>Dauer</span></div></div>`));
@@ -318,7 +320,7 @@ const Home = {
     chev.style.transform = this.modsOpen ? 'rotate(90deg)' : '';
     list.style.height = list.offsetHeight + 'px'; list.offsetHeight;
     list.style.height = (this.modsOpen ? inner.offsetHeight : 0) + 'px';
-    if (this.modsOpen) { [...inner.children].forEach((c, i) => { c.classList.remove('in'); c.offsetWidth; c.classList.add('in'); c.style.animationDelay = (i * 35) + 'ms'; });
+    if (this.modsOpen) { [...inner.children].forEach((c, i) => { c.classList.remove('in'); c.offsetWidth; c.classList.add('in'); c.style.animationDelay = (Math.min(i, 6) * 28) + 'ms'; });
       list.addEventListener('transitionend', () => { if (this.modsOpen) list.style.height = 'auto'; }, { once: true }); }
   },
   renderWeek(anim) {
@@ -343,7 +345,7 @@ const Home = {
       const extra = Data.subOf(e) || e.loc;
       const r = press(h(`<div class="ev"><span class="tm tnum">${esc(e.time || 'Tag')}</span><i class="bar" style="background:${kindColor(e.type)}"></i>
         <span class="tx"><b>${esc(Data.headOf(e))}</b>${extra ? `<small>${esc(extra)}</small>` : ''}</span></div>`), () => this.openInCal(this.wSel, e));
-      if (anim && !reduce) { r.classList.add('in'); r.style.animationDelay = (i * 45) + 'ms'; }
+      if (anim && !reduce) { r.classList.add('in'); r.style.animationDelay = (Math.min(i, 6) * 28) + 'ms'; }
       box.append(r);
     });
     if (day.length > 4) box.append(press(h(`<div class="ev"><span class="tm"></span><span class="tx" style="color:var(--muted)">+ ${day.length - 4} weitere</span></div>`), () => this.openInCal(this.wSel)));
@@ -374,14 +376,22 @@ function render(i, top = true) {
 }
 /* „Wissen“: über den Übersichten von Signale, Spurplan und Arbeitsmittel der Umschalter (gleiche Gel-Linse wie überall);
    in einem geöffneten Eintrag oder Quiz nicht – dort gibt es „Zurück“ */
+App.wissenHome = (i) => i === 3 ? Signals.view === 'home' && !Signals.run : i === 4 ? Spurplan.view === 'home' && !Spurplan.run : i === 5 ? !AmPage.sel && !AmPage.run : false;
 function wissenSeg(i, col) {
   if (i < 3 || i > 5) return;
-  const home = i === 3 ? Signals.view === 'home' && !Signals.run : i === 4 ? Spurplan.view === 'home' && !Spurplan.run : !AmPage.sel && !AmPage.run;
-  if (!home) return;
-  const s = Seg(WISSEN, i - 3, (k) => go(3 + k)); s.classList.add('mb14');
+  if (!App.wissenHome(i)) return;
+  /* Wechsel unter den dreien (leiste.js legt App.keepSeg bereit): derselbe Umschalter wandert mit, die Linse läuft weiter;
+     Titel und Umschalter stehen still, nur der Inhalt darunter gleitet herein (wie MainActivity.go, gemeldet 12.12.2026 „abrupt“) */
+  const keep = App.keepSeg; App.keepSeg = null;
+  let s;
+  if (keep && keep.isConnected) { const ph = document.createElement('div'); ph.className = 'mb14'; ph.style.height = keep.offsetHeight + 'px'; keep.replaceWith(ph); s = keep; }
+  else { s = Seg(WISSEN, i - 3, (k) => go(3 + k)); s.classList.add('mb14', 'wseg'); }
   const t = col.querySelector('.thead');
   if (t) { t.querySelector('h1').textContent = 'Wissen'; t.after(s); } else col.prepend(s);
-  if (s.previousElementSibling && s.previousElementSibling.classList.contains('in')) { s.classList.add('in'); s.style.animationDelay = '45ms'; }
+  if (keep) { if (t) { t.classList.remove('in'); t.style.animationDelay = ''; }
+    // Inhalt: Staffelung beginnt erst unter dem Umschalter
+    let k = 0; for (let n = s.nextElementSibling; n; n = n.nextElementSibling) if (n.classList.contains('in')) n.style.animationDelay = (Math.min(k++, 6) * 28) + 'ms'; }
+  else if (s.previousElementSibling && s.previousElementSibling.classList.contains('in')) { s.classList.add('in'); s.style.animationDelay = '28ms'; }
 }
 /* Seiten 6–8 (Kalender, Suche, Meine Sachen) gehören zur Startseite: Leiste bleibt auf „Start“ */
 const HASH = ['start', 'karten', 'ueben', 'signale', 'spurplan', 'arbeitsmittel', 'kalender', 'suche', 'meine'];

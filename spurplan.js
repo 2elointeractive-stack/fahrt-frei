@@ -142,7 +142,8 @@ const Spurplan = (() => {
       const on = S.gf === g.g, dark = ['block', 'bf'].includes(g.g);
       const ch = chip(KURZ[g.g] || g.t, false, tap(() => { S.gf = S.gf === g.g ? 'alle' : g.g; }));
       if (on) { ch.style.background = g.c; ch.style.color = ['bue', 'strom'].includes(g.g) ? '#1e222a' : '#fff'; ch.style.fontWeight = '700'; ch.style.boxShadow = dark ? 'inset 0 0 0 1px rgba(var(--fg),.35)' : 'none'; }
-      else { ch.style.boxShadow = `inset 0 0 0 1px ${g.c}99`; ch.prepend(h(`<i class="gsq" style="background:${g.c};${dark ? 'box-shadow:inset 0 0 0 1px rgba(var(--fg),.4)' : ''}"></i>`)); }
+      // nicht gewählt: Hauch der Gruppenfarbe + kräftigerer Rand („ein Tick mehr Farbe“, 12.12.2026; vorher nur Rand 60 %)
+      else { ch.style.background = `color-mix(in srgb,${g.c} 12%,transparent)`; ch.style.boxShadow = `inset 0 0 0 1px color-mix(in srgb,${g.c} 75%,transparent)`; ch.prepend(h(`<i class="gsq" style="background:${g.c};${dark ? 'box-shadow:inset 0 0 0 1px rgba(var(--fg),.4)' : ''}"></i>`)); }
       r.append(ch);
     });
   }

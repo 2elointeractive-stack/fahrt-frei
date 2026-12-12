@@ -1,4 +1,4 @@
-const V = 'bd46beb44e92';   // von werkzeuge\web_sw.ps1 geschrieben
+const V = '44ab22e34c98';   // von werkzeuge\web_sw.ps1 geschrieben
 /* Offline-Betrieb der Web-App: das Grundgerüst (sw-files.json) wird beim Installieren gespeichert,
    Bilder und Anlagen-Seiten beim ersten Ansehen. Der Chat (Supabase) geht immer direkt ins Internet. */
 'use strict';

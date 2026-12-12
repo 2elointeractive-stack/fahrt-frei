@@ -101,7 +101,7 @@
     st.textContent = `#tabs .lens{opacity:0!important}#gel{position:absolute;left:-30px;top:-30px;z-index:1;pointer-events:none}
       #tabs .tab svg{transition:none}
       .page.dirR .in{transform:translateX(26px)}.page.dirL .in{transform:translateX(-26px)}
-      .pghost{position:absolute;inset:0;pointer-events:none;z-index:0;transition:opacity .24s cubic-bezier(.2,.9,.25,1),transform .24s cubic-bezier(.2,.9,.25,1)}`;
+      .page.pghost{display:block}.pghost{position:absolute;inset:0;pointer-events:none;z-index:0;transition:opacity .24s cubic-bezier(.2,.9,.25,1),transform .24s cubic-bezier(.2,.9,.25,1)}`;
     document.head.append(st);
     size(); addEventListener('resize', () => setTimeout(size, 50));
     { let s0 = ''; new ResizeObserver(() => { const k = bar.clientWidth + 'x' + bar.clientHeight; if (k !== s0) { s0 = k; setTimeout(size, 0); } }).observe(bar); }   // Leistenform/Breite geändert
@@ -412,15 +412,23 @@
       if (i === 'chat' || i === App.cur) return go1(i);
       const t0 = Tabs.tabOf(App.cur), t1 = Tabs.tabOf(i);
       const sub = (p) => p >= 6, dir = sub(i) && !sub(App.cur) ? 1 : sub(App.cur) && i === 0 ? -1 : t1 > t0 ? 1 : t1 < t0 ? -1 : (i > App.cur ? 1 : -1);
-      const old = document.querySelector('.page.on'), pages = document.getElementById('pages');
-      let ghost = null;
-      if (old) { ghost = old.cloneNode(true); ghost.classList.remove('on'); ghost.classList.add('pghost'); ghost.style.display = 'block'; ghost.scrollTop = old.scrollTop;
-        ghost.querySelectorAll('canvas').forEach(c => c.remove()); pages.append(ghost); requestAnimationFrame(() => { ghost.scrollTop = old.scrollTop; }); }
+      /* Die alte Seite selbst blendet aus (keine Kopie mehr: das Kopieren der ganzen Seite samt Glas kostete bei jedem Wechsel
+         viel Zeit, und während des Ausblendens lag alles doppelt da – Ruckeln, gemeldet 12.12.2026) */
+      document.querySelectorAll('.page.pghost').forEach(ghostEnd);
+      const old = document.querySelector('.page.on');
+      // Wechsel unter den drei Wissen-Übersichten: Umschalter wandert mit (app.js wissenSeg), Titel bleibt stehen
+      const sib = old && i >= 3 && i <= 5 && App.cur >= 3 && App.cur <= 5 && App.wissenHome(i) && App.wissenHome(App.cur);
+      App.keepSeg = sib ? old.querySelector('.wseg') : null;
+      if (old) { old.classList.add('pghost'); old.style.pointerEvents = 'none'; }
       go1(i);
+      if (sib && old) { const t = old.querySelector('.thead'); if (t) t.style.visibility = 'hidden'; }
       const nw = document.querySelector('.page.on');
+      if (sib && nw) { const y = old.scrollTop; nw.scrollTop = y; }
       if (nw) { nw.classList.remove('dirR', 'dirL'); nw.classList.add(dir > 0 ? 'dirR' : 'dirL'); setTimeout(() => nw.classList.remove('dirR', 'dirL'), 900); }
-      if (ghost) requestAnimationFrame(() => { ghost.style.opacity = '0'; ghost.style.transform = `translateX(${-dir * 22}px) scale(.985)`; setTimeout(() => ghost.remove(), 260); });
+      if (old && old !== nw) requestAnimationFrame(() => { if (!old.classList.contains('pghost')) return; old.style.opacity = '0'; old.style.transform = `translateX(${-dir * 22}px) scale(.985)`; old._gt = setTimeout(() => ghostEnd(old), 260); });
+      else if (old) ghostEnd(old);
     };
+    function ghostEnd(p) { clearTimeout(p._gt); p.classList.remove('pghost'); p.style.opacity = ''; p.style.transform = ''; p.style.pointerEvents = ''; }
     size();
   });
 })();

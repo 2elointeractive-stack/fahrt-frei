@@ -166,7 +166,9 @@
     /* Anmeldung des Chats merken (auch über Neustarts) */
     sess: () => JSON.stringify(get('chatSess', null)),
     saveSess: (s) => set('chatSess', JSON.parse(s || 'null')),
-    signedIn: (on) => { set('chatOn', !!on); if (P) setTimeout(() => P.Gate.signed(!!on), 0); },
+    signedIn: (on) => { set('chatOn', !!on); if (P) setTimeout(() => P.Gate.signed(!!on), 0);
+      // gerade angemeldet (z. B. nach Neu-Installieren): gleich nach der Sicherung im Konto sehen (konto.js)
+      if (on && P && P.Konto) setTimeout(() => P.Konto.check(true), 1500); },
     myName: (n) => { if (n && !get('name', '')) { set('name', String(n).trim()); changed(); } },
     setName: (n) => { if (String(n || '').trim()) { set('name', String(n).trim().slice(0, 40)); changed(); } },
     /* Karten: lesen und aus Nachrichten übernehmen (gleiche Regeln wie saveCards in Anlagen.kt) */

@@ -37,7 +37,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   padding:calc(var(--sat) + 20px) 18px calc(var(--sab) + 160px);display:none}   /* 160: unterste Knöpfe (z. B. „Weiter“ im Quiz) liegen sonst unter dem Helfer-Knopf und reagieren nicht (11.12.2026) */
 .page.on{display:block}
 .col{max-width:640px;margin:0 auto}
-.in{opacity:0;transform:translateY(14px);animation:rise .55s var(--ease) forwards}
+.in{opacity:0;transform:translateY(10px);animation:rise .42s var(--ease) forwards}   /* wie rise() in Ui.kt: 10 dp, 420 ms */
 @keyframes rise{to{opacity:1;transform:none}}
 
 /* Glasflächen */
@@ -47,13 +47,19 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .glass::before,.soft::before,.tinted::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
   background:linear-gradient(135deg,var(--edge1),rgba(255,255,255,.05) 35%,rgba(255,255,255,.04) 65%,var(--edge4));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-.glass::after{content:"";position:absolute;left:8%;right:8%;top:0;height:40%;border-radius:inherit;pointer-events:none;
+/* Glanz von oben: über die ganze Breite, läuft nach unten weich aus (wie Bg.glass in Ui.kt und chat/glass.css).
+   Vorher 8 % Abstand links/rechts → harte Seitenkanten, sah aus wie ein kleiner Kasten in jeder Fläche (gemeldet 12.12.2026) */
+.glass::after{content:"";position:absolute;left:0;right:0;top:0;height:46%;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(255,255,255,.08),transparent)}
 .soft{position:relative;border-radius:var(--r,20px);background:linear-gradient(180deg,rgba(var(--fg),.08),rgba(var(--fg),.05))}
 .soft::before{opacity:.55}
 .tinted{position:relative;border-radius:var(--r,30px);
   background:linear-gradient(160deg,color-mix(in srgb,var(--hero-a) 22%,transparent),color-mix(in srgb,var(--hero-b) 10%,transparent)),linear-gradient(180deg,var(--g-top),var(--g-bot));
   -webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 14px 34px rgba(0,0,0,var(--shadow-a))}
+/* Auf den Seiten liegt hinter dem Glas nur der weiche Farbhintergrund (#bg, schon unscharf) – Weichzeichnen ändert dort fast nichts,
+   kostete aber bei jedem Seitenwechsel und beim Scrollen die meiste Zeit (gemessen 12.12.2026: ~40 % mehr flüssige Bilder ohne).
+   Wie in der Android-App (Frost, Backdrop.kt) und im Chat (chat-live.css). Leiste, Blätter und Hinweise über dem Inhalt behalten es. */
+#pages *{-webkit-backdrop-filter:none;backdrop-filter:none}
 
 /* Drücken: Fläche wölbt sich leicht (JS-Feder) */
 .pr{cursor:pointer;transform-origin:center;will-change:transform;touch-action:manipulation}
@@ -496,6 +502,8 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 .sgtile b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;margin-top:8px;line-height:1.25}
 .sgtile b.ms{font-size:13px}
 .sgtile span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+/* lange Wörter (z. B. „Geschwindigkeitsbeschränkung“) trennen statt rechts abschneiden (Fehler 12.12.2026) */
+.sgtile b,.sgtile span{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
 .sgtile em{display:block;font-style:normal;font-size:11px;font-weight:700;color:var(--yellow);margin-top:4px}
 .nofind{font-size:14px;color:var(--muted);margin:20px 0 0 4px}
 .mb8{margin-bottom:8px}
