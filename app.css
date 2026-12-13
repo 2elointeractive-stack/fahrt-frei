@@ -254,6 +254,21 @@ html[data-bar=vG] #tabs .tab svg{width:26px;height:26px}html[data-bar=vG] #tabs 
 .sheet{position:absolute;left:0;right:0;bottom:0;max-height:calc(100% - var(--sat) - 30px);display:flex;flex-direction:column;
   border-radius:28px 28px 0 0;background:var(--sheet);box-shadow:0 -10px 40px rgba(0,0,0,.35);will-change:transform;max-width:680px;margin:0 auto}
 .sheet::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+/* Blätter aus Glas (Vorschau 13.12.2026, webapp/vorschau-blatt.html): statt deckender Eigenfarbe eine große Glasscheibe
+   in den Farben des Designs – der Hintergrund scheint weich durch, je klarer, je stärker die Glas-Stufe. Designs ohne Glas bleiben. */
+html.blattglas:not([data-gl="x"]) .shbg{background:rgba(0,0,0,.24)}
+html.blattglas:not([data-gl="x"]) .sheet{
+  /* Lichtfarben des Designs auf dem Blatt (Standard: Pfirsich oben links, warmer Schimmer unten rechts) – sonst bleibt nur die Grundfarbe */
+  background:linear-gradient(180deg,color-mix(in srgb,var(--g-top) 55%,transparent),color-mix(in srgb,var(--g-bot) 55%,transparent)),
+    radial-gradient(150% 70% at 15% 0%,var(--blob1),transparent 80%),
+    radial-gradient(120% 55% at 95% 100%,var(--blob3),transparent 80%),
+    color-mix(in srgb,var(--bg) var(--sh-a,80%),transparent);
+  -webkit-backdrop-filter:blur(var(--sh-b,30px)) saturate(1.3);backdrop-filter:blur(var(--sh-b,30px)) saturate(1.3);box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+html.blattglas:not([data-gl="x"]) .sheet::before{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.3),inset 1px 0 0 rgba(255,255,255,.1),inset -1px 0 0 rgba(255,255,255,.06)}
+html.blattglas[data-theme="light"]:not([data-gl="x"]) .sheet::before{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),inset 1px 0 0 rgba(255,255,255,.5)}
+html.blattglas[data-gl="0"]{--sh-a:80%;--sh-b:30px}
+html.blattglas[data-gl="0.5"]{--sh-a:68%;--sh-b:22px}
+html.blattglas[data-gl="1"]{--sh-a:54%;--sh-b:12px}
 .grab{width:40px;height:5px;border-radius:3px;background:rgba(var(--fg),.22);margin:9px auto 4px;flex:none}
 .shin{overflow-y:auto;padding:12px 20px calc(var(--sab) + 24px);-webkit-overflow-scrolling:touch}
 .shh{margin:0 0 14px;font-size:20px}
@@ -824,7 +839,8 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 .dch i{flex:none;width:16px;height:16px;border-radius:8px}
 .dch span{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Design-Gruppen + Glas-Stärke (12.12.2026) */
-.g4sub{display:flex;align-items:baseline;gap:8px;margin:14px 4px 8px;font-size:13px;font-weight:700;color:var(--text)}
+.g4sub{display:flex;align-items:baseline;gap:8px;margin:14px 4px 8px;font-size:13px;font-weight:700;color:var(--text);white-space:nowrap}   /* Titel nie umbrechen (schmale Handys) */
+.g4sub small{white-space:normal;min-width:0}
 .g4sub small{font-weight:500;color:var(--faint);font-size:12px}
 .dgrid.g4own>.dch:first-child{grid-column:auto}
 .g4st{margin-top:10px;padding:12px 14px 10px;--r:18px}

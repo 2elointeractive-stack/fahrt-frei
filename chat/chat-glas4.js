@@ -7,8 +7,8 @@
 (function(){
   const html=document.documentElement,body=document.body;
   /* Stufe beim Laden: Android gibt sie in der Adresse mit (?glas=, sonst kurz falsches Glas bis appGlas kommt),
-     sonst gespeicherte Wahl; ohne Wahl Frosted Glass (Grundeinstellung seit 13.12.2026) */
-  let lv=.5;try{const s=JSON.parse(localStorage.getItem('ff.glasStark'));if(typeof s==='number')lv=s}catch(e){}
+     sonst gespeicherte Wahl; ohne Wahl Stufe Standard (Grundeinstellung, Wunsch 13.12.2026) */
+  let lv=0;try{const s=JSON.parse(localStorage.getItem('ff.glasStark'));if(typeof s==='number')lv=s}catch(e){}
   const qg=new URLSearchParams(location.search).get('glas');if(qg!==null&&!isNaN(+qg))lv=+qg;
   window.G4opt=Object.assign({level:lv},window.G4opt||{});
   // Hintergrund wie in der App: Grundfarbe + drei weiche Farbflecken; das Lichtwellen-Muster malt app-glas4.js hinein

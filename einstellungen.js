@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.28.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.28.1';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -22,7 +22,7 @@ function glasSlider() {
   const put = (i) => { show(i); Store.set('glasStark', i / 2); if (window.G4) G4.set({ level: i / 2 }); };
   r.addEventListener('input', () => put(+r.value));
   box.querySelectorAll('.lb span').forEach(s => s.addEventListener('click', () => put(+s.dataset.v)));
-  const v = Store.get('glasStark', .5); show(Math.round((typeof v === 'number' ? v : .5) * 2));   // ohne eigene Wahl: Frosted Glass
+  const v = Store.get('glasStark', 0); show(Math.round((typeof v === 'number' ? v : 0) * 2));   // ohne eigene Wahl: Stufe Standard
   return box;
 }
 

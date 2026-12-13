@@ -1,11 +1,11 @@
 {
-    "name":  "0.28.0",
-    "code":  40,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.28.0/Fahrt-frei_0.28.0.apk",
+    "name":  "0.28.1",
+    "code":  41,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.28.1/Fahrt-frei_0.28.1.apk",
     "notes":  [
-                  "Der Chat folgt dem Design und der Glas-Stärke der App.",
-                  "Frosted Glass liegt klar zwischen Standard und Liquid Glass und ist die Grundeinstellung.",
-                  "Das Design „Dämmerung“ heißt „Standard“; Besondere Looks stehen oben.",
-                  "Chat gedrückt halten: kein doppelter Chat mehr, weicher Übergang."
+                  "Blätter aus Glas: Einstellungen, Kalender und andere Blätter in den Farben deines Designs",
+                  "Glas-Stärke „Standard“ als Grundeinstellung",
+                  "Chat: ruhigeres Glas, Farbverlauf unter der Statusleiste",
+                  "Behoben: zu kräftige Tönung bei Liquid Glass, nachspringendes Glas und verspätete Schatten beim Seitenwechsel"
               ]
 }

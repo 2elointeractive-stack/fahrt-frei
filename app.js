@@ -448,7 +448,7 @@ const Tabs = {
     let drag = false, x0 = 0, moved = false, stopS = () => {};
     const at = (cx) => { const r = bar.getBoundingClientRect(), x = cx - r.left; let k = this.L.length - 1;
       for (let i = 0; i < this.L.length; i++) if (x < this.L[i] + this.W[i]) { k = i; break; } return k; };
-    bar.addEventListener('pointerdown', (e) => { drag = true; moved = false; x0 = e.clientX; bar.setPointerCapture(e.pointerId); this.stop && this.stop();
+    bar.addEventListener('pointerdown', (e) => { drag = true; moved = false; x0 = e.clientX; try { bar.setPointerCapture(e.pointerId); } catch (_) {} this.stop && this.stop();
       stopS(); stopS = spring(() => this.s || 1, (v) => { this.s = v; this.paint(); }, 1.1, { k: 700, d: 30 }); });
     bar.addEventListener('pointermove', (e) => { if (!drag) return; if (Math.abs(e.clientX - x0) > 6) moved = true; if (!moved) return;
       const r = bar.getBoundingClientRect(), i = at(e.clientX); this.x = Math.max(this.L[0], Math.min(this.L[this.L.length - 1] + this.W[this.W.length - 1] - this.w, e.clientX - r.left - this.w / 2)); this.hover(i); this.paint(); });

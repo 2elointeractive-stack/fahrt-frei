@@ -21,8 +21,14 @@ body.q .l3seg::before,body.q .l3seg::after,body.q .seg::before,body.q .seg::afte
 body.q .l3seg>button,body.q .seg>button{height:38px;border-radius:12px;font-size:14px;font-weight:400}
 body.q .l3seg>button.on,body.q .seg>button.on{font-weight:600}
 /* Hinter dem durchsichtigen Chat liegt für die Seite nichts – Unschärfe verwischte nur Leere und kostete jedes Bild ~18 ms.
-   Nur im Gespräch (Hintergrundbild) bleibt sie. */
-.tabbed .pane:not(#pChat) .glass,.tabbed .pane:not(#pChat) .glass *,.tabbed .pane:not(#pChat) .search{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+   Nur im Gespräch (Hintergrundbild) bleibt sie.
+   Fehler 13.12.2026: galt auch bei Frosted/Liquid Glass – dort malt der Chat seinen Hintergrund selbst (chat-glas4.js),
+   das Glas blieb ohne Wirkung und sah anders aus als in der App. Darum nur noch bei Stufe Standard (ohne html.g4). */
+/* Oben unter der Statusleiste wie in der App (MainActivity topFade): Verlauf in Hintergrundfarbe .92 → .8 → 0,
+   damit hochgescrollte Inhalte nicht unter Uhrzeit und Symbole laufen (Fehler 13.12.2026). */
+.live .pane:not(#pChat)::after{content:'';position:absolute;left:0;right:0;top:0;height:calc(var(--top,24px) + 20px);pointer-events:none;z-index:5;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 92%,transparent),color-mix(in srgb,var(--bg) 80%,transparent) 50%,transparent)}
+html:not(.g4) .tabbed .pane:not(#pChat) .glass,html:not(.g4) .tabbed .pane:not(#pChat) .glass *,html:not(.g4) .tabbed .pane:not(#pChat) .search{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* Seitenwechsel wie in der App (Ui.kt rise): Inhalte kommen gestaffelt leicht von rechts und von unten, 420 ms; beim
    Verlassen blenden sie kurz aus. „out“ = unsichtbar, bis der Reiter wieder geöffnet wird (kein Aufblitzen). */
 .tabbed.out .pane:not(.away):not(.later) .scroll>*,.tabbed.out .pane:not(.away):not(.later) .reg>*{opacity:0}

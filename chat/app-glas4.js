@@ -17,10 +17,13 @@
   /* Glas-Stärke aus den Einstellungen, drei Stufen (Wunsch 12.12.2026):
      0 = Glas wie bisher (nichts geändert) · 1 = neues flüssiges Glas, ein Tick mehr Milchglas · 2 = neues Glas, klar.
      level wird intern als 0 / 0,5 / 1 geführt. Brechung, Muster und Lichtkante sind in Stufe 1 und 2 gleich. */
-  let saved = .5;   // Grundeinstellung seit 13.12.2026: Frosted Glass (Wunsch), im Standard-Design; wer die Stärke selbst gewählt hat, behält sie
+  let saved = 0;   // Grundeinstellung (Wunsch 13.12.2026): Stufe Standard im Standard-Design; wer die Stärke selbst gewählt hat, behält sie
   try { const s = JSON.parse(localStorage.getItem('ff.glasStark')); if (typeof s === 'number') saved = s; } catch (e) {}
   // Vergleichsseite (prototype/glas-stufen.html): Stufe per Adresse, ohne zu speichern; frost=alt zeigt die alte Frosted-Stufe
   const qp = new URLSearchParams(location.search); if (qp.has('glas')) saved = +qp.get('glas') || 0;
+  const IN_APP = qp.get('app') === '1';   // Chat in der Android-App: Glas wie GlasBrechung.kt
+  // Blätter aus Glas (abgenommen 13.12.2026, Vorschau webapp/vorschau-blatt.html); ?blatt=alt zeigt das alte deckende Blatt
+  if (qp.get('blatt') !== 'alt') html.classList.add('blattglas');
   const opt = Object.assign({ level: saved, pattern: 'wellen', alt: qp.get('frost') === 'alt' }, window.G4opt || {});
   function derive() { const L = opt.level <= .01 ? 0 : opt.level < .99 ? .5 : 1; opt.L = L;
     /* Frosted Glass als echte Mitte (13.12.2026): vorher waren Muster, Kante und Brechung wie bei Liquid Glass –
@@ -53,6 +56,7 @@ html.g4 .glass::after{background:linear-gradient(180deg,var(--g4-gloss),transpar
     return (alphaOf(v('--g-top')) + alphaOf(v('--g-bot'))) / 2 < .9 && !['neon', 'kreide'].includes(html.dataset.design);
   }
   function style() {
+    html.dataset.gl = isGlass() ? String(opt.L) : 'x';   // Glas-Stufe für CSS (Blätter aus Glas); x = Design ohne Glas
     const on = isGlass() && opt.L > 0; html.classList.toggle('g4', on); if (!on) return;
     const light = html.dataset.theme === 'light', set = (k, x) => { if (html.style.getPropertyValue(k) !== x) html.style.setProperty(k, x); };
     // Licht der Kante: weiß, leicht in die Lichtfarbe des Designs getönt; Stärke wächst mit dem Regler
@@ -73,6 +77,7 @@ html.g4 .glass::after{background:linear-gradient(180deg,var(--g4-gloss),transpar
     const bg = doc.getElementById('bg'); if (!bg) return;
     if (!cv) { cv = doc.createElement('canvas'); cv.id = 'g4bg'; bg.appendChild(cv); }
     const on = isGlass() && opt.L > 0 && opt.pattern !== 'keins'; cv.style.opacity = on ? opt.pat : 0; if (!on) return;
+    if (innerWidth < 2 || innerHeight < 2) return;   // versteckt vorgeladen (Chat in der Web-App): noch keine Größe – beim ersten resize gemalt
     const sig = [opt.pattern, html.dataset.design, html.dataset.theme, innerWidth, innerHeight].join(); if (cv.dataset.sig === sig) return; cv.dataset.sig = sig;   // nur neu malen, wenn nötig (Regler ändert nur die Deckkraft)
     const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -170,7 +175,16 @@ html.g4 .glass::after{background:linear-gradient(180deg,var(--g4-gloss),transpar
     // Milchglas je nach Stufe: Stufe 2 fast klar, Stufe 1 ein Tick weicher
     const blur = ((kind === 'card' ? (1 - opt.clear) * 1.5 : 4) + opt.frost * (kind === 'card' ? 1 : 1.6)).toFixed(1);
     const rest = (base.get(el) || '').replace(/blur\(\s*[\d.]+px\s*\)/, '').trim() || 'saturate(1.35)';
-    const val = (canBend ? `url(#${filterFor(w, h, Math.round(r), kind)}) ` : '') + `blur(${blur}px) ${rest}`;
+    /* Chat in der Android-App (?app=1, 13.12.2026): kein Biegen – das SVG-Biegen rechnet die WebView bei jedem Bild auf dem
+       Prozessor → Chat ruckelte. Liquid Glass dort ohne Filter (klar), Frosted Glass nur Weichzeichnen (Grafikkarte, günstig).
+       Web-App und Vorschau bleiben unverändert. */
+    let val = (canBend ? `url(#${filterFor(w, h, Math.round(r), kind)}) ` : '') + `blur(${blur}px) ${rest}`;
+    // (Versuch „nur äußere Flächen biegen“ am 13.12.2026 verworfen – Nutzer: lieber ruhig ohne Biegen)
+    // Glas in einer Glasfläche (Pillen, Knöpfe) nicht noch einmal weichzeichnen – wie in der App, spart Rechenzeit beim Scrollen
+    if (IN_APP) val = opt.frost && !el.parentElement.closest(SEL) ? `blur(${blur}px)` : 'none';
+    // Kacheln auf einem Glas-Blatt: das Blatt ist schon Glas. Ein eigener Filter sähe im Browser nur das Blatt ohne den Hintergrund
+    // dahinter und würde dadurch grau (helle Designs, Frosted/Liquid) – also ohne Filter, nur Glasfarbe und Lichtkante
+    if (html.classList.contains('blattglas') && el.closest('.sheet')) val = 'none';
     el.style.backdropFilter = val; el.style.webkitBackdropFilter = val; el.dataset.g4 = key; el.dataset.g4b = 1;
     // eigener Schatten des Designs bleibt (jedes Mal frisch gelesen – er ändert sich mit dem Design)
     if (kind !== 'card') { el.style.boxShadow = ''; const s0 = getComputedStyle(el).boxShadow; el.style.boxShadow = 'var(--g4-in)' + (s0 && s0 !== 'none' ? ',' + s0 : ''); }
