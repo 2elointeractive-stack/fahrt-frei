@@ -328,7 +328,8 @@ const Cards = {
     });
   },
   /* Karte anlegen / ändern / löschen */
-  edit(c, preDeck) {
+  /* pre = {q, a, src, done}: neue Karte aus einer markierten Stelle (anl-karte.js) oder einem Scan – Seite dahinter bleibt offen */
+  edit(c, preDeck, pre) {
     const kinds = ['normal', 'wortlaut', 'definition']; let kind = Math.max(0, kinds.indexOf(c ? c.kind : 'normal'));
     const all = Content.decks(); let mod = (c && c.deck) || preDeck || (all.includes(this.deck) ? this.deck : all[0] || DECKS[0]);
     const decks = [...new Set(all.concat([c && c.deck, mod].filter(Boolean)))];
@@ -353,10 +354,11 @@ const Cards = {
       nb.append(nf, btn('Anlegen', 'auto', make)); fill();
       const mw = h(`<div></div>`); mw.append(mr, nb);
       col.append(labeled('Modul', mw), labeled('Art', Seg(['Normal', 'Wortlaut', 'Definition'], kind, (i) => { kind = i; })));
-      const q = field('Frage', c ? c.q : '', true); q.rows = 2;
+      if (pre && pre.src) col.append(h(`<div class="lb">Fundstelle</div>`), h(`<div class="tags" style="margin:0 4px 14px"><span class="pill acc">${esc(pre.src)}</span></div>`));
+      const q = field('Frage', c ? c.q : pre ? pre.q : '', true); q.rows = 2;
       const mn = field('Eselsbrücke (freiwillig)', c ? c.mn || '' : '');
       // Aussehen der Antwort mit Vorschau-Karte (looks.js, Vorschau karten-layout.html)
-      le = new LookEd(col, c, q, () => mod);
+      le = new LookEd(col, c || pre, q, () => mod);
       col.append(labeled('Frage', q)); le.addAnswer(); col.append(labeled('Eselsbrücke', mn));
       col.append(btn(c ? 'Änderung speichern' : 'Speichern', 'mt14', () => {
         // Name im „Neues Modul“-Feld eingetippt, aber nicht „Anlegen“ gedrückt → jetzt anlegen (wie CardsPage.kt)
@@ -366,7 +368,9 @@ const Cards = {
         let t = c; if (!t) { t = { id: 'own|' + Date.now(), deck: mod, kind: 'normal', q: '', a: '' }; Content.cards.push(t); }
         if (c && c.id && !c.id.startsWith('own|') && (t.deck !== mod || t.kind !== kinds[kind] || t.q !== qs || t.a !== as || (t.mn || '') !== nm || (t.look || '') !== nl || (t.lm || '') !== nmeta)) t.ed = true;
         Object.assign(t, { deck: mod, kind: kinds[kind], q: qs, a: as, mn: nm, look: nl, lm: nmeta }); if (!nl) { delete t.look; delete t.lm; }
+        if (pre && pre.src) t.src = pre.src;
         Content.save(); Sheet.close();
+        if (pre) { if (pre.done) pre.done(t); toast(`In „${t.deck}“ gespeichert ✓`); if (App.cur < 3) render(App.cur, false); return; }
         if (!c && !this.listView) { this.deck = t.deck; this.idx = Math.max(0, this.deckCards().indexOf(t)); toast('Karte gespeichert ✓'); }
         else if (!c) { this.openDecks.add(t.deck); toast('Karte gespeichert ✓'); } else toast('Änderung gespeichert ✓');
         if (App.cur === 1) render(1, !c); else go(1);
@@ -380,3 +384,5 @@ const Cards = {
   },
 };
 App.pages[1] = Cards;
+/* Neue Karte aus den Anlagen (bridge.js newCard) */
+window.cardFrom = (pre, done) => Cards.edit(null, null, { q: String(pre.q || ''), a: String(pre.a || ''), src: String(pre.src || ''), done });

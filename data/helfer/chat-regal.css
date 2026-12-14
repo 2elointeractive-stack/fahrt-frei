@@ -4,7 +4,7 @@
 .rgseg{display:flex;padding:4px;border-radius:15px;margin:2px 0 8px;flex:none}
 .rgseg button{height:32px;border-radius:11px;font-size:13px;font-weight:650;color:var(--muted)}
 .rgseg button.on{color:var(--text)}
-.rgseg button i{font-style:normal;font-size:11px;color:var(--faint)}
+.rgseg button i{font-style:normal;margin-left:5px;font-size:11px;color:var(--faint)}
 .rgseg .lens{border-radius:11px}
 .rgsec{display:flex;align-items:center;gap:7px;margin:14px 4px 7px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .rgsec em{margin-left:auto;font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--faint)}

@@ -133,7 +133,7 @@ const _cm=chatMenu;chatMenu=function(){_cm();const c=cur;if(!c||!c.grp)return;co
 
 /* „Nur Admins schreiben“: Eingabe weg, Hinweis statt dessen */
 const _rc=renderChat;renderChat=function(a,u){_rc(a,u);const c=cur;if(!c)return;const ub=$('unblock');if(ub)ub.style.display='';
-  if(c.grp&&gtab===0&&rulesOf(c).send&&!amAdm(c)){$('comp').style.display='none';$('blockbar').style.display='';$('blockTx').textContent='Nur Gruppen-Admins können Nachrichten senden.';if(ub)ub.style.display='none'}};
+  if(c.grp&&gtab===0&&rulesOf(c).send&&!amAdm(c)&&!(U[0]&&U[0].teacher)){$('comp').style.display='none';$('blockbar').style.display='';$('blockTx').textContent='Nur Gruppen-Admins können Nachrichten senden.';if(ub)ub.style.display='none'}};
 
 /* ---------- Speicher in der Verwaltung (nur Admin) ---------- */
 const LIM={files:1024**3,db:500*1024**2};

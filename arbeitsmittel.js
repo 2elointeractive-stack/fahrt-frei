@@ -7,9 +7,8 @@ const AmPage = {
   open(k) { this.sel = k; this.run = null; },
   /* Für die Suche auf der Startseite (f = schon mit fold vereinfacht) */
   search(f) { return AmData.list.filter(m => hitText(`${m.n} ${m.kurz || ''}`, f)).map(m => ({ t: m.n, s: m.kurz || '', icon: 'AM', open: () => { this.open(m.k); go(5); } })); },
-  farbe: (m) => m.offen ? 'var(--muted)' : m.farbe === 'r' ? 'var(--red)' : m.farbe === 'g' ? 'var(--green)' : 'var(--accent)',
+  farbe: (m) => m.farbe === 'r' ? 'var(--red)' : m.farbe === 'g' ? 'var(--green)' : 'var(--accent)',
   sub(m) {
-    if (m.offen) return 'Was noch fehlt';
     const n = (m.teile || []).reduce((s, t) => s + (t.pts || []).length, 0), b = (m.muster || []).length + (m.vordruck || []).length, fr = (m.fragen || []).length;
     return `${n} Regeln` + (b > 0 ? ` · ${b} ${b === 1 ? 'Beispiel' : 'Beispiele'}` : '') + (fr ? ` · ${fr} Fragen` : '');
   },

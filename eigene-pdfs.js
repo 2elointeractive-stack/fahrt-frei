@@ -1,4 +1,4 @@
-/* Eigene Anlagen (PDFs) in der Web-App – wie OwnDocs.kt in Android (12.12.2026).
+/* Meine Unterlagen (eigene PDFs) in der Web-App – wie OwnDocs.kt in Android. Getrennt von den Anlagen: eigene Seite OwnWeb (sheet.js).
    Beim Hinzufügen liest pdf.js (Mozilla, lib/pdfjs, nur hier geladen) die PDF einmal: Text jeder Seite + Seitenbilder
    (klein für die Übersicht, groß zum Lesen). Alles bleibt nur auf diesem Gerät (IndexedDB „ff-own“).
    Der Offline-Dienst (sw.js) liefert es der Anlagen-Seite unter denselben Adressen wie Android:
@@ -36,7 +36,7 @@ const OwnDocs = (() => {
 
   /* Anlagen und Helfer neu laden, damit sie die Änderung kennen */
   function changed() {
-    for (const s of [window.AnlWeb, window.HelpWeb]) { try { if (s && s.win) s.win.location.reload(); } catch (e) {} }
+    for (const s of [window.OwnWeb, window.HelpWeb]) { try { if (s && s.win) s.win.location.reload(); } catch (e) {} }
     if (App.cur === MINE) render(MINE, false);
   }
 
@@ -60,7 +60,7 @@ const OwnDocs = (() => {
     if (busy) return toast('Eine PDF wird gerade gelesen …');
     if (!file) return;
     if (file.size > MAX) return toast('Die PDF ist zu groß (höchstens 80 MB)');
-    let name = (file.name || '').replace(/\.pdf$/i, '').replace(/_/g, ' ').trim().slice(0, 80) || 'Eigene Anlage';
+    let name = (file.name || '').replace(/\.pdf$/i, '').replace(/_/g, ' ').trim().slice(0, 80) || 'Eigene PDF';
     busy = true; toast(`„${name}“ wird gelesen …`);
     const id = 'own' + Date.now().toString(36);
     let task = null;
@@ -104,15 +104,15 @@ const OwnDocs = (() => {
     toast(`„${d.name || d.n}“ gelöscht`); changed();
   }
 
-  /* ---------- Blatt „Anlagen verwalten“ (wie OwnDocs.manage in Android) ---------- */
+  /* ---------- Blatt „Meine Unterlagen“: PDFs hinzufügen und löschen (wie OwnDocs.manage in Android) ---------- */
   let open = false;
   function manage() {
     open = true;
     Sheet.open((col) => {
-      col.append(h(`<h2 class="shh">Anlagen verwalten</h2>`),
-        h(`<p class="shnote" style="margin:4px 4px 16px">Eigene PDFs bleiben nur auf diesem Gerät. Mit Text sind sie in den Anlagen und beim Helfer durchsuchbar; Scans ohne Text kann man nur ansehen.</p>`),
+      col.append(h(`<h2 class="shh">PDFs hinzufügen oder löschen</h2>`),
+        h(`<p class="shnote" style="margin:4px 4px 16px">Eigene PDFs bleiben nur auf diesem Gerät. Mit Text sind sie durchsuchbar, auch beim Helfer; Scans ohne Text kann man nur ansehen.</p>`),
         btn(busy ? 'Wird gelesen …' : 'PDF hinzufügen', '', () => { if (!busy) pick(); }));
-      col.append(sec('Eigene Anlagen', 's22'));
+      col.append(sec('Meine Unterlagen', 's22'));
       const own = list();
       if (!own.length) col.append(h(`<p class="shnote" style="margin:6px 4px 0">Noch keine. Tipp: Unterlagen aus dem Unterricht als PDF speichern und hier hinzufügen.</p>`));
       own.forEach((d) => {
@@ -120,8 +120,15 @@ const OwnDocs = (() => {
         r.append(btn('Löschen', 'ghost sm', () => confirmDel(d)));
         col.append(r);
       });
-      col.append(sec('Mitgelieferte Anlagen', 's22'),
-        h(`<p class="shnote" style="margin:4px 4px 4px">Ausgeblendete erscheinen nicht mehr in der Liste und der Suche der Anlagen. Der Helfer kennt die Richtlinien trotzdem.</p>`));
+      col.append(btn('Fertig', 'ghost', () => Sheet.close()));
+    });
+  }
+  /* ---------- Blatt „Anlagen ein- und ausblenden“ (OwnDocs.manageBuiltin) ---------- */
+  function manageBuiltin() {
+    open = false;
+    Sheet.open((col) => {
+      col.append(h(`<h2 class="shh">Anlagen ein- und ausblenden</h2>`),
+        h(`<p class="shnote" style="margin:4px 4px 10px">Ausgeblendete erscheinen nicht in der Liste und der Suche der Anlagen. Der Helfer kennt die Richtlinien trotzdem.</p>`));
       const hid = new Set(hidden());
       BUILTIN.forEach(([id, n], i) => col.append(switchRow(n, hid.has(id) ? 'ausgeblendet' : 'wird angezeigt', !hid.has(id), (on) => {
         const s = new Set(hidden()); if (on) s.delete(id); else s.add(id); Store.set('ownHidden', [...s]);
@@ -143,7 +150,7 @@ const OwnDocs = (() => {
   }
 
   return {
-    list, manage, add,
+    list, manage, manageBuiltin, add,
     listJson: () => JSON.stringify(list().map(({ id, n, p, text }) => ({ id, n, p, text }))),
     hiddenJson: () => JSON.stringify(hidden()),
   };

@@ -145,10 +145,16 @@ html.app .sheet .open{display:none}
 .sigimg{display:flex;gap:8px;margin:8px 0 2px;flex-wrap:wrap}
 .sigimg figure{margin:0;background:#fff;border-radius:12px;padding:6px;text-align:center;font-size:11px;color:#4a5670;box-shadow:inset 0 0 0 1px rgba(21,33,58,.06)}
 .sigimg img{display:block;height:92px;width:auto;max-width:130px;object-fit:contain;margin:0 auto 3px}
+.sigimg.kl img{height:54px}
+.m .kurz{font-size:15px;line-height:1.5;margin:2px 0 4px}
+.m .netz{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+.wl.satz{font-size:14.5px;font-weight:600}
+ul.chk{list-style:none;padding-left:0}
 .rows{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .rw{display:block;width:100%;text-align:left;padding:9px 11px;border-radius:13px;background:rgba(var(--fg),.05);box-shadow:inset 0 0 0 1px rgba(var(--fg),.07);font-size:13px;line-height:1.4}
 .rw b{display:block;font-size:13px;font-weight:650}
 .rw span{color:var(--muted);font-size:12.5px}
+.rw span b{display:inline;font-size:inherit;font-weight:600}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .cmp>div{padding:10px;border-radius:13px;background:rgba(var(--fg),.05);font-size:13px;line-height:1.45}
 .cmp b{display:block;font-size:14px;margin-bottom:4px}
@@ -241,6 +247,7 @@ html.app .sheet .open{display:none}
 <script src="karten.js"></script>
 <script src="anl/fachbuch.js"></script>
 <script src="anl/kleinstadt.js"></script>
+<script src="helfer-wissen.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
@@ -458,20 +465,30 @@ const FB=[];(ANL.fachbuch?ANL.fachbuch.pages:[]).forEach((pg,pi)=>{if(pi<4)retur
 function fbSearch(q){const T=qToks(q);if(!T.length)return[];const out=[];for(const d of FB){let h=0;T.forEach(t=>{if(d.s.includes(' '+t))h++;});if(h/T.length>=.75)out.push({d,s:h+(d.s.includes(' '+nz(q).trim()+' ')?2:0)-d.text.length/4000});}
   return out.sort((a,b)=>b.s-a.s).slice(0,3);}
 
-/* Eigene Anlagen (in der App hochgeladene PDFs, OwnDocs.kt): durchsuchen wie das Fachbuch, Quelle = Name der Datei */
+/* Eigene Unterlagen (in der App hochgeladene PDFs, OwnDocs.kt): durchsuchen wie das Fachbuch, Quelle = Name der Datei. Immer nach den Richtlinien und so gekennzeichnet */
 const OWNP=[];
 (function(){if(typeof Android==='undefined'||!Android.ownList)return;let L=[];try{L=JSON.parse(Android.ownList());}catch(e){}
   L.filter(o=>o.text).forEach(o=>{const s=document.createElement('script');s.src='../own/'+o.id+'.js';
-    s.onload=()=>{const a=ANL[o.id];if(!a)return;a.pages.forEach((pg,pi)=>pg.split(/\n\s*\n|(?<=[.:])\n(?=[A-ZÄÖÜ(])/).forEach(par=>{
-      const t=par.replace(/-\n(?=[a-zäöü])/g,'').replace(/\n/g,' ').replace(/\s{2,}/g,' ').trim();
-      if(t.length<60||(t.match(/[A-Za-zÄÖÜäöüß]{3,}/g)||[]).length<8)return;
-      OWNP.push({type:'own',title:o.n,text:t,s:nz(t),ts:'',ref:{r:o.n,s:'',d:o.id,p:pi+1},head:o.n+' · S. '+(pi+1)});}));};
+    s.onload=()=>{const a=ANL[o.id];if(!a)return;a.pages.forEach((pg,pi)=>{let c='',last=null;/* c = kurze Zeile (Überschrift, „… lautet:“): gehört zum nächsten Absatz, nie wegwerfen */
+      pg.split(/\n\s*\n|(?<=[.:])\n(?=[A-ZÄÖÜ(])/).forEach(par=>{
+      const t=(c+' '+par.replace(/-\n(?=[a-zäöü])/g,'').replace(/\n/g,' ')).replace(/\s{2,}/g,' ').trim();
+      if(t.length<60||(t.match(/[A-Za-zÄÖÜäöüß]{3,}/g)||[]).length<8){c=t;return;}
+      c='';OWNP.push(last={type:'own',title:o.n,text:t,s:nz(t),ts:'',ref:{r:o.n,s:'',d:o.id,p:pi+1},head:o.n+' · S. '+(pi+1)});});
+      if(c&&last){last.text+=' '+c;last.s=nz(last.text);}
+      else if(/[A-Za-zÄÖÜäöüß]{3,}/.test(c))OWNP.push({type:'own',title:o.n,text:c,s:nz(c),ts:'',ref:{r:o.n,s:'',d:o.id,p:pi+1},head:o.n+' · S. '+(pi+1)});});};
     document.head.appendChild(s);});})();
 function ownSearch(q){const T=qToks(q);if(!T.length)return[];const out=[];for(const d of OWNP){let h=0;T.forEach(t=>{if(d.s.includes(' '+t))h++;});if(h/T.length>=.75)out.push({d,cov:h/T.length,s:h+(d.s.includes(' '+nz(q).trim()+' ')?2:0)-d.text.length/4000});}
   return out.sort((a,b)=>b.s-a.s).slice(0,3);}
+/* Stellen in eigenen Unterlagen, in denen eines dieser Wörter steht – beste zuerst */
+function ownWith(words,q){const W=words.map(w=>begBase(nz(w).trim())),T=qToks(q);
+  return OWNP.filter(d=>W.some(w=>d.s.includes(w))).map(d=>({d,s:T.filter(t=>d.s.includes(' '+t)).length-d.text.length/4000})).sort((a,b)=>b.s-a.s).slice(0,3);}
 function ownAns(ow,q){const d=ow[0].d;ctx.last={kind:'doc',d,ref:d.ref,name:d.title,x:d.text};
-  return botSay(`<p>In deiner eigenen Anlage <b>${esc(d.title)}</b> steht dazu:</p><p>${markT(esc(bestSnip(d,qToks(q),300)),qToks(q))}</p>`+
-    srcBtn(ow.map(o=>`<div class="sh">${esc(o.d.head)}</div><div class="wl" style="white-space:normal">${markT(esc(o.d.text.slice(0,900)),qToks(q))}${o.d.text.length>900?' …':''}</div><div>${fsChip(o.d.ref)}</div>`),ow.length>1?ow.length+' Stellen in eigenen Anlagen':'Stelle in deiner Anlage'),{mood:'unsure'});}
+  return botSay('<p>In den Richtlinien finde ich dazu nichts Passendes.</p>'+ownBlock(ow,q),{mood:'unsure'});}
+/* Passt eine eigene Unterlage genau, hängt botSay sie unter die (unsichere) Antwort aus den Richtlinien */
+function ownTail(q){const ow=OWNP.length&&qToks(q).length>1?ownSearch(q):[];ctx.ownTail=ow.length&&ow[0].cov===1?ownBlock(ow,q):'';}
+function ownBlock(ow,q){const d=ow[0].d;
+  return `<div class="lbl">Eigene Unterlage, keine Richtlinie</div><p><b>${esc(d.title)}</b>: ${markT(esc(bestSnip(d,qToks(q),300)),qToks(q))}</p>`+
+    srcBtn(ow.map(o=>`<div class="sh">${esc(o.d.head)}</div><div class="wl" style="white-space:normal">${markT(esc(o.d.text.slice(0,900)),qToks(q))}${o.d.text.length>900?' …':''}</div><div>${fsChip(o.d.ref)}</div>`),ow.length>1?ow.length+' Stellen in deinen eigenen Unterlagen':'Stelle in deiner eigenen Unterlage',true);}
 /* ================= Erkennen ================= */
 const SIGK=new Map();SIGS.forEach(s=>SIGK.set(nz(s.n).trim().replace(/\s/g,''),s));
 const SIGNAME=[];
@@ -529,7 +546,10 @@ function findTas(q,raw){const W=raw.replace(/[?!.,„“"]/g,' ').split(/\s+/).f
 
 /* ================= Chat-Ausgabe ================= */
 const msgs=$('#msgs');
-function scrollEnd(){requestAnimationFrame(()=>msgs.scrollTo({top:msgs.scrollHeight,behavior:'smooth'}));}
+/* ans Ende – bei langen Antworten aber nur so weit, dass ihr Anfang oben stehen bleibt */
+function scrollEnd(){requestAnimationFrame(()=>{const l=[...msgs.querySelectorAll('.m')].pop();let top=msgs.scrollHeight-msgs.clientHeight;
+  if(l){top=Math.min(top,l.offsetTop-(l.offsetParent===msgs?0:msgs.offsetTop)-12);}   /* offsetTop: ohne die Einblend-Bewegung */
+  msgs.scrollTo({top:Math.max(0,top),behavior:'smooth'});});}
 function addMe(t){const e=document.createElement('div');e.className='m me';e.textContent=t;msgs.appendChild(e);scrollEnd();}
 function fsChip(ref,T){if(!ref)return'';const lbl=(ref.r||'')+(ref.s&&ref.s!=='Begriff'?' · '+ref.s:'')+(ref.p?' · S. '+ref.p:'');
   return `<button class="fs${ref.d==='tasten'?' book':''}" data-pg="${esc(ref.d)}|${ref.p}|${esc(ref.r)}|${esc((T||[]).join(' '))}">📄 ${esc(lbl)}</button>`;}
@@ -544,9 +564,9 @@ function linkify(html,skip,max=3){if(!LINKRE)buildLinks();let n=0;const used=new
     if(!ask||n>=max||used.has(k1)||used.has(k2))return m;used.add(k1);used.add(k2);n++;return `<button class="ent" data-ask="${esc(ask)}">${m}</button>`;})).join('');}
 
 let busy=false;
-function botSay(html,opt={}){/* Denkpause, dann Antwort mit Wort-für-Wort-Einblendung */
+function botSay(html,opt={}){if(ctx.ownTail){if((ctx.ownOk||opt.mood==='unsure')&&!html.includes('Eigene Unterlage, keine Richtlinie'))html+=ctx.ownTail;ctx.ownTail='';}/* Denkpause, dann Antwort mit Wort-für-Wort-Einblendung */
   /* nach jeder Fach-Erklärung: „Einfacher erklärt“ und „Beispiel“ anbieten */
-  if(/class="srcbtn/.test(html)){const c=(opt.chips||[]).filter(x=>x!=='Mehr dazu'||true);if(!c.includes('Einfacher erklärt'))c.splice(0,0,'Einfacher erklärt');if(!c.includes('Gib mir ein Beispiel'))c.splice(1,0,'Gib mir ein Beispiel');opt={...opt,chips:c.slice(0,5)};}
+  if(!opt.raw&&/class="srcbtn/.test(html)){const c=(opt.chips||[]).filter(x=>x!=='Mehr dazu'||true);if(!c.includes('Einfacher erklärt'))c.splice(0,0,'Einfacher erklärt');if(!c.includes('Gib mir ein Beispiel'))c.splice(1,0,'Gib mir ein Beispiel');opt={...opt,chips:c.slice(0,5)};}
   return new Promise(res=>{busy=true;setAv('think');const ty=document.createElement('div');ty.className='m bot glass typing short';ty.innerHTML='<i></i><i></i><i></i>';msgs.appendChild(ty);scrollEnd();
     const wait=Math.min(1100,380+html.length*.35);
     setTimeout(()=>{ty.remove();const e=document.createElement('div');e.className='m bot glass'+(opt.short?' short':'');e.innerHTML=html;msgs.appendChild(e);
@@ -694,25 +714,25 @@ function entityOf(txt){txt=txt.replace(/^(dem|der|die|das|den|einem?r?|einen)\s+
   const h=r.hits.find(x=>key.length>3&&titleOf(x.d).startsWith(key));
   if(h&&r.conf>.3)return{doc:h.d,T:r.T};return null;}
 
-function fallback(q0){/* Füllwörter raus, die sonst falsche Treffer bringen ("kennen" -> "Kennung") */
+async function fallback(q0){/* Füllwörter raus, die sonst falsche Treffer bringen ("kennen" -> "Kennung") */
   const q=q0.replace(/\b(kennen|kennst|kenne|nennen|nenne|nenn|aufzählen|macht|mache|machen|tut|tun|passiert|eigentlich|genau|bitte|mal|sie|du|ich|man)\b/gi,' ').replace(/\s+/g,' ').trim()||q0;
   const r=search(q,{boost:d=>d.ref&&d.ref.d==='r4829009'?1.15:1});ctx.more={r,pos:0};   /* Sp Dr 60 (Kleinstadt) leicht bevorzugt */
   /* Reihenfolge: 1.–2. Richtlinien, 3. Lernkartei, 4. Fachbuch, 5. normal weiterreden */
   if(r.conf<.3&&!r.hits.some(h=>h.cov>=.75)){const t=talkMatch(q0);if(t)return t;}
-  /* 1. eine Richtlinien-Stelle passt gut */
+  /* 0. Antwort-Karte, die am nächsten kommt – mit 
   if(r.hits.length&&r.conf>=.42&&r.hits[0].cov>=.6){const d=r.hits[0].d;const others=r.hits.slice(1,4).filter(h=>h.s>r.hits[0].s*.55);ctx.more.pos=1+others.length;
     return botSay(docAnswer(d,r.T,null,others,q),{chips:['Mehr dazu','Wo steht das?','Frag mich dazu ab']});}
   /* 2. Richtlinien haben nur Ungefähres: das Nächstliegende erklären, ehrlich sagen, dass es nur ungefähr passt */
   const k=kartFind(q);
-  /* eigene Anlage passt genau (alle Suchwörter), die Richtlinien nur ungefähr: erst die eigene Anlage */
-  const ow=ownSearch(q);if(ow.length&&ow[0].cov===1&&!(r.hits.length&&r.hits[0].cov===1))return ownAns(ow,q);
+  const ow=ownSearch(q);ownTail(q0);
   const onTopic=r.hits.length&&(r.conf>=.3||r.T.some(t=>t.length>3&&r.hits[0].d.ts.includes(t)));
-  if(r.hits.length&&r.hits[0].cov>=.5&&onTopic){const top=r.hits.slice(0,3);ctx.more.pos=3;const d=top[0].d;ctx.last={kind:'doc',d,ref:d.ref,name:d.title,x:d.text};
-    return botSay(`<p>Genau so steht das nirgends. Am nächsten dran ist <b>${esc(d.title)}</b>:</p>`+simplify(d,r.T)+srcBtn(top.map(o=>exPart(o.d,r.T,true)),srcLabel(top.map(o=>o.d))),{mood:'unsure',chips:['Mehr Treffer','Frag anders: Stichwort']});}
+  {const s=KLUG.satzAntwort(q0);if(s)return s;}
+  if(r.hits.length&&(r.hits[0].cov>.5||r.hits[0].cov===.5&&!KLUG.fremd(q0))&&onTopic){const top=r.hits.slice(0,3);ctx.more.pos=3;const d=top[0].d;ctx.last={kind:'doc',d,ref:d.ref,name:d.title,x:d.text};
+    return botSay(`<p>Genau so steht das ${ctx.ownTail?'in den Richtlinien nicht':'nirgends'}. Am nächsten dran ist <b>${esc(d.title)}</b>:</p>`+simplify(d,r.T)+srcBtn(top.map(o=>exPart(o.d,r.T,true)),srcLabel(top.map(o=>o.d))),{mood:'unsure',chips:['Mehr Treffer','Frag anders: Stichwort']});}
   /* 3. Richtlinien haben nichts: deine Lernkartei (ausdrücklich so gekennzeichnet) */
   if(k){ctx.last={kind:'kart',name:k.q,ref:null,x:k.a};
     return botSay(`<p>In den Richtlinien finde ich dazu nichts Passendes. In deiner <b>Lernkartei</b> (${esc(k.d)}) steht:</p><h4>${esc(k.q.replace(/\?$/,''))}</h4>`+kartHtml(k),{mood:'unsure',chips:['Frag mich ab']});}
-  /* 4. auch dort nichts: deine eigenen Anlagen (hochgeladene PDFs) */
+  /* 4. auch dort nichts: deine eigenen Unterlagen (hochgeladene PDFs) */
   if(ow.length)return ownAns(ow,q);
   /* 5. auch dort nichts: Fachbuch als Hintergrund */
   const fb=fbSearch(q);if(fb.length){const d=fb[0].d;ctx.last={kind:'doc',d,ref:d.ref,name:'Fachbuch',x:d.text};
@@ -808,8 +828,51 @@ const JOKES=[
  'Ein Azubi fragt: „Was ist eigentlich ein Schutzsignal?“ Der Fahrdienstleiter: „Das, was du gestern Nacht vergessen hast.“',
  'Was ist schlimmer als ein Zug ohne Zugschlussignal? Ein Date ohne Abschluss.',
  'Warum lieben Lokführer die Nachtschicht? Da sieht keiner, wie oft sie zurücksetzen müssen.',
+ 'Was macht ein Fahrdienstleiter, wenn er Single ist? Selbststellbetrieb.',
+ 'Dreier im Stellwerk? Keine Chance. In einem Zugfolgeabschnitt darf immer nur einer sein.',
+ 'Wie nennt man Sex im Stellwerk? Zweitastenbedienung. Allein ist es nur eine Hilfsbedienung – und die wird gezählt.',
+ 'Warum haben Stelltische Zählwerke? Damit hinterher keiner behauptet, es wäre öfter gewesen.',
+ 'Ein Ersatzsignal leuchtet etwa 90 Sekunden, dann ist Schluss. Die Frau vom Fahrdienstleiter: „Jetzt weiß ich endlich, wonach er sich richtet.“',
+ 'Er: „Schatz, ich komme!“ Sie: „Auf welchem Gleis?“ Er: „Heute abweichend von hinten.“',
+ 'Er: „Mein Zug ist 400 Meter lang.“ Sie: „Schön für dich. Mein Bahnsteig hat 120.“',
+ 'Sie: „War das schon alles?“ Er: „Das war nur das Vorsignal.“ Sie: „Dann kommt das Hauptsignal hoffentlich noch vor Schichtende.“',
+ 'Was sagt die Fahrdienstleiterin, wenn er nach zwei Minuten fertig ist? „Ab zwei Minuten Abweichung muss ich das berichtigen.“',
+ 'Sie: „Zieh dir was über.“ Er: „Ach was, ich fahr auf Sicht.“ Neun Monate später: ein Zug mehr im Fahrplan.',
+ 'Was ist der Unterschied zwischen einem Durchrutschweg und einem One-Night-Stand? Beim Durchrutschweg wird vorher geprüft, ob er frei ist.',
+ 'Warum schwärmen alle vom Formsignal? Geht der Flügel hoch, weiß jeder: Jetzt geht’s los.',
+ 'Und warum trauert keiner dem Lichtsignal nach? Es geht an, es geht aus – aber da hebt sich nichts.',
+ 'In ihrem Profil steht: „Suche was Festes.“ Schreibt der Stellwerker: „Riegel oder Handverschluss?“',
+ 'Warum grinst der Rangierer den ganzen Tag? Ankuppeln, abstoßen, der Nächste – und dafür kriegt er noch Zulage.',
+ 'Der Wagenmeister klopft abends erst mal alles ab und horcht, ob was locker ist. Seine Frau hat sich dran gewöhnt. Die Nachbarin auch.',
+ 'Was ist ein Swingerclub für Eisenbahner? Eine Überleitstelle.',
+ 'Wie macht ein Fahrdienstleiter Schluss? „Gleis von mir nach dir gesperrt. Sicherungsmaßnahmen durchgeführt.“',
+ 'Drei Wochen nach der Trennung funkt der Fahrdienstleiter seine Ex an: „Wird Zug 1 angenommen?“ Sie: „Nein warten.“ Seitdem wartet er.',
+ '„Schatz, das mit ihr war nur eine Umleitung!“ – „Nein, das war eine Fehlleitung. Und die trag ich jetzt ein.“',
+ 'Was sagt der Lokführer danach? „Zug vollständig, Schlusssignal vorhanden.“ Und dreht sich um.',
+ 'Warum dauert es bei Fahrdienstleitern im Bett so lange? Fahrweg prüfen, Flankenschutz herstellen, Zustimmung abwarten. Und dann klingelt das Streckentelefon.',
+ 'Woran merkst du, dass du mit der Deutschen Bahn im Bett warst? Ab 60 Minuten Verspätung kriegst du 25 Prozent zurück.',
+ 'Warum kommt man im ICE nie zum Höhepunkt? Kurz davor heißt es: „Unsere Weiterfahrt verzögert sich auf unbestimmte Zeit.“',
+ 'Fahrgast: „Im WC von Wagen 5 sind seit einer Stunde zwei Leute drin!“ Zugbegleiterin: „Super, dann funktioniert ja doch eins.“',
+ 'Warum ist im Nachtzug keiner leise? Schlechte Gleislage. Sagen zumindest die zwei aus Abteil 7.',
+ 'Stuttgart 21 ist wie das erste Mal: Alle reden jahrelang davon, es kostet viel mehr als gedacht, und am Ende fragt jeder: „Wie, das war’s?“',
+ 'Warum ist der Bahnvorstand ein schlechter Liebhaber? Er verspricht dir den Deutschlandtakt und findet nicht mal den Rhythmus.',
+ 'Was ist der Unterschied zwischen dem Bordbistro und meinem Liebesleben? Keiner. Beides heute leider geschlossen.',
+ 'Warum trägt der Lokführer beim Date eine Warnweste? Damit sie ihn wenigstens kommen sieht.',
+ 'Lokführer: „Ich steh seit zehn Minuten und nichts passiert.“ Fahrdienstleiter: „Andere in deinem Alter wären froh.“',
+ 'Was haben ein Prellbock und mein Ex gemeinsam? Beide stehen nur rum, und am Ende tut’s weh.',
+ 'Hebamme zum Fahrdienstleiter: „Ihr Kind ist neun Tage über dem Termin.“ Er, mit Tränen in den Augen: „Es wird ein Bahner.“',
+ 'Zwei Loks im Schuppen: „Heute Nacht Doppeltraktion?“ – „Nur, wenn du diesmal nicht wieder nach zwei Metern schlappmachst.“',
+ 'Der Lokführer beim Urologen: „Es tröpfelt nur noch.“ Arzt: „Seit wann?“ – „Seit die Bremsprobe länger dauert als die Fahrt.“',
+ 'Was ist der Unterschied zwischen einer Weiche und dem Fahrdienstleiter nach der Nachtschicht? Die Weiche kommt noch in Endlage.',
+ 'Warum heißt es „Zugschlussstelle“? Weil „Bitte nicht aufhören“ nicht aufs Schild gepasst hat.',
+ 'Sie: „Heute darfst du alles.“ Fahrdienstleiter: „Bitte mit Kennung, Uhrzeit und Wiederholung. Sonst ist das kein gültiger Befehl.“',
 ];
-let jokeBag=[];function joke(){if(!jokeBag.length)jokeBag=shuffle(JOKES);return jokeBag.pop();}
+/* Erst wenn alle dran waren, geht es von vorn los – auch über einen Neustart hinweg */
+/* Auf Wunsch nur die unter der Gürtellinie */
+const DERB=JOKES.filter(j=>/Sex\b|\bBett|Liebhaber|Dreier|Swinger|Schatz|komme!|Schlusssignal|Endlage|auf Sicht|Zug 69|Single ist|Ersatzsignal (leuchtet|das Liebl)|Meter lang|Vorsignal.“ Sie|zwei Minuten fertig|One-Night|Flügel hoch|hebt sich|was Festes|abstoßen|Hochzeitsnacht|Höhepunkt|WC von|Nachtzug|Urologen|Doppeltraktion|aufhören|darfst du alles|Gegengleis –|Schutzsignal|ohne Schutz|Schranke, die|zweimal am Abend|Hose wieder|ersten Mal|erste Mal|Zählwerke|nichts passiert|gleich lang|richtige Stellung|zurücksetzen müssen|eingekuppelt|Doppelstockwagen|Hp 2/.test(j));
+let jokeBag=[];function joke(){if(ctx.derb){if(!ctx.derbBag||!ctx.derbBag.length)ctx.derbBag=shuffle(DERB);return ctx.derbBag.pop();}let seen=[];try{seen=JSON.parse(localStorage.getItem('hWitze')||'[]');}catch(e){}
+  const key=j=>j.slice(-40);if(!jokeBag.length){jokeBag=shuffle(JOKES.filter(j=>!seen.includes(key(j))));if(!jokeBag.length){seen=[];jokeBag=shuffle(JOKES);}}
+  const j=jokeBag.pop();try{localStorage.setItem('hWitze',JSON.stringify([...seen,key(j)]));}catch(e){}return j;}
 /* ================= Smalltalk ================= */
 const SMALL=[
  [/^(hallo|hi|hey|moin|servus|gruss gott|guten (morgen|tag|abend)|na)\b/,()=>[`<p>${pick(['Moin','Hallo','Hey'])}${NAME?' '+NAME:''}! Schön, dass du da bist. Willst du etwas wissen, oder soll ich dich ein bisschen abfragen?</p>`,['Frag mich ab','Was bedeutet Zs 1?','Was kannst du?']]],
@@ -818,7 +881,7 @@ const SMALL=[
  [/geht so|schlecht|mude|gestresst|keine lust|angst|nervos|schaff.* nicht|uberfordert|zu viel/,()=>[`<p>Das ist völlig normal – der Stoff ist viel. Mach es in kleinen Stücken: <b>5 Fragen, dann Pause.</b> Was du richtig hast, festigt sich, und was falsch ist, zeige ich dir mit Fundstelle.</p>`,['Ja, 5 Fragen','Erst was fragen']]],
  [/danke|dankeschon|vielen dank|thx|merci/,()=>[`<p>${pick(['Gerne!','Immer gern.','Dafür bin ich da.'])} Sag Bescheid, wenn noch was ist.</p>`,['Frag mich ab']]],
  [/wer bist du|was bist du|wie heisst du|bist du (eine )?ki/,()=>[`<p>Ich bin dein Lernhelfer in <b>Fahrt frei</b>. Ich arbeite komplett auf deinem Handy, ohne Internet. Ich kenne deine Unterlagen: Ril 301, 408, 482.0009, 482.9009, 482.9021, 482.6201, deine Tasten-Tabelle und die Arbeitsmittel.</p><p>Ich zeige dir immer den Wortlaut und wo er steht.</p>`,['Was kannst du?']]],
- [/was kannst du|hilfe|wie funktionierst|was weisst du|wobei hilfst/,()=>[`<p>Das kannst du mich fragen:</p><div class="rows">${[['Signale','Was bedeutet Hp 2?'],['Begriffe','Was ist eine Zugstraße?'],['Abkürzungen','Was heißt Befo?'],['Tasten','Was macht die HAT?'],['Arbeitsmittel','Wann trage ich ins Zugmeldebuch ein?'],['Vergleichen','Unterschied Hp 1 und Hp 2'],['Fundstellen','Wo steht Räumungsprüfung?'],['Kalender','Was steht morgen an?'],['Abfragen','Frag mich Signale ab']].map(([a,b])=>`<button class="rw" data-ask="${esc(b)}"><b>${a}</b><span>„${esc(b)}“</span></button>`).join('')}</div><p style="margin-top:8px">Nach einer Antwort kannst du nachhaken: „Wo steht das?“, „Mehr dazu“, „Warum?“ oder „Frag mich dazu ab“.</p>`,[]]],
+ [/was kannst du|hilfe|wie funktionierst|was weisst du|wobei hilfst/,()=>[`<p>Das kannst du mich fragen:</p><div class="rows">${[['Regeln und Abläufe','Was mache ich, wenn die Schranke nicht zugeht?'],['Wortlaute','Was sage ich beim Anbieten?'],['Einfacher erklärt','Erklär mir die Räumungsprüfung einfach'],['Überblick','Alles über Räumungsprüfung'],['Zusammenhänge','Was hat der Streckenblock mit der Räumungsprüfung zu tun?'],['Mündliche Prüfung','Mündliche Prüfung'],['Lernplan','Was soll ich heute lernen?'],['Signale','Was bedeutet Hp 2?'],['Begriffe','Was ist eine Zugstraße?'],['Abkürzungen','Was heißt Befo?'],['Tasten','Was macht die HAT?'],['Arbeitsmittel','Wann trage ich ins Zugmeldebuch ein?'],['Vergleichen','Unterschied Hp 1 und Hp 2'],['Fundstellen','Wo steht Räumungsprüfung?'],['Kalender','Was steht morgen an?'],['Abfragen','Frag mich Signale ab']].map(([a,b])=>`<button class="rw" data-ask="${esc(b)}"><b>${a}</b><span>„${esc(b)}“</span></button>`).join('')}</div><p style="margin-top:8px">Nach einer Antwort kannst du nachhaken: „Wo steht das?“, „und wie lange?“, „Einfacher erklärt“, „Zusammenhang zeigen“ oder „Frag mich dazu ab“.</p>`,[]]],
  [/tschuss|bis spater|ciao|gute nacht|bis morgen|ich geh/,()=>[`<p>Bis später${NAME?', '+NAME:''}! Gute Pause – das Gelernte setzt sich auch, wenn du nicht dran denkst.</p>`,[]]],
  [/witz|lustig|erzahl was|bring mich zum lachen/,()=>jokeSay(true)],
  [/^(ok|okay|alles klar|verstanden|aha|ah ok|cool|nice)\b/,()=>[`<p>👍 Was als Nächstes?</p>`,['Frag mich ab','Nächstes Thema']]],
@@ -932,7 +995,7 @@ function jokeSay(fromTalk){ctx.jk=(ctx.jk||0)+1;
 function talkMatch(q,onlyTalk){const n=nz(q).trim();for(const [re,f,ch] of (onlyTalk?TALK:[...TALK,...SMALL])){if(re.test(n)){let r=f(q);if(r&&typeof r.then==='function')return r;if(typeof r==='string')r=[r,ch||[]];const [h,c,m]=r;
   const mood=m||/witz|lach|haha/.test(re.source)?'laugh':/😏|frech|Autsch|Mecker|Pssst|steh nur|Langsam, langsam|Liebesberatung|Single\?/.test(h)?'wink':/🎉|Stark/.test(h)?'laugh':'happy';return botSay(h,{short:h.length<260,chips:c,mood});}}return null;}
 /* Kein Fachthema und kein bekanntes Gespräch: trotzdem antworten, nicht abblocken */
-function chat(q){const t=talkMatch(q);if(t)return t;const n=nz(q).trim();
+function chat(q){const t=talkMatch(q);if(t)return t;const n=nz(q).trim();{const v=KLUG.vorschlag(q);if(v)return v;}
   const isQ=/\?\s*$/.test(q)||/^(was|wie|wer|wo|wann|warum|wieso|weshalb|welche\w*|kann|darf|muss|gibt|ist|sind|hast|bist|kannst|soll)\b/.test(n);
   if(isQ)return botSay(pick([
     `<p>Gute Frage – aber dazu steht nichts in deinen Richtlinien, und bei Bahnsachen rate ich nicht. Versuch’s mit einem Fachwort, zum Beispiel „Zugmeldung“, „Weiche gestört“ oder „Zs 1“.</p>`,
@@ -1205,7 +1268,10 @@ async function calAnswer(q,n){
   if(!L.length)return show('<p>In deinem Kalender steht nichts mehr an.</p>');
   return show(`<p>Das steht als Nächstes in deinem Kalender:</p>`+L.map(e=>`<p style="margin:6px 0 0"><b>${relDay(e.date)}</b></p>`+evLine(e,true)).join(''));}
 
-async function handle(raw){const q=prep(raw.trim());if(!q)return;const n=nz(q);
+/* Mehrere Fragen auf einmal nacheinander beantworten; danach das Thema merken (helfer-klug.js) */
+async function handle(raw){raw=String(raw).trim();if(!raw)return;let r;for(const t of KLUG.teile(raw)){r=await handle1(t);KLUG.nach(t);}return r;}
+async function handle1(raw){ownTail(raw);ctx.ownOk=false;{const v=await KLUG.vorab(raw);if(v)return v;}
+  const q=prep(raw.trim());if(!q)return;const n=nz(q);
   WANTFORM=/formsignal|formvorsignal|formhauptsignal|signalflugel|\bflugel|als form\b|\bform\b/.test(n);
   if(!/versteh|unklar|einfacher|simpler|anders|kapier|beispiel|^ ?ha/.test(n))ctx.lvl=0;
   /* laufendes Quiz */
@@ -1224,16 +1290,20 @@ async function handle(raw){const q=prep(raw.trim());if(!q)return;const n=nz(q);
   if(ctx.last&&/^ ?(und )?(nachts|bei nacht|in der nacht)\b/.test(n)&&ctx.last.kind==='sig'){const s=ctx.last.s;const v=s.v.find(v=>v.nt);
     return botSay(v?`<h4>${esc(s.n)} bei Nacht</h4><div class="sigimg"><figure><img src="${SIGP}${v.nt}.png" alt="">Nachtzeichen</figure></div><p>${esc((ctx.last.x.match(/Nachtzeichen:\s*\n?([^\n]+)/)||[])[1]||'')}</p><div>${fsChip(ctx.last.ref)}</div>`:`<p>${s.v.every(v=>v.licht)?esc(s.n)+' ist ein Lichtsignal – es sieht bei Tag und Nacht gleich aus.':'Für '+esc(s.n)+' gibt es in der 301 kein eigenes Nachtzeichen-Bild.'}</p><div>${fsChip(ctx.last.ref)}</div>`,{short:true});}
   /* Kalender: Termine, LEKs, Prüfungen */
-  {const k=await calAnswer(q,n);if(k)return k;}
+  if(!/ (wetter|regnet?|schneit|sonne) /.test(nz(q))){const k=await calAnswer(q,n);if(k)return k;}
   /* Abfragen */
   if(/frag mich|abfragen|abfrage|quiz|teste mich|test mich|prufe mich|prufung uben|uben wir|5 fragen|lern mit mir/.test(n))return startQuiz(quizTopic(q),'Gern! Tipp auf eine Antwort – oder schreib A, B, C oder D.');
   if(/noch einer|noch ein witz|nochmal einer|mehr witze/.test(n))return jokeSay();
+  /* Antwort-Karten: die Frage ist klar verstanden */
+  {const k=await KLUG.antwort(raw,'sicher');if(k)return k;}
   /* Kernthemen vor dem Smalltalk – „nein warten“ ist Zugmeldungs-Wortlaut, kein Smalltalk */
   if(!/unterschied|unterscheid|vergleich|gegenuber/.test(n)){const th=themaOf(q);if(th)return themaAnswer(th,q);}
   /* Smalltalk (nur bei kurzen Sätzen ohne Fachwort) */
   const sigs=findSigs(q);
-  if(!sigs.length){const t=talkMatch(q,true);if(t)return t;}
-  if(!sigs.length&&toks(q).length<=4){const t=talkMatch(q,false);if(t)return t;}
+  const fach=/ (tf|fdl|zug\w*|zuge|weiche\w*|gleis\w*|signal\w*|befehl\w*|oberleitung\w*|fahrstrasse\w*|lokfuhrer\w*|triebfahrzeug\w*|bahnubergang\w*|bue?|rangier\w*|funk\w*|melde\w*) /.test(nz(q));
+  const satz5=fach&&nz(q).trim().split(' ').length>4;
+  if(!sigs.length&&!satz5){const t=talkMatch(q,true);if(t)return t;}
+  if(!sigs.length&&toks(q).length<=4&&!satz5){const t=talkMatch(q,false);if(t)return t;}
   if(/zuruck zum lernen|nachstes thema|lieber was fragen|erst was fragen/.test(n))return botSay('<p>Gern. Frag mich, was du wissen willst – ein Signal, einen Begriff, eine Taste oder ein Arbeitsmittel.</p>',{short:true,chips:['Was bedeutet Zs 1?','Was ist ein Befehl?','Was macht die ErsGT?']});
   /* Vergleich */
   const cm=q.match(/unterschied\w*\s+(?:gibt es\s+)?(?:zwischen\s+)?(?:einem\s+|einer\s+|dem\s+|der\s+)?(.+?)\s+(?:und|zu|vs\.?|oder)\s+(.+?)\s*(?:\?|$)/i)||
@@ -1243,11 +1313,13 @@ async function handle(raw){const q=prep(raw.trim());if(!q)return;const n=nz(q);
     (toks(q).length<=4?q.match(/^(?:was ist )?(.+?)\s+(?:vs\.?|versus)\s+(.+?)\??$/i):null);
   if(sigs.length>=2&&/unterschied|unterscheid|vergleich|gegenuber/.test(n)){const p=cmpAnswer({sig:sigs[0]},{sig:sigs[1]});if(p)return p;}
   if(cm){const A=entityOf(cm[1]),B=entityOf(cm[2]);if(A&&B){const p=cmpAnswer(A,B);if(p)return p;}
+    if(!sigs.length){const v=KLUG.vergleich(raw);if(v)return v;}
     /* eine Seite unbekannt: ehrlich sagen statt einen Zufallstreffer zu vergleichen */
     const kA=A||themaOf(cm[1]),kB=B||themaOf(cm[2]);
     if(!(kA&&kB)){const cl=s=>s.replace(/[?!.]+$/,'').trim();const miss=[!kA&&cm[1],!kB&&cm[2]].filter(Boolean).map(cl);const known=kA?cl(cm[1]):kB?cl(cm[2]):null;
       ctx.last=null;return botSay(`<p>Den Vergleich kann ich dir nicht sauber geben: <b>${miss.map(esc).join('</b> und <b>')}</b> ${miss.length>1?'werden':'wird'} in deinen Unterlagen nicht eigens erklärt – ${miss.length>1?'sie kommen':'es kommt'} nur nebenbei vor. Ich will dir nichts Falsches beibringen.</p>`+(known?`<p>Zu <b>${esc(known)}</b> kann ich dir genau sagen, was drinsteht.</p>`:''),
         {mood:'unsure',short:true,chips:[known&&'Was ist '+known+'?','Wo kommt '+miss[0]+' vor?'].filter(Boolean)});}}
+  if(!cm&&!sigs.length&&/unterschied|unterscheid|vergleich|gegenuber/.test(n)){const v=KLUG.vergleich(raw);if(v)return v;}
   /* Kernthemen: feste, geprüfte Zuordnung Frage → Abschnitt */
   {const th=themaOf(q);if(th)return themaAnswer(th,q);}
   /* "wo steht" */
@@ -1256,6 +1328,9 @@ async function handle(raw){const q=prep(raw.trim());if(!q)return;const n=nz(q);
     if(r.hits.length){const top=r.hits.slice(0,4);ctx.more={r,pos:4};ctx.last={kind:'doc',d:top[0].d,ref:top[0].d.ref,name:qq,x:top[0].d.text};
       return botSay(`<p>„${esc(qq)}“ findest du hier${r.hits.length>4?' (die besten '+top.length+' von '+r.hits.length+' Stellen)':''}:</p><div class="rows">${top.map(o=>rowHtml({d:o.d,T:r.T})).join('')}</div>`,{mood:r.conf>.3?'happy':'unsure',chips:r.hits.length>4?['Mehr Treffer']:[]});}
     return fallback(qq);}
+  /* Antwort-Karten: passt gut, mit „Oder meintest du“ */
+  ctx.ownOk=true;
+  {const k=await KLUG.antwort(raw,'gut');if(k)return k;}
   /* Befehl mit Nummer */
   const bn=n.match(/\bbefehl\w*\s*(?:nr\s*|nummer\s*)?(\d{1,2})\b/);if(bn)return befAnswer(+bn[1]);
   /* Schichtübernahme: quer durch alle Arbeitsmittel */
@@ -1307,7 +1382,9 @@ async function handle(raw){const q=prep(raw.trim());if(!q)return;const n=nz(q);
   if(ab&&toks(q).length<=3&&!/\b(wie|warum|wieso|wann|funktion\w*|arbeitet|wirkt)\b/.test(n))return abkAnswer(ab,findAbk(ab,true));
   /* Fachwort, das in keiner Unterlage vorkommt (z. B. „Fahrstraßenverschluss“): ehrlich sagen statt Ähnliches zu raten */
   {const miss=unknownTerms(q);if(miss.length){ctx.last=null;ctx.more=null;
-    return botSay(`<p>Das Wort <b>„${esc(miss[0])}“</b> kommt in deinen Unterlagen nicht vor – weder in den Richtlinien noch in deinen Anlagen. Deshalb erkläre ich es dir nicht, sonst müsste ich raten.</p><p>Vielleicht ist es dort unter einem anderen Namen beschrieben. Frag mich gern mit einem anderen Wort.</p>`,{mood:'unsure',short:true,chips:['Was kannst du?','Was ist eine Fahrstraße?']});}}
+    /* steht nur in einer eigenen Unterlage: die Stelle zeigen, nie „kommt nicht vor“ sagen */
+    const ow=ownWith(miss,q);if(ow.length){ctx.ownTail='';return ownAns(ow,q);}
+    return botSay(`<p>Das Wort <b>„${esc(miss[0])}“</b> kommt in deinen Unterlagen nicht vor – weder in den Richtlinien noch in dem, was du selbst hinzugefügt hast. Deshalb erkläre ich es dir nicht, sonst müsste ich raten.</p><p>Vielleicht ist es dort unter einem anderen Namen beschrieben. Frag mich gern mit einem anderen Wort.</p>`,{mood:'unsure',short:true,chips:['Was kannst du?','Was ist eine Fahrstraße?']});}}
   /* Volltext */
   return fallback(q);}
 let ALLTXT=null;
@@ -1320,7 +1397,7 @@ function buildVoc(){VOC=new Map();const add=(t,w)=>{for(const m of t.matchAll(/[
 function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];let mn=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<mn)mn=c[j];}if(mn>max)return max+1;p=c;}return p[b.length];}
 const FUZZ_KEEP=/^(hallo|danke|tschuss|selman|bitte|super|witzig|lustig|genau|nochmal|einfacher|beispiel|erklar\w*|warum|wieso|weshalb|kannst|wissen|frage\w*|fragen|antwort\w*|lernen|prufung\w*|abfragen|machen|einen|einer|eines|welche\w*|unterschied\w*|zwischen|gestort|stort|wieder)$/;
 function fuzzyFix(q){if(!VOC){try{buildVoc();}catch(e){return q;}}
-  return q.replace(/[A-Za-zÄÖÜäöüß]{5,}/g,w=>{const k=nz(w).trim();if(VOC.has(k)||FUZZ_KEEP.test(k)||k.length<6)return w;
+  return q.replace(/[A-Za-zÄÖÜäöüß]{5,}/g,w=>{const k=nz(w).trim();if(VOC.has(k)||FUZZ_KEEP.test(k)||k.length<6||OWNP.some(d=>d.s.includes(' '+k)))return w;
     /* gebeugte Formen (…en, …es, …er) gelten als bekannt */
     if([k.replace(/(en|es|er|e|n|s)$/,''),k+'e',k+'en',k+'n',k+'s'].some(x=>VOC.has(x)))return w;
     const max=k.length>=8?2:1;let best=null,bd=max+1;
@@ -1368,6 +1445,7 @@ function storAnswer(q,sigs){const STW=/gestort|storung|storfall|unregelm|versag|
   let h=docAnswer(top,r.T,'Bei so einer Störung gilt:',others.slice(0,3),null);
   return botSay(h,{mood:r.conf>.25?'happy':'unsure',chips:['Mehr dazu','Wo steht das?','Was trage ich ins Arbeits- und Störungsbuch ein?']});}
 function whyAnswer(){const L=ctx.last;const ref=L.ref||{};let m=null;
+  const e0=L.karte?KLUG.einfach(L.karte):'';if(e0)return botSay(`<p>Die Richtlinie sagt nur, <i>was</i> zu tun ist. So kannst du dir den Sinn merken:</p><p class="kurz">${KLUG.rich(e0)}</p><div>${fsChip(ref)}</div>`,{mood:'happy',chips:['Zusammenhang zeigen','Frag mich dazu ab']});
   if(ref.d==='r408'&&/408\.\d{4}/.test(ref.r||''))m=ref.r.match(/408\.\d{4}/)[0];
   const z=m?D.find(d=>d.type==='abs'&&d.ref.r==='Ril '+m&&/zweck|schutzziel/i.test(d.title)):null;
   if(z){ctx.last={kind:'doc',d:z,ref:z.ref,name:z.title,x:z.text};return botSay(`<p>Die Richtlinie begründet einzelne Regeln selten. Den Zweck des ganzen Moduls ${esc(m)} beschreibt sie aber so:</p>`+wlBox(z.text,z.ref,[],true),{chips:['Frag mich dazu ab']});}
@@ -1385,12 +1463,15 @@ function hardWords(txt,skip){if(!LINKRE)buildLinks();const out=[],seen=new Set(s
   return out;}
 function simplerAnswer(){const L=ctx.last;if(!L)return botSay('<p>Was soll ich einfacher erklären? Frag mich zuerst etwas – zum Beispiel „Was ist eine Räumungsprüfung?“</p>',{short:true,mood:'unsure'});
   ctx.lvl=(ctx.lvl||0)+1;const x=lastText();const T=qToks(L.name||'');
-  if(ctx.lvl===1&&L.kind==='sig'&&L.s){const s=L.s,X=L.x||'';const mean=(X.match(/^\(1\)\s*([^\n]+)/)||[])[1]||'';const lk=(X.match(/Lichtsignal:\s*\n?([^\n]+)/)||[])[1];const nt=(X.match(/Nachtzeichen:\s*\n?([^\n]+)/)||[])[1];const wo=(X.match(/\(\d\)\s*(Das Signal [^\n]*?wird gezeigt[^\n]*)/)||[])[1];
+  /* Antwort-Karte: zuerst die eigens geschriebene einfache Erklärung, beim zweiten Mal Satz für Satz */
+  const e0=L.karte?KLUG.einfach(L.karte):'';if(e0&&ctx.lvl===1)return botSay(`<h4>${esc(L.name)}</h4><p class="kurz">${KLUG.rich(e0)}</p>`,{mood:'happy',chips:['Immer noch unklar','Zusammenhang zeigen','Frag mich dazu ab']});
+  const lv=ctx.lvl-(e0?1:0);
+  if(lv===1&&L.kind==='sig'&&L.s){const s=L.s,X=L.x||'';const mean=(X.match(/^\(1\)\s*([^\n]+)/)||[])[1]||'';const lk=(X.match(/Lichtsignal:\s*\n?([^\n]+)/)||[])[1];const nt=(X.match(/Nachtzeichen:\s*\n?([^\n]+)/)||[])[1];const wo=(X.match(/\(\d\)\s*(Das Signal [^\n]*?wird gezeigt[^\n]*)/)||[])[1];
     const hw=hardWords(wo||'',[]);
     return botSay(`<p>Ganz einfach:</p><ul class="ex"><li><b>${esc(s.n)}</b> bedeutet: <b>${esc(mean)}</b></li>${lk?`<li>Du erkennst es am Lichtsignal so: ${esc(lk)}</li>`:''}${!lk&&nt?`<li>Nachts siehst du: ${esc(nt)}</li>`:''}${wo?`<li>${esc(plain(wo))}</li>`:''}</ul>`+(hw.length?`<div class="lbl">Die schweren Wörter darin</div><ul class="ex">${hw.map(([t,x])=>`<li><b>${esc(t)}</b>: ${esc(x)}</li>`).join('')}</ul>`:'')+`<div class="sigimg"><figure><img src="${SIGP}${s.v[0].d}.png" alt="">${esc(s.n)}</figure></div>`,{mood:'happy',chips:['Immer noch unklar','Gib mir ein Beispiel','Frag mich Signale ab']});}
-  if(ctx.lvl===1&&L.ov&&L.ov.length){const S=L.ov.flatMap(s=>shortSent(expandAbk(s.replace(/:$/,'.')))).filter(s=>!/^Welche Stelle|bestimmt\.$/.test(s)).slice(0,6);const hw=hardWords(L.ov.join(' '),[nz(L.name||'').trim()]);
+  if(lv===1&&L.ov&&L.ov.length){const S=L.ov.flatMap(s=>shortSent(expandAbk(s.replace(/:$/,'.')))).filter(s=>!/^Welche Stelle|bestimmt\.$/.test(s)).slice(0,6);const hw=hardWords(L.ov.join(' '),[nz(L.name||'').trim()]);
     return botSay(`<p>Okay, ganz in Ruhe – das Wichtigste in kurzen Sätzen:</p><ol class="ex">${S.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`+(hw.length?`<div class="lbl">Die schweren Wörter darin</div><ul class="ex">${hw.map(([t,s])=>`<li><b>${esc(t)}</b>: ${esc(s)}</li>`).join('')}</ul>`:'')+(L.ref?`<div>${fsChip(L.ref)}</div>`:''),{mood:'happy',chips:['Immer noch unklar','Gib mir ein Beispiel','Frag mich dazu ab']});}
-  if(ctx.lvl===1&&x){const d={text:x.replace(/\(\d+\)\s*/g,' ').replace(/\n[-–]\s*/g,'; '),title:L.name||''};const core=plain(sentences(d.text.trim()).slice(0,2).join(' '));const S=shortSent(expandAbk(core)).slice(0,5);
+  if(lv===1&&x){const d={text:x.replace(/\(\d+\)\s*/g,' ').replace(/\n[-–]\s*/g,'; '),title:L.name||''};const core=plain(sentences(d.text.trim()).slice(0,2).join(' '));const S=shortSent(expandAbk(core)).slice(0,5);
     const hw=hardWords(core,[nz(L.name||'').trim()]);
     let h=`<p>Okay, ganz in Ruhe – Schritt für Schritt:</p><ul class="ex">${S.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
     if(hw.length)h+=`<div class="lbl">Die schweren Wörter darin</div><ul class="ex">${hw.map(([t,s])=>`<li><b>${esc(t)}</b>: ${esc(s)}</li>`).join('')}</ul>`;
@@ -1424,7 +1505,7 @@ $('#form').addEventListener('submit',e=>{e.preventDefault();const v=$('#inp').va
 $('#inp').addEventListener('input',()=>{if(!busy)setAv($('#inp').value.trim()?'listen':'idle');});
 $('#inp').addEventListener('focus',()=>{if(!busy&&$('#inp').value.trim())setAv('listen');});
 $('#inp').addEventListener('blur',()=>{if(!busy)setAv('idle');});
-document.addEventListener('click',e=>{const a=e.target.closest('[data-ask]');if(a){e.preventDefault();ask(a.dataset.ask);return;}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-ask]');if(a){e.preventDefault();if(busy)return;ctx.want=a.dataset.karte||null;ask(a.dataset.ask);return;}
   const o=e.target.closest('.opt');if(o&&!o.disabled){answerQuiz(+o.dataset.qi,o);return;}
   const fq=e.target.closest('figure[data-q]');if(fq&&!busy){ask(fq.dataset.q);return;}
   const f=e.target.closest('[data-pg]');if(f){const [d,p,r,t]=f.dataset.pg.split('|');openPage(d,+p,r,t);return;}
@@ -1438,8 +1519,8 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-ask]');if(
 const HDDOCS=window.WEBAPP?new Set():new Set(['r408','r408u','r301','r4820009','r4829009','r4829021','r4826201','symbole','fachbuch']);
 const hdUrl=(d,p,w)=>typeof Android!=='undefined'?'../hd/'+d+'/'+p+'/'+w+'.jpg':'http://localhost:8779/hd?doc='+d+'&p='+p+'&w='+w;
 function openPage(d,p,r,t){$('#shT').textContent=r;$('#shS').textContent='Seite '+p;
-  const q=t?t.split(' ')[0]:'';
-  $('#shB').innerHTML=`<img class="pgimg" src="${ANLP}${d}/p${String(p).padStart(3,'0')}.jpg" alt="Seite ${p}" title="Antippen: in den Anlagen öffnen (vergrößern, suchen, blättern)" onerror="this.outerHTML='&lt;div class=pgmiss&gt;Diese Originalseite ist hier nicht dabei. Die Fundstelle oben stimmt trotzdem.&lt;/div&gt;'"><a class="open" href="anlagen.html?doc=${encodeURIComponent(d)}&p=${p}${q?'&q='+encodeURIComponent(q):''}" target="_blank">In den Anlagen öffnen – vergrößern, suchen ↗</a>`;
+  const q=t?t.split(' ')[0]:'',wo=/^own/.test(d)?'In „Meine Unterlagen“':'In den Anlagen';
+  $('#shB').innerHTML=`<img class="pgimg" src="${ANLP}${d}/p${String(p).padStart(3,'0')}.jpg" alt="Seite ${p}" title="Antippen: ${wo} öffnen (vergrößern, suchen, blättern)" onerror="this.outerHTML='&lt;div class=pgmiss&gt;Diese Originalseite ist hier nicht dabei. Die Fundstelle oben stimmt trotzdem.&lt;/div&gt;'"><a class="open" href="anlagen.html?doc=${encodeURIComponent(d)}&p=${p}${q?'&q='+encodeURIComponent(q):''}" target="_blank">${wo} öffnen – vergrößern, suchen ↗</a>`;
   const toAnl=e=>{if(typeof Android==='undefined'){if(e.currentTarget.tagName!=='A')window.open($('#shB a.open').href,'_blank');return;}
     e.preventDefault();try{Android.anl(d,p,q);}catch(x){}};
   $('#shB a.open').addEventListener('click',toAnl);const im=$('#shB img.pgimg');if(im){im.style.cursor='zoom-in';im.addEventListener('click',toAnl);}
@@ -1515,6 +1596,7 @@ if(APP){chatOpen=true;$('#chat').classList.add('on');
 /* Hell / Dunkel */
 $('#themeBtn').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'':'dark';};
 </script>
+<script src="helfer-klug.js"></script>
 <script src="lens.js"></script>
 </body>
 </html>

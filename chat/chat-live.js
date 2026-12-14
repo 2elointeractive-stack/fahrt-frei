@@ -210,6 +210,8 @@ function applyChat(c,first){
   const before=new Set(c.msgs.filter(m=>m.id).map(m=>m.id));
   const fresh=nl.filter(m=>m.id&&!before.has(m.id)&&m.f!==0&&m.t!=='sys');
   c.msgs=nl;c.unread=openNow(c)?0:countUnread(c);
+  // Erste Nachricht in einem offenen, noch leeren Chat: ganz aufbauen (sonst bliebe er leer)
+  if(!first&&c===cur&&shown==='pChat'&&gtab===0&&!before.size&&nl.some(m=>m.id)){renderChat(false);scrollEnd(false);if(fresh.length&&visible)markRead(c)}
   if(!first&&fresh.length&&!c.muted&&!openNow(c)){const m=fresh[fresh.length-1];banner(c,m);
     if(APP&&!visible&&me.st!=='dnd')try{const who=(U[m.f]||{}).fn||'Jemand';Android.notify(String(c.id),c.grp?cName(c):who,(c.grp?who+': ':'')+preview(m))}catch(e){}}}
 
@@ -776,7 +778,8 @@ function appBack(){
   if($('ctx').classList.contains('on')){closeCtx();return true}
   if($('sh').classList.contains('on')){closeSheet();return true}
   if($('emo').classList.contains('on')){emo(false);return true}
-  if(shown==='pChat'){$('cBack').click();return true}
+  // Unterseiten im Regal (Kartei der Gruppe, Ordner): Zurück führt ins Regal, nicht gleich aus dem Gespräch (Fehler 14.12.2026)
+  if(shown==='pChat'){const up=$('cbody').querySelector('#kkU,#rgUp');(up||$('cBack')).click();return true}
   if(shown==='pAdmin'||shown==='pSet'){renderList(false);go('pList');return true}   // Verwaltung / Einstellungen → zurück zur Chat-Liste
   if(shown==='pReg'&&rs>0&&rs<4){regTo(rs-1);return true}
   return false}

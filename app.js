@@ -119,7 +119,7 @@ const Content = {
          (fehlen in Android-Sicherungen), aus der Kartei entfernte fallen weg. Lernstand (seen/weak) bleibt.
          Online startet ohne Lernkartei (karten.json = []) – dann wird nichts entfernt. */
       const ids = new Set(base.map(c => c.id)), have = new Map(saved.filter(c => c.id).map(c => [c.id, c])), merged = [];
-      const keep = saved.filter(c => !(base.length && c.id && !c.id.startsWith('own|') && !c.ed && !ids.has(c.id)));
+      const keep = saved.filter(c => !(base.length && c.id && !c.id.startsWith('own|') && !c.id.startsWith('mein|') && !c.ed && !ids.has(c.id)));   // mein| = eigener Stoff aus dem Konto (Android, Mein.kt)
       base.forEach(k => { const c = have.get(k.id);
         if (!c) { if (!del.has(k.id) && !dd.has(ren[k.deck] || k.deck)) merged.push(Object.assign({}, k, { orig: k.deck })); return; }
         if (c.ed) Object.assign(c, { h: k.h, sig: k.sig, keys: k.keys });
@@ -398,12 +398,13 @@ const HASH = ['start', 'karten', 'ueben', 'signale', 'spurplan', 'arbeitsmittel'
 /* „Zurück“ wie onBackPressed (MainActivity.kt) – für die Zurück-Taste/-Geste des Browsers. true = etwas geschlossen */
 App.back = function () {
   const qs = document.querySelector('.qrs'); if (qs) { const x = qs.querySelector('.qrx, button'); if (x) x.click(); else qs.remove(); return true; }
+  if (Sheet.el && Sheet.el.classList.contains('top')) { Sheet.close(); return true; }   // Blatt liegt über den Anlagen: erst das Blatt zu
   const w = window.WebSheet && WebSheet.top(); if (w) { w.back(); return true; }
   if (window.HelpWeb && HelpWeb.isOpen && HelpWeb.back) { HelpWeb.back(); return true; }
   if (Sheet.el) { Sheet.close(); return true; }
   // Signals/Spurplan/AmPage/CalPage sind „const“ (nicht an window) → direkt ansprechen; alle Skripte sind da, wenn jemand zurück wischt
   // läuft ein Quiz/eine Abfrage: Zurück beendet es (wie ✕ und wie Android)
-  const run = App.cur === 2 ? (Quiz.run || Exam.run) : App.cur === 3 ? Signals.run : App.cur === 4 ? Spurplan.run : App.cur === 5 ? AmPage.run : null;
+  const run = App.cur === 2 ? Exam.run : App.cur === 3 ? Signals.run : App.cur === 4 ? Spurplan.run : App.cur === 5 ? AmPage.run : null;
   if (run && run.exit) { run.exit(); return true; }
   const busy = Signals.run || AmPage.run || Spurplan.busy;
   if (App.fromSearch && App.cur !== SEARCH && !busy) {   // aus einem Suchtreffer zurück zu den Ergebnissen (Suchwort bleibt)

@@ -67,7 +67,6 @@ const AM=[
 
 { k:'fsb', n:'Fernsprechbuch', ic:'FSB', farbe:'b',
   kurz:'Für Nachweise, für die es im Zugmeldebuch keine Spalte gibt oder wo kein Zugmeldebuch geführt wird – z. B. Meldungen von Tf und Dritten.',
-  hinweis:'„Fernsprechbuch klein und groß“: In deinen Richtlinien gibt es nur den Vordruck 408.0203V41 (Format A5, 80 Seiten). Was ihr im Unterricht mit „klein“ und „groß“ meint, steht nicht in deinen Unterlagen – schick mir dazu gern ein Foto oder eine Erklärung.',
   teile:[
    {h:'Wozu', pts:[
      {t:'Im Fernsprechbuch wird eingetragen, wenn kein Zugmeldebuch geführt wird oder wenn für einen Eintrag im Zugmeldebuch keine Spalte vorgesehen ist und der Nachweis im Fernsprechbuch zweckmäßig ist.', f:R408('408.0203','Abschnitt 1 (1) b)',59)},
@@ -288,7 +287,6 @@ const AM=[
 
 { k:'asb', n:'Arbeits- und Störungsbuch', ic:'A+S', farbe:'r',
   kurz:'Hier werden Arbeiten und Störungen an der Signalanlage eingetragen, unter anderem von der Fachkraft. Viele Regeln der 408 hängen an so einem Eintrag.',
-  hinweis:'Wie das Buch aufgebaut ist und wie du als Fdl Störungen einträgst (Spalten, Wortlaut), steht im allgemeinen Teil der 482 („Signalanlagen bedienen“). Diese Richtlinie fehlt noch in deinen Unterlagen. Deshalb zeige ich hier nur, was die 408 und die 482.0009 belegen. Schick mir diesen Teil, dann ergänze ich Muster und Fragen.',
   teile:[
    {h:'Was ein Eintrag der Fachkraft bewirkt', pts:[
      {t:'Rückmelden ist einzuführen, wenn die Fachkraft es im Arbeits- und Störungsbuch angeordnet hat.', f:R408('408.0243','Abschnitt 1 (1) d)',99)},
@@ -313,7 +311,6 @@ const AM=[
 
 { k:'zw', n:'Nachweis der Zählwerke', ic:'Σ', farbe:'y',
   kurz:'Zählwerke zählen nachweispflichtige Bedienhandlungen (Hilfsbedienungen). Jeder Zählerstand muss begründet werden.',
-  hinweis:'Wie der Nachweis der Zählwerke als Vordruck aussieht und wie genau eingetragen wird, steht ebenfalls im allgemeinen Teil der 482, der noch fehlt. Bis dahin hier nur die belegten Grundlagen.',
   teile:[
    {h:'Grundlagen', pts:[
      {t:'Das Zählwerk ist eine technische Einrichtung zum Zählen nachweispflichtiger Bedienhandlungen.', f:F('Ril 482.0009','Zählwerk','r4820009',14)},
@@ -334,7 +331,7 @@ const AM=[
   ]},
 
 { k:'vu', n:'Verschlussunterlagen', ic:'VU', farbe:'g',
-  kurz:'Verschlussplan, Verschlusskartei und Bildkartei gehören zu den Verschlussunterlagen (so steht es in deiner Lernkartei, Modul 3 und Modul 10). Nach ihnen richtet sich, welche Fahrten sich ausschließen und was für eine Fahrt gesichert sein muss. Wie Plan, Kartei und Bildkartei aufgebaut sind und wie man sie liest, steht in deinen Richtlinien nicht – dafür brauche ich Fotos oder Unterlagen aus dem Unterricht. Bis dahin erfinde ich nichts.',
+  kurz:'Verschlussplan, Verschlusskartei und Bildkartei gehören zu den Verschlussunterlagen. Nach ihnen richtet sich, welche Fahrten sich ausschließen und was für eine Fahrt gesichert sein muss.',
   teile:[
    {h:'Wo sie liegen', pts:[
      {t:'Im Betriebsraum liegen für den Bediener u. a. die Verschlussunterlagen (auch als Kartei).', f:F('Ril 482.9009','§ 1 (16)','r4829009',10)},
@@ -342,27 +339,10 @@ const AM=[
    {h:'Wie du sie anwendest', pts:[
      {t:'Fahrten, die sich nach den Verschlussunterlagen ausschließen, darf der Fdl auf Signal Zs 1, Zs 7, Zs 8, Sh 1, Ts 3, Befehl oder mündlichen Auftrag nicht gleichzeitig zulassen.', f:R408('408.0455','Abschnitt 3 (1)',289), wichtig:true},
    ]},
-   {h:'Noch offen (bitte Unterlagen schicken)', pts:[
-     {t:'Verschlussplan, Verschlusskartei und Bildkartei: Aufbau, wie man sie liest, Beispiele mit Erklärung. In 408, 482.0009, 482.9009 und 482.9021 stehen sie nur als Namen bzw. als „Verschlussunterlagen (auch als Kartei)“.', f:F('Ril 482.9009','§ 1 (16)','r4829009',10)},
-   ]},
   ],
   muster:[], vordruck:[],
   fragen:[
    {q:'Fahrten schließen sich nach den Verschlussunterlagen aus. Darfst du sie auf Zs 1 oder Befehl gleichzeitig zulassen?', a:['Nein','Ja, wenn es eilt','Ja, mit Zs 1 schon','Nur nachts'], r:0, f:R408('408.0455','Abschnitt 3 (1)',289)},
    {q:'Wo liegen im Sp Dr 60 die Verschlussunterlagen für den Bediener?', a:['Im Betriebsraum, auch als Kartei','Nur in der Betriebszentrale','Im Führerraum des Zuges','Gar nicht, es gibt nur den Stelltisch'], r:0, f:F('Ril 482.9009','§ 1 (16)','r4829009',10)},
   ]},
-
-{ k:'offen', n:'Noch nicht in deinen Unterlagen', ic:'?', farbe:'g', offen:true,
-  kurz:'Zu diesen Arbeitsmitteln habe ich in deinen Richtlinien nichts Belastbares gefunden. Ich erfinde nichts – schick mir die passenden Unterlagen oder Fotos aus dem Unterricht.',
-  teile:[
-   {h:'Fehlt noch', pts:[
-     {t:'Nachweis der vorübergehenden Änderungen – der Begriff steht so nicht in deinen Richtlinien. Verwandt sind die Anordnungen über den Zugverkehr (408.0401) und die „Zusammenstellung der vorübergehenden La“ (Abkürzung in der 408).', f:R408('408.0054','Abkürzungen',19)},
-     {t:'Fernsprechbuch klein und groß – in der 408 gibt es nur Vordruck V41.', f:R408('408.0203','Abschnitt 3',60)},
-     {t:'Aufbau des Arbeits- und Störungsbuchs und des Nachweises der Zählwerke (allgemeiner Teil der 482).', f:F('Ril 482.0009','Hilfsbedienung','r4820009',9)},
-   ]},
-   {h:'Weitere Unterlagen im Betriebsraum (Sp Dr 60)', pts:[
-     {t:'Die Verschlussunterlagen (auch als Kartei), die Bestimmungen über das Sichern von Fahrwegen für Fahrten ohne Hauptsignal oder bei gestörtem Hauptsignal und die betrieblichen Anweisungen bei Ausfall der Stelltischausleuchtung.', f:F('Ril 482.9009','§ 1 (16)','r4829009',10)},
-   ]},
-  ],
-  muster:[], vordruck:[], fragen:[]},
 ];

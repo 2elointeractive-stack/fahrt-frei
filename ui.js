@@ -36,6 +36,7 @@ const Sheet = {
     this.close(true);
     const wrap = h(`<div class="shwrap"><div class="shbg"></div><div class="sheet"><div class="grab"></div><div class="shin"></div></div></div>`);
     document.body.append(wrap); this.el = wrap;
+    if (window.WebSheet && WebSheet.all.some(s => s.isOpen && !s.tab)) wrap.classList.add('top');   // über Anlagen/Symbole, sonst läge das Blatt unsichtbar dahinter (13.12.2026)
     if (window.HelpDock) HelpDock.show(false, 'sheet');   // Helfer-Knopf läge sonst über dem Blatt
     const sh = wrap.querySelector('.sheet'), inner = wrap.querySelector('.shin'), bg = wrap.querySelector('.shbg');
     fill(inner);
@@ -63,6 +64,9 @@ const Sheet = {
     if (now || reduce) el.remove(); else this.anim(1.05, () => el.remove());
   },
 };
+
+/* Escape bei einem Blatt über den Anlagen: nur das Blatt schließen (sheet.js) */
+function Sheet0() { if (!Sheet.el || !Sheet.el.classList.contains('top')) return false; Sheet.close(); return true; }
 
 /* „Rückgängig“-Leiste (a.undo.show) */
 const Undo = {

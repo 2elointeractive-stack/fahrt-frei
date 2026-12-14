@@ -109,7 +109,7 @@ const WebSheet = (() => {
     restyle() { all.forEach(s => s.style()); },
     top() { return all.filter(s => s.isOpen).sort((a, b) => (+b.box.style.zIndex) - (+a.box.style.zIndex))[0]; },
   };
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') { const s = W.top(); if (s) s.back(); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (typeof Sheet0 === 'function' && Sheet0()) return; const s = W.top(); if (s) s.back(); } });
   /* App im Hintergrund = Blatt nicht sichtbar (wie onPause in Anlagen.kt): sonst galten Nachrichten als gelesen und es kam kein Banner */
   document.addEventListener('visibilitychange', () => all.forEach(s => { if (s.ready) s.shown(s.isOpen && !document.hidden); }));
   return W;
@@ -120,6 +120,8 @@ function setBar(show) { const t = document.getElementById('tabs'); if (t) t.clas
 function HelpDockShow(on) { if (window.HelpDock) HelpDock.show(on, 'web'); }
 
 const AnlWeb = new WebSheet.Sheet('data/helfer/anlagen.html');
+/* Meine Unterlagen: eigene PDFs und Scans, getrennt von den Anlagen (gleiche Datei, eigene Liste und Suche) */
+const OwnWeb = new WebSheet.Sheet('data/helfer/anlagen.html?eigene=1');
 const SymWeb = new WebSheet.Sheet('data/helfer/symbole.html');
 const ChatWeb = new WebSheet.Sheet('chat/chat-app.html');
 
@@ -141,7 +143,7 @@ const Gate = {
   },
 };
 /* für die Seiten in den Blättern (bridge.js greift über window.parent darauf zu; const steht sonst nicht an window) */
-Object.assign(window, { WebSheet, AnlWeb, SymWeb, ChatWeb, Gate, Themes });
+Object.assign(window, { WebSheet, AnlWeb, OwnWeb, SymWeb, ChatWeb, Gate, Themes });
 
 /* Neue Nachricht, während der Chat zu ist (wie die Android-Mitteilung bei offener App, 10.12.2026):
    Banner oben gleitet herein, antippen öffnet den Chat. Ist die App im Hintergrund, eine echte Mitteilung (wenn erlaubt). */

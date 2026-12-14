@@ -54,7 +54,7 @@ const _toast=toast;toast=function(s){const b=$('tUndo');if(b)b.remove();_toast(s
 function eventsSheet(target){
   const all=myCal().filter(e=>e.date>=isoL(new Date())).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   let r=0,from=isoL(new Date()),to=isoL(new Date(Date.now()+30*DAY)),off=new Set(),dest=target||null;
-  const chats=C.filter(c=>!c.archived);
+  const chats=C.filter(c=>!c.archived&&!(typeof goneChat==='function'&&goneChat(c)));   // gelöschte Chats nicht anbieten
   openSheet(`<div class="stitle">Termine schicken</div><div class="stext">Wer sie bekommt, entscheidet selbst, was in seinen Kalender kommt.</div>
    <div class="lbl">Zeitraum</div><div class="seg in" id="evSeg"><div class="lens"></div><button>Woche</button><button>Monat</button><button>Ab heute</button><button>Zeitraum</button></div>
    <div class="evrng" id="evR"><input class="inp" type="date" id="evF" value="${from}"><input class="inp" type="date" id="evT" value="${to}"></div>
@@ -92,7 +92,7 @@ eventMaker=function(){eventsSheet(cur)};
 function evsHTML(m,mine){const L=m.evs;const k=mine?[]:classify(L);const n=k.filter(x=>x.k==='n').length,c=k.filter(x=>x.k==='c').length,s=k.filter(x=>x.k==='s').length;
   const d=new Date(L[0].date+'T12:00');const done=m.done||(!mine&&!n&&!c);
   return `<div class="evm evx"><div class="evh"><div class="evd"><small>${d.toLocaleDateString('de-DE',{month:'short'}).replace('.','')}</small><b>${d.getDate()}</b></div>
-   <div class="evt"><div class="pt">${ICAL}${esc(m.range||'Termine')}</div><b>${L.length===1?esc(title(L[0])):L.length+' Termine'}</b><span>${L.length===1?esc(when(L[0])):fmtDate(L[0].date)+' – '+fmtDate(L[L.length-1].date)}</span></div></div>
+   <div class="evt"><div class="pt">${ICAL}${esc(m.range||'Termine')}</div><b>${L.length===1?esc(title(L[0])):L.length+' Termine'}</b><span>${L.length===1?esc(when(L[0])):esc(fmtDate(L[0].date)+' – '+fmtDate(L[L.length-1].date))}</span></div></div>
    ${mine?'':`<div class="tags">${n?`<span class="g">${n} neu für dich</span>`:''}${c?`<span class="y">${c} geändert</span>`:''}${s?`<span>${s} schon da</span>`:''}</div>`}
    <button class="evs ${done&&!mine?'done':''}">${mine?'Ansehen':done?'✓ Alles in deinem Kalender':'Ansehen und übernehmen'}</button></div>`}
 const _body=body;body=function(m,mine,tail){if(m.t==='evs'&&!m.del)return evsHTML(m,mine)+metaOut(m,mine);return _body(m,mine,tail)};
@@ -100,7 +100,7 @@ const _prev=preview;preview=function(m){if(m.t==='evs'&&!m.del)return 'Termine �
 const _wire=wire;wire=function(w,m){_wire(w,m);if(m.t==='evs'&&!m.del){const b=w.querySelector('.evx .evs');if(b)b.onclick=()=>adoptSheet(m)}};
 
 /* ---------- Empfangen: übernehmen ---------- */
-function adopt(items){fresh();let n=0;try{try{Android.recvFrom(cur&&cur.name||"")}catch(_){}n=Android.calAdopt(JSON.stringify(items.map(x=>x.k==='c'?{ev:x.e,rid:x.o.id}:{ev:x.e})))}catch(e){toast('Übernehmen hat nicht geklappt');return 0}fresh();return n}
+function adopt(items){fresh();let n=0;try{try{Android.recvFrom(cur?cName(cur):"")}catch(_){}n=Android.calAdopt(JSON.stringify(items.map(x=>x.k==='c'?{ev:x.e,rid:x.o.id}:{ev:x.e})))}catch(e){toast('Übernehmen hat nicht geklappt');return 0}fresh();return n}
 function undo(m){fresh();let ok=false;try{ok=Android.calUndo()}catch(e){}fresh();if(m){m.done=false;refresh(m)}toast(ok?'Rückgängig gemacht – dein Kalender ist wie vorher':'Ging nicht mehr rückgängig')}
 function adoptSheet(m){const mine=m.f===0;const K=classify(m.evs);const sel=new Set(K.map((x,i)=>x.k!=='s'?i:-1).filter(i=>i>=0));const c=cur;
   const who=mine?'dir':esc(name(m.f));const au=c&&autoSet().has(String(c.id));
@@ -126,9 +126,10 @@ function adoptSheet(m){const mine=m.f===0;const K=classify(m.evs);const sel=new 
     btn()})}
 
 /* Automatisch übernehmen: neue Termin-Nachrichten in Chats mit „automatisch“ */
-const _apply=applyChat;applyChat=function(c,first){_apply(c,first);
+/* (Vorschau ohne Server hat kein applyChat → nichts anhängen, statt mit Fehler abzubrechen) */
+if(typeof applyChat==='function'){const _apply=applyChat;applyChat=function(c,first){_apply(c,first);
   try{const auto=autoSet();if(!auto.has(String(c.id)))return;const h=handled();
     const todo=c.msgs.filter(m=>m.t==='evs'&&!m.del&&m.f!==0&&m.id&&!isTmp(m.id)&&!h.has(m.id));if(!todo.length)return;
     let n=0;todo.forEach(m=>{const items=classify(m.evs).filter(x=>x.k!=='s');if(items.length)n+=adopt(items);m.done=true});markDone(todo.map(m=>m.id));
-    if(n)undoToast((n===1?'1 Termin':n+' Termine')+' aus „'+cName(c)+'“ automatisch übernommen',()=>undo(null))}catch(e){console.warn(e)}};
+    if(n)undoToast((n===1?'1 Termin':n+' Termine')+' aus „'+cName(c)+'“ automatisch übernommen',()=>undo(null))}catch(e){console.warn(e)}}}
 })();

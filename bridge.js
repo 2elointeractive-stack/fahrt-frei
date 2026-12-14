@@ -195,6 +195,13 @@
       }
       return n;
     },
+    /* Kartei der Gruppe: genau diese Fassung durch die verbesserte ersetzen (wie swapCard in Anlagen.kt) */
+    swapCard(oq, oa, nq, na) {
+      const q = String(nq || '').trim().slice(0, 2000), a = String(na || '').trim().slice(0, 8000); if (!q || !a) return false;
+      const own = allCards(), c = own.find(x => x.q.trim() === String(oq).trim() && x.a.trim() === String(oa).trim()); if (!c) return false;
+      if (c.a.trim() !== a) { delete c.look; delete c.lm; }
+      c.q = q; c.a = a; c.ed = true; set('cards', own); changed(); return true;
+    },
     /* Termine: eigenen Kalender lesen, empfangene übernehmen, rückgängig */
     cal: () => JSON.stringify(get('cal', [])),
     calAdopt(json) {
@@ -248,11 +255,15 @@
       if (ex) { o.exam = ex.title; o.examDate = ex.date; }
       return JSON.stringify(o);
     },
-    anl: (doc, p, q) => { if (P) P.AnlWeb.open(`appOpen(${JSON.stringify(String(doc))},${p | 0},${JSON.stringify(String(q || ''))})`); },
+    anl: (doc, p, q) => { if (P) (/^own/.test(doc) ? P.OwnWeb : P.AnlWeb).open(`appOpen(${JSON.stringify(String(doc))},${p | 0},${JSON.stringify(String(q || ''))})`); },
     ownList: () => (P && P.OwnDocs ? P.OwnDocs.listJson() : '[]'),
     hiddenDocs: () => (P && P.OwnDocs ? P.OwnDocs.hiddenJson() : '[]'),
-    manage: () => { if (P && P.OwnDocs) P.OwnDocs.manage(); },
+    manage: () => { if (P && P.OwnDocs) P.OwnDocs.manageBuiltin(); },
+    manageOwn: () => { if (P && P.OwnDocs) P.OwnDocs.manage(); },
+    /* Markierte Stelle → Karteikarte (anl-karte.js): {q, a, src} im Karten-Blatt der App öffnen */
+    newCard: (json) => { if (P && P.cardFrom) P.cardFrom(JSON.parse(json), () => { try { window.cardSaved(); } catch (e) {} }); },
   };
-  /* „Eigene Anlagen“ nur, wenn die App sie verwalten kann */
+  if (!(P && P.cardFrom)) delete window.Android.newCard;
+  /* „Anlagen ein- und ausblenden“ nur, wenn die App es kann */
   if (!(P && P.OwnDocs)) delete window.Android.manage;
 })();

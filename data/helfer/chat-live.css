@@ -3,8 +3,47 @@
 body.live{display:block;padding:0;margin:0;min-height:0;height:100vh;overflow:hidden;font-family:"NotoEmo",system-ui,sans-serif}
 .live .notes,.live .statusbar{display:none}
 .live .phone{width:100%;height:100vh;border-radius:0;box-shadow:none}
-.live .scroll{padding-top:calc(var(--top,24px) + 12px);padding-bottom:calc(var(--bot,0px) + 40px)}
-.live .reg{padding-top:calc(var(--top,24px) + 24px);padding-bottom:calc(var(--bot,0px) + 24px)}
+.live .scroll{padding-top:calc(var(--top,24px) + 12px);padding-bottom:calc(var(--bot,0px) + var(--bar,0px) + 40px)}
+/* Chat als Reiter (11.12.2026): Platz für die Leiste der App (--bar, setzt chat-live.js), „‹ Start“ entfällt – dafür ist die Leiste da */
+body.tabbed #lBack{display:none}
+.live.ime{--bar:0px}
+/* Chat als Reiter (11.12.2026, „soll sich anfühlen, als gehöre er zur App“): kein eigener Hintergrund – darunter liegt der
+   echte Hintergrund der App (Farbkugeln, Gleise des Designs). Gespräche behalten ihr Hintergrundbild. */
+body.tabbed,.tabbed .phone{background:transparent!important}
+.tabbed .phone-bg{display:none}
+/* Filter der Chatliste mit der Gel-Linse der App (app-glas.js), die eigene Linse weicht */
+body.q .l3seg>.lens{opacity:0}
+body.q .l3seg>canvas.qgl{position:absolute;left:-16px;top:-16px;pointer-events:none;z-index:1}
+body.q .l3seg>button{z-index:2}
+/* Umschalter exakt wie in der App (Android Ui.kt Seg / app.css .seg): 46 hoch, Ecken 16, schlichte Fläche fg 7 %, Linse 12 (11.12.2026) */
+body.q .l3seg,body.q .seg{border:0!important;outline:0;border-radius:16px;padding:4px;background:rgba(var(--fg),.07)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.q .l3seg::before,body.q .l3seg::after,body.q .seg::before,body.q .seg::after{display:none!important}
+body.q .l3seg>button,body.q .seg>button{height:38px;border-radius:12px;font-size:14px;font-weight:400}
+body.q .l3seg>button.on,body.q .seg>button.on{font-weight:600}
+/* Hinter dem durchsichtigen Chat liegt für die Seite nichts – Unschärfe verwischte nur Leere und kostete jedes Bild ~18 ms.
+   Nur im Gespräch (Hintergrundbild) bleibt sie.
+   Fehler 13.12.2026: galt auch bei Frosted/Liquid Glass – dort malt der Chat seinen Hintergrund selbst (chat-glas4.js),
+   das Glas blieb ohne Wirkung und sah anders aus als in der App. Darum nur noch bei Stufe Standard (ohne html.g4). */
+/* Oben unter der Statusleiste wie in der App (MainActivity topFade): Verlauf in Hintergrundfarbe .92 → .8 → 0,
+   damit hochgescrollte Inhalte nicht unter Uhrzeit und Symbole laufen (Fehler 13.12.2026). */
+.live .pane:not(#pChat)::after{content:'';position:absolute;left:0;right:0;top:0;height:calc(var(--top,24px) + 20px);pointer-events:none;z-index:5;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 92%,transparent),color-mix(in srgb,var(--bg) 80%,transparent) 50%,transparent)}
+html:not(.g4) .tabbed .pane:not(#pChat) .glass,html:not(.g4) .tabbed .pane:not(#pChat) .glass *,html:not(.g4) .tabbed .pane:not(#pChat) .search{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* Seitenwechsel wie in der App (Ui.kt rise): Inhalte kommen gestaffelt leicht von rechts und von unten, 420 ms; beim
+   Verlassen blenden sie kurz aus. „out“ = unsichtbar, bis der Reiter wieder geöffnet wird (kein Aufblitzen). */
+.tabbed.out .pane:not(.away):not(.later) .scroll>*,.tabbed.out .pane:not(.away):not(.later) .reg>*{opacity:0}
+.tabbed.enter .pane:not(.away):not(.later) .scroll>*,.tabbed.enter .pane:not(.away):not(.later) .reg>*{animation:tabRise .42s cubic-bezier(.2,.9,.25,1) backwards}
+.tabbed.enter .scroll>:nth-child(2),.tabbed.enter .reg>:nth-child(2){animation-delay:28ms}
+.tabbed.enter .scroll>:nth-child(3),.tabbed.enter .reg>:nth-child(3){animation-delay:56ms}
+.tabbed.enter .scroll>:nth-child(4),.tabbed.enter .reg>:nth-child(4){animation-delay:84ms}
+.tabbed.enter .scroll>:nth-child(5),.tabbed.enter .reg>:nth-child(5){animation-delay:112ms}
+.tabbed.enter .scroll>:nth-child(6),.tabbed.enter .reg>:nth-child(6){animation-delay:140ms}
+.tabbed.enter .scroll>:nth-child(n+7),.tabbed.enter .reg>:nth-child(n+7){animation-delay:168ms}
+@keyframes tabRise{from{opacity:0;transform:translate(16px,10px)}}
+/* lange Listen: nur die ersten Einträge (sichtbarer Bereich) gleiten herein – alle zu bewegen kostete beim Wechsel zum Chat Bilder (11.12.2026) */
+.tabbed.enter .pane:not(.away):not(.later) .scroll>:nth-child(n+12),.tabbed.enter .pane:not(.away):not(.later) .reg>:nth-child(n+12){animation:none}
+.tabbed.leave .pane:not(.away):not(.later) .scroll>*,.tabbed.leave .pane:not(.away):not(.later) .reg>*{opacity:0;transition:opacity .2s ease-out}
+.live .reg{padding-top:calc(var(--top,24px) + 24px);padding-bottom:calc(var(--bot,0px) + var(--bar,0px) + 24px)}
 .live .chead{padding-top:calc(var(--top,24px) + 6px)}
 .live .dock{padding-bottom:var(--bot,0px)}
 .live.ime .dock{padding-bottom:0}
@@ -16,16 +55,16 @@ body.live{display:block;padding:0;margin:0;min-height:0;height:100vh;overflow:hi
 .live .sheet .sbody{padding-bottom:calc(var(--bot,0px) + 30px)}
 .live .banner{top:calc(var(--top,24px) + 8px)}
 .live .banner:not(.on){transform:translateY(calc(-100% - var(--top,24px) - 30px))}
-.live .toast{bottom:calc(var(--bot,0px) + 24px)}
+.live .toast{bottom:calc(var(--bot,0px) + var(--bar,0px) + 24px)}
 .live .inchat .toast{bottom:calc(var(--bot,0px) + 92px)}
 
 /* Noch nicht verfügbar: Profilbild, Einstellungen-Knopf. Anhängen, Kamera und Sprachnachricht gehen seit 10.12.2026 (chat-medien.js) */
 .live #setBtn,.live #pick,.live #pick+small{display:none!important}
-/* Online-Punkte kommen erst mit „Status“ (Teil 4) – bis dahin keine Punkte, damit nichts Falsches angezeigt wird */
-.live .av .sd{display:none}
+/* Online-Punkte (seit 11.12.2026, echte Anwesenheit über Realtime): wie WhatsApp nur bei wer gerade in der App ist – offline kein Punkt */
+.live .av .sd.off{display:none}
 
 /* Hinweise der App (Verbindung, Laden) */
-.live .netbar{position:absolute;left:12px;right:12px;bottom:calc(var(--bot,0px) + 12px);z-index:40;padding:10px 14px;border-radius:14px;font-size:13px;text-align:center;opacity:0;transform:translateY(10px);transition:opacity .3s,transform .4s cubic-bezier(.2,.9,.25,1);pointer-events:none}
+.live .netbar{position:absolute;left:12px;right:12px;bottom:calc(var(--bot,0px) + var(--bar,0px) + 12px);z-index:40;padding:10px 14px;border-radius:14px;font-size:13px;text-align:center;opacity:0;transform:translateY(10px);transition:opacity .3s,transform .4s cubic-bezier(.2,.9,.25,1);pointer-events:none}
 .live .netbar.on{opacity:1;transform:none}
 .live .loading{display:grid;place-items:center;height:60vh;color:var(--muted);font-size:14px}
 .live .reg .err{color:#e25555;font-size:13px;margin:8px 4px 0;min-height:18px}

@@ -125,8 +125,8 @@ const MinePage = {
     const decks = Content.decks(), own = decks.filter(d => !DECKS.includes(d)).length, docs = window.OwnDocs ? OwnDocs.list().length : 0;
     const l1 = glassList();
     l1.append(listRow(leadIcon(ICON.TAB[1]), 'Module &amp; Karten', `${decks.length} Module · ${Content.cards.length} Karten` + (own > 0 ? ` · ${own} ${own === 1 ? 'eigenes' : 'eigene'}` : ''), () => { Cards.openManage(); go(1); }));
-    l1.append(listRow(leadIcon(ICO.DOC), 'Eigene Anlagen', window.OwnDocs ? (docs === 0 ? 'Noch keine – eigene PDFs hinzufügen' : `${docs} ${docs === 1 ? 'PDF' : 'PDFs'} · nur auf diesem Gerät`) : 'Eigene PDFs gibt es nur in der Android-App',
-      () => window.OwnDocs ? OwnDocs.manage() : toast('Eigene PDFs gibt es nur in der Android-App')));
+    l1.append(listRow(leadIcon(ICO.DOC), 'Meine Unterlagen', window.OwnDocs ? (docs === 0 ? 'Eigene PDFs hinzufügen' : `${docs} ${docs === 1 ? 'PDF' : 'PDFs'} · nur auf diesem Gerät`) : 'Eigene PDFs gibt es nur in der Android-App',
+      () => window.OwnDocs ? OwnWeb.open() : toast('Eigene PDFs gibt es nur in der Android-App')));
     col.append(l1);
     /* Mit dir geteilt (aus Chats übernommen) */
     col.append(sec('Mit dir geteilt'));

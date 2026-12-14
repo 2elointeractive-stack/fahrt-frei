@@ -113,7 +113,7 @@ function init(){
   me=U[0];saved=new Set();savedEv=new Set();prefs={wall:1,fs:1,enter:true,auto:true};recent=['👍','😂','❤️','🙏','🔥','💪','📚','🚆'];
   cur=null;gtab=0;registered=false;reply=null;editing=null;archOpen=false;typingIn=null;
 }
-function isoIn(d){const x=new Date();x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)}
+function isoIn(d){const x=new Date();x.setDate(x.getDate()+d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}   // Ortszeit: toISOString rechnete nachts mit gestern
 
 /* ---------- Bausteine ---------- */
 const name=u=>U[u]?U[u].fn+(U[u].ln?' '+U[u].ln:''):'Gelöschtes Konto';

@@ -1,0 +1,38 @@
+/* Gruppen-Einstellungen wie bei WhatsApp (12.12.2026) – chat-gruppe.js */
+.av.pic5 img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.gk5{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 4px}
+.gk5p{position:relative;border-radius:50%;padding:0;background:none;transition:scale .45s var(--spring)}
+.gk5p:active{scale:.94}
+.gk5p .av{box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.14);font-size:38px}
+.gk5c{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:17px;display:grid;place-items:center;
+  background:var(--accent-grad);box-shadow:0 4px 12px rgba(0,0,0,.25),0 0 0 3px var(--bg,rgba(0,0,0,.4))}
+.gk5c svg{width:18px;height:18px;fill:none;stroke:var(--on-accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gk5n{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:2px 6px;background:none;border-radius:10px;color:var(--text);max-width:100%}
+.gk5n b{font-size:22px;font-weight:800;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gk5n svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gk5n:disabled{opacity:1}
+.gk5s{color:var(--muted);font-size:13.5px;margin-top:2px}
+.gk5a{display:flex;gap:10px;width:100%;margin-top:14px}
+.gk5a button{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px 9px;border-radius:16px;font-size:12.5px;font-weight:600;color:var(--text);transition:scale .45s var(--spring)}
+.gk5a button:active{scale:.95}
+.gk5a svg{width:21px;height:21px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.gk5d{width:100%;margin-top:12px;padding:12px 14px;border-radius:16px;text-align:left;display:flex;flex-direction:column;gap:6px;color:var(--text);font-size:14.5px;line-height:1.4}
+.gk5d span{white-space:pre-wrap;word-wrap:break-word}
+.gk5d span.em{color:var(--accent);font-weight:600}
+.gk5d:disabled span.em{color:var(--muted);font-weight:400}
+.gk5d small{color:var(--faint);font-size:12px}
+.gk5d:disabled{opacity:1}
+.gk5cnt{text-align:right;font-size:12px;color:var(--faint);margin:6px 4px 0}
+.gk5h{color:var(--muted);font-size:12.5px;margin:-4px 4px 8px}
+
+/* Speicher in der Verwaltung */
+.us5{border-radius:20px;padding:14px 16px 12px;margin:12px 0}
+.us5h{font-weight:700;font-size:15px;margin-bottom:10px}
+.us5r+.us5r{margin-top:12px}
+.us5t{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+.us5t span{color:var(--muted)}
+.us5b{height:8px;border-radius:4px;background:rgba(var(--fg),.1);margin-top:6px;overflow:hidden}
+.us5b i{display:block;height:100%;border-radius:4px;transition:width .8s cubic-bezier(.2,.9,.25,1)}
+.us5b.ok i{background:#3ccf8e}.us5b.mid i{background:#f2b44c}.us5b.hi i{background:#ef5f5f}
+.us5r small{display:block;color:var(--faint);font-size:11.5px;margin-top:5px;line-height:1.35}
+.us5w{color:var(--faint);font-size:12px;margin-top:10px;line-height:1.4}

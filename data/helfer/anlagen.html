@@ -293,19 +293,23 @@ const DOCS=[
   {id:'fachbuch', g:'Hintergrund', k:'📘', n:'Fachbuch Band 4/14A', d:'Bedienen von Sp Dr 60-Stellwerken – Regelbetrieb', book:true},
 ];
 const GROUPS=[['Richtlinien',''],['Unterricht','u'],['Hintergrund','b']];
-/* Eigene Anlagen (in der App hochgeladene PDFs) und ausgeblendete mitgelieferte – verwaltet in der App (OwnDocs.kt) */
+/* Zwei getrennte Seiten aus derselben Datei (Wunsch 13.12.2026): „Anlagen“ = nur die mitgelieferten Dokumente,
+   „Meine Unterlagen“ (?eigene=1) = nur eigene PDFs und Scans. Listen und Suchen mischen sich nie. Verwaltet in der App (OwnDocs.kt) */
+const OWNV=/[?&]eigene=1/.test(location.search),HOME=OWNV?'Meine Unterlagen':'Anlagen';
 const jsonOr=(f,d)=>{try{return typeof Android!=='undefined'&&Android[f]?JSON.parse(Android[f]()):d;}catch(e){return d;}};
-const OWN=jsonOr('ownList',[]),HID=new Set(jsonOr('hiddenDocs',[]));
-for(let i=DOCS.length-1;i>=0;i--)if(HID.has(DOCS[i].id))DOCS.splice(i,1);
-OWN.forEach(o=>DOCS.push({id:o.id,g:'Eigene',k:'PDF',n:o.n,d:o.text?'Eigene Anlage · durchsuchbar':'Eigene Anlage · nur ansehen (Scan ohne Text)',own:true}));
-if(typeof Android!=='undefined'&&Android.manage)GROUPS.push(['Eigene','o']);
+const OWN=OWNV?jsonOr('ownList',[]):[],HID=new Set(jsonOr('hiddenDocs',[]));
+for(let i=DOCS.length-1;i>=0;i--)if(OWNV||HID.has(DOCS[i].id))DOCS.splice(i,1);
+OWN.forEach(o=>DOCS.push({id:o.id,g:'Eigene',k:'PDF',n:o.n,d:o.text?'Durchsuchbar':'Nur ansehen (Scan ohne Text)',own:true}));
+if(OWNV)GROUPS.splice(0,GROUPS.length,['Eigene','o']);
 const $=s=>document.querySelector(s);
+if(OWNV){$('#scList .title').textContent=HOME;$('#scDoc [data-back]').textContent='‹ '+HOME;$('#q').placeholder='Begriff in meinen Unterlagen suchen';$('#sBox').style.display=OWN.length?'':'none';}
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const docOf=id=>DOCS.find(d=>d.id===id);
 
 /* Daten laden */
 let loaded=0;
 DOCS.forEach(d=>{const s=document.createElement('script');s.src=d.own?'../own/'+d.id+'.js':'anl/'+d.id+'.js';s.onload=()=>{loaded++;if(loaded===DOCS.length)ready();};s.onerror=()=>{d.missing=true;loaded++;if(loaded===DOCS.length)ready();};document.head.appendChild(s);});
+if(!DOCS.length)addEventListener('load',()=>ready());   // noch keine eigenen PDFs oder alles ausgeblendet
 
 /* Suche: Umlaute, ß, Groß/klein und Trennstriche am Zeilenende egal */
 function norm(text){ // gibt {s, map} zurueck: s normalisiert, map[i] = Index im Original
@@ -384,7 +388,8 @@ $('#openAnl').onclick=()=>{go('scList');if(!$('#q').value)renderList();};
 
 function ready(){buildIdx();
   const pages=DOCS.reduce((s,d)=>s+(ANL[d.id]?ANL[d.id].n:0),0);
-  $('#listSub').textContent=DOCS.length+' Dokumente · '+pages.toLocaleString('de')+' Seiten · alles offline';
+  const docsN=DOCS.length+(DOCS.length===1?' Dokument · ':' Dokumente · ')+pages.toLocaleString('de')+(pages===1?' Seite':' Seiten');
+  $('#listSub').textContent=OWNV?'Deine eigenen PDFs und Scans. Maßgeblich sind die Richtlinien in den Anlagen.'+(DOCS.length?' '+docsN+'.':''):docsN+' · alles offline';
   renderList();
   if(openLater){const [d,p,q]=openLater;openLater=null;appOpen(d,p,q);}
   // Direkt aufschlagen: anlagen.html?doc=r408&p=59&q=Begriff
@@ -398,14 +403,15 @@ function ready(){buildIdx();
 
 function renderList(){
   let h='',i=0;
-  GROUPS.forEach(([g,cls])=>{h+='<div class="section st" style="--i:'+(i++)+'">'+(g==='Hintergrund'?'📘 Hintergrundwissen':g==='Eigene'?'Eigene Anlagen':g)+'</div><div class="group glass st" style="--i:'+(i++)+'">';
+  GROUPS.forEach(([g,cls])=>{h+='<div class="section st" style="--i:'+(i++)+'">'+(g==='Hintergrund'?'📘 Hintergrundwissen':g==='Eigene'?'PDFs':g)+'</div><div class="group glass st" style="--i:'+(i++)+'">';
     DOCS.filter(d=>d.g===g).forEach(d=>{const a=ANL[d.id];
       h+='<button class="row press" data-doc="'+d.id+'"><div class="ic '+cls+'">'+d.k+'</div><div class="tx"><b>'+esc(d.n)+'</b><span>'+esc(d.d)+(a?' · '+a.n+(a.n===1?' Seite':' Seiten'):' · fehlt')+'</span>'+(d.book?'<span class="tag">📘 Fachbuch, Hintergrundwissen</span>':'')+'</div><div class="chev">›</div></button>';});
-    if(g==='Eigene')h+='<button class="row press" data-manage><div class="ic m">+</div><div class="tx"><b>Anlagen verwalten</b><span>Eigene PDFs hinzufügen oder löschen, mitgelieferte ein- und ausblenden</span></div><div class="chev">›</div></button>';
+    if(g==='Eigene')h+='<button class="row press" data-manage><div class="ic m">+</div><div class="tx"><b>'+(OWN.length?'PDFs hinzufügen oder löschen':'PDF hinzufügen')+'</b><span>Bleiben nur auf diesem Gerät</span></div><div class="chev">›</div></button>';
     h+='</div>';});
+  if(!OWNV&&typeof Android!=='undefined'&&Android.manage)h+='<div class="section st" style="--i:'+(i++)+'">Anzeige</div><div class="group glass st" style="--i:'+(i++)+'"><button class="row press" data-manage><div class="ic g">◐</div><div class="tx"><b>Anlagen ein- und ausblenden</b><span>Was in Liste und Suche erscheint</span></div><div class="chev">›</div></button></div>';
   $('#listBody').innerHTML=h;
   $('#listBody').querySelectorAll('[data-doc]').forEach(b=>b.onclick=()=>openDoc(b.dataset.doc));
-  $('#listBody').querySelectorAll('[data-manage]').forEach(b=>b.onclick=()=>Android.manage());
+  $('#listBody').querySelectorAll('[data-manage]').forEach(b=>b.onclick=()=>OWNV?Android.manageOwn():Android.manage());
 }
 
 /* Suche mit Filter */
@@ -417,7 +423,7 @@ function runSearch(){const q=$('#q').value;if(normQ(q).length<2){renderList();re
 function renderHits(){const q=$('#q').value;
   const per={};lastRes.forEach(r=>per[r.e.d]=(per[r.e.d]||0)+1);
   const list=filt==='alle'?lastRes:lastRes.filter(r=>r.e.d===filt);
-  let h='<div class="count">'+(lastRes.length?lastRes.length+' Seiten mit Treffern':'')+'</div>';
+  let h='<div class="count">'+(lastRes.length?lastRes.length+(lastRes.length===1?' Seite':' Seiten')+' mit Treffern':'')+'</div>';
   if(lastRes.length){h+='<div class="filt"><button data-f="alle" class="'+(filt==='alle'?'on':'')+'">Alle '+lastRes.length+'</button>';
     DOCS.forEach(d=>{if(per[d.id])h+='<button data-f="'+d.id+'" class="'+(filt===d.id?'on':'')+'">'+esc(short(d))+' '+per[d.id]+'</button>';});h+='</div>';}
   if(!lastRes.length)h+='<div class="empty">Nichts gefunden für „'+esc(q)+'“.<br>Versuch ein kürzeres Wort oder einen Wortteil.</div>';
@@ -460,7 +466,7 @@ function tocFor(id){
         if(typeof R301!=='undefined')R301.filter(x=>x.m===m[2]&&!/^0 /.test(x.t)).forEach(x=>out.push(T(x.t,x.p,1)));}});
     return out;}
   if(/^(r408e|r408u|tasten|kleinstadt|r4820009)$/.test(id))return [];
-  return a.toc||[];   // eigene Anlagen haben kein Inhaltsverzeichnis
+  return a.toc||[];   // eigene PDFs haben kein Inhaltsverzeichnis
 }
 
 /* Miniaturen: nur sichtbare laden, höchstens 4 gleichzeitig, bei Fehler einmal neu versuchen */
@@ -488,7 +494,7 @@ function openDoc(id){const d=docOf(id),a=ANL[id];
     if(normQ(q).length<2){box.innerHTML='';$('#dMain').hidden=false;return;}
     const set=search(q).filter(r=>r.e.d===id);$('#dMain').hidden=true;
     let s='<div class="count">'+(set.length?set.length+(set.length===1?' Seite':' Seiten')+' mit „'+esc(q.trim())+'“':'')+'</div>';
-    if(!set.length)s+='<div class="empty">Nichts gefunden für „'+esc(q)+'“ in diesem Dokument.<br>Versuch ein kürzeres Wort oder einen Wortteil – oder such oben in allen Anlagen.</div>';
+    if(!set.length)s+='<div class="empty">Nichts gefunden für „'+esc(q)+'“ in diesem Dokument.<br>Versuch ein kürzeres Wort oder einen Wortteil – oder such unter „‹ '+HOME+'“ in allen Dokumenten.</div>';
     s+='<div class="hits">';set.slice(0,80).forEach((r,i)=>{s+='<button class="hit glass press st" style="--i:'+Math.min(i,12)+'" data-dh="'+i+'"><div class="wo"><b>Seite '+r.e.p+'</b>'+(r.n>1?'<span>'+r.n+'×</span>':'')+'</div><div class="sn">'+snippet(r.e,r.pos,r.len)+'</div></button>';});
     if(set.length>80)s+='<div class="count">… und '+(set.length-80)+' weitere. Genauer suchen.</div>';
     box.innerHTML=s+'</div>';
@@ -510,7 +516,7 @@ function openPage(id,p,hit){P.id=id;P.p=p;P.hit=hit||null;Z=1;const a=ANL[id];
 function closePage(){$('#scrim').classList.remove('on');$('#sheet').classList.remove('on');
   if(extOpen){extOpen=false;if(typeof Android!=='undefined')setTimeout(()=>Android.close(),120);}}
 function showPage(){const a=ANL[P.id],d=docOf(P.id);
-  $('#pSub').textContent='Seite '+P.p+' von '+a.n;$('#pNum').textContent=P.p+' / '+a.n;$('#pRange').value=P.p;
+  $('#pSub').textContent=(d.own?'Eigene Unterlage · ':'')+'Seite '+P.p+' von '+a.n;$('#pNum').textContent=P.p+' / '+a.n;$('#pRange').value=P.p;
   $('#pPrev').disabled=P.p<=1;$('#pNext').disabled=P.p>=a.n;
   const q=P.hit?P.hit.q:'';
   const nav=$('#hitNav');
@@ -607,6 +613,7 @@ document.addEventListener('keydown',e=>{if(!$('#sheet').classList.contains('on')
 $('#themeBtn').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'':'dark';};
 </script>
 <script src="lens.js"></script>
+<script src="anl-karte.js"></script>
 <script src="../../anl-web.js"></script>
 </body>
 </html>

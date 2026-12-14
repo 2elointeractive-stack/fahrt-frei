@@ -31,7 +31,7 @@ const I={
  focus:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M10 3h4"/></svg>',
  user:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
  grp:'<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"/></svg>',
- mute:'<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 10.4-4M18 11v3l2 3H8M4 4l16 16M10 20a2 2 0 0 0 4 0"/></svg>',
+ mute:'<svg viewBox="0 0 24 24"><path d="M7.15 5.47A6 6 0 0 1 18 9v4.5l1.5 3H18"/><path d="M15 16.5H4.5L6 13.5V9a6 6 0 0 1 .13-1.25"/><path d="M10 19.5a2 2 0 0 0 4 0"/><path d="M3.5 3.5l17 17"/></svg>',
  pin:'<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg>',
  arch:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="4" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>',
  block:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg>',
@@ -113,13 +113,13 @@ function init(){
   me=U[0];saved=new Set();savedEv=new Set();prefs={wall:1,fs:1,enter:true,auto:true};recent=['👍','😂','❤️','🙏','🔥','💪','📚','🚆'];
   cur=null;gtab=0;registered=false;reply=null;editing=null;archOpen=false;typingIn=null;
 }
-function isoIn(d){const x=new Date();x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)}
+function isoIn(d){const x=new Date();x.setDate(x.getDate()+d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}   // Ortszeit: toISOString rechnete nachts mit gestern
 
 /* ---------- Bausteine ---------- */
 const name=u=>U[u]?U[u].fn+(U[u].ln?' '+U[u].ln:''):'Gelöschtes Konto';
 function dotOf(u){const p=U[u];if(!p)return STAT.off;if(u===0)return STAT[p.st];if(p.focusing)return STAT.focus;if(!p.on)return ['Offline','#9aa6bd'];return STAT[p.st]}
 function av(u,s,dot=true){const p=U[u]||{fn:'?',c:6};const ini=(p.fn[0]+(p.ln?p.ln[0]:'')).toUpperCase();const st=dotOf(u);
-  const d=dot&&!p.pend&&!p.ban&&U[u]?`<i class="sd ${(u===0?p.st:(p.on?p.st:''))==='dnd'?'dnd':''}" style="background:${st[1]}"></i>`:'';
+  const d=dot&&!p.pend&&!p.ban&&U[u]?`<i class="sd ${(u===0?p.st:(p.on?p.st:''))==='dnd'?'dnd':''}${u!==0&&!p.on&&!p.focusing?' off':''}" style="background:${st[1]}"></i>`:'';
   return `<span class="av" style="--s:${s}px;background:${COL[p.c%COL.length]}">${p.img?`<img src="${p.img}" alt="">`:ini}${d}</span>`}
 function gav(c,s){const ini=c.name.split(/\s+/).filter(w=>/\p{L}/u.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();return `<span class="av grp" style="--s:${s}px;background:${COL[c.c%COL.length]}">${ini}</span>`}
 const cAv=(c,s)=>c.grp?gav(c,s):av(c.with,s);
@@ -135,7 +135,12 @@ function last(c){const m=[...c.msgs].reverse().find(x=>x.t);if(!m)return '';if(m
   const who=m.f===0?'Du: ':(c.grp?U[m.f]?.fn+': ':'');
   const icon={card:I.card,deck:I.deck,photo:I.photo,file:I.file,voice:I.focus,poll:I.poll,quiz:I.quiz,event:I.cal,focus:I.focus}[m.t];
   return (who?`<em>${esc(who)}</em>`:'')+(icon&&!m.del?icon.replace('<svg','<svg class="k"'):'')+esc(preview(m))}
-const lastTime=c=>{const m=[...c.msgs].reverse().find(x=>x.time);return m?m.time:''};
+// Zeit der letzten Nachricht wie bei großen Messengern: heute Uhrzeit, gestern „Gestern“, diese Woche Wochentag, sonst Datum
+// (vorher nur Uhrzeit – eine Nachricht von gestern 22:05 sah aus wie aus der Zukunft, 12.12.2026)
+const lastTime=c=>{const m=[...c.msgs].reverse().find(x=>x.time);if(!m)return '';if(!m.at)return m.time;
+  const d=new Date(m.at);if(isNaN(d))return m.time;const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const k=Math.round((day(new Date())-day(d))/864e5);
+  return k<=0?m.time:k===1?'Gestern':k<7?d.toLocaleDateString('de-DE',{weekday:'long'}):d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})};
 const unreadAll=()=>C.filter(c=>!c.archived&&!c.muted).reduce((s,c)=>s+(c.unread||0),0);
 const fmtDur=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function fmtDate(iso){const d=new Date(iso+'T12:00');return d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}
@@ -179,7 +184,7 @@ $('file').onchange=e=>readImg(e.target.files[0],src=>{me.img=src;$('pick').inner
 function readImg(f,cb){if(!f)return;const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(f)}
 $('r3').onclick=()=>{me.fn=$('fn').value.trim();me.ln=$('ln').value.trim();if(!adminMode&&RULES.approve){regTo(4);return}done()};
 $('r4').onclick=done;
-function done(){registered=true;renderList(true);go('pList');setTimeout(()=>toast('Willkommen, '+me.fn+'!'),400)}
+function done(){registered=true;renderList(true);go('pList')}   // ohne „Willkommen, …!“ (Wunsch 12.12.2026)
 
 /* ---------- Chatliste ---------- */
 let lf='all';
@@ -294,7 +299,7 @@ function body(m,mine,tail){const T=tail?' tail':'';const fw=m.fwd?`<span class="
 const metaOut=(m,mine)=>meta(m,mine).replace('class="meta"','class="meta out"');
 const PHOTO='<svg viewBox="0 0 120 80"><rect x="4" y="6" width="112" height="68" rx="6" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.5)"/><path d="M14 58h30M14 48h52M14 38h40M14 28h60M14 18h34" stroke="rgba(255,255,255,.75)" stroke-width="3" stroke-linecap="round"/><circle cx="92" cy="40" r="14" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="3"/><path d="M84 40h16M92 32v16" stroke="rgba(255,255,255,.7)" stroke-width="3"/></svg>';
 function reacts(m){if(!m.react)return '';const ks=Object.keys(m.react).filter(k=>m.react[k].length);if(!ks.length)return '';
-  return `<div class="reacts">${ks.map(k=>`<button data-r="${k}" class="${m.react[k].includes(0)?'mine':''}">${k}${m.react[k].length>1?`<small>${m.react[k].length}</small>`:''}</button>`).join('')}</div>`}
+  return `<div class="reacts">${ks.map(k=>`<button data-r="${esc(k)}" class="${m.react[k].includes(0)?'mine':''}">${esc(k)}${m.react[k].length>1?`<small>${m.react[k].length}</small>`:''}</button>`).join('')}</div>`}
 /* Antwort im Aussehen der Karte (Aufzählung, Linien, Tabelle, Mindmap) – liest das gleiche Textformat wie looks.js / CardLook.kt.
    Vorher stand im Chat der Rohtext mit „|“ und „- “ (Fehler 10.12.2026). */
 function ansHTML(c){const t=String(c.a||''),L=t.split('\n').filter(l=>l.trim());let mo={};try{mo=JSON.parse(c.lm||'{}')||{}}catch(e){}
@@ -303,7 +308,9 @@ function ansHTML(c){const t=String(c.a||''),L=t.split('\n').filter(l=>l.trim());
     case 'list':return `<div class="ka-list">${L.map(l=>`<div class="${/^\s{2,}|^\s*◦/.test(l)?'sub':''}"><i></i><span>${red(l.replace(BUL,'').trim())}</span></div>`).join('')}</div>`;
     case 'lines':return `<div class="ka-lines">${L.map(l=>`<div>${red(l)}</div>`).join('')}</div>`;
     case 'table':{const rows=L.map(l=>l.includes('|')?l.split('|').map(x=>x.trim()):[l.trim()]);const n=Math.min(5,Math.max(2,...rows.map(r=>r.length)));
-      return `<div class="ka-table">${rows.map((r,i)=>`<div class="kr${mo.head&&i===0?' kh':''}" lang="de">${Array.from({length:n},(_,j)=>`<div style="flex:${(mo.w&&mo.w.length===n?mo.w[j]:100/n)} 1 0">${red(r[j]||'')}</div>`).join('')}</div>`).join('')}</div>`}
+      // Breiten kommen aus fremden Nachrichten → nur echte Zahlen 1–100 (sonst ließe sich HTML einschleusen)
+      const wOf=j=>{const v=Number(Array.isArray(mo.w)&&mo.w.length===n?mo.w[j]:NaN);return v>=1&&v<=100?v:100/n};
+      return `<div class="ka-table">${rows.map((r,i)=>`<div class="kr${mo.head&&i===0?' kh':''}" lang="de">${Array.from({length:n},(_,j)=>`<div style="flex:${wOf(j)} 1 0">${red(r[j]||'')}</div>`).join('')}</div>`).join('')}</div>`}
     case 'mind':{if(!L.length)return '';const noRoot=L[0].startsWith('- ');const kids=[];
       for(const l of noRoot?L:L.slice(1)){if(/^\s{2,}-/.test(l)&&kids.length)kids[kids.length-1].d.push(l.replace(BUL,''));else kids.push({t:l.replace(BUL,''),d:[]})}
       return `<div class="ka-mind">${noRoot?'':`<div class="root">${red(L[0].trim())}</div>`}${kids.map(k=>`<div class="kid"><b>${red(k.t)}</b>${k.d.map(d=>`<span>– ${red(d)}</span>`).join('')}</div>`).join('')}</div>`}
@@ -326,14 +333,15 @@ function quizHTML(m){const q=m.quiz;const rs=Object.entries(q.res).sort((a,b)=>b
   <button class="btn ${done?'ghost':'pri'} sm go">${done?'Nochmal spielen':'Mitmachen'}</button></div>`}
 function eventHTML(m){const e=m.ev;const d=new Date(e.date+'T12:00');const dt=daysTo(e.date);const s=savedEv.has(m.id);const r=e.rsvp;const mineR=['yes','maybe','no'].find(k=>r[k].includes(0));
   const when=dt<0?'vorbei':dt===0?'heute':dt===1?'morgen':'in '+dt+' Tagen';
-  return `<div class="evm"><div class="evh"><div class="evd"><small>${d.toLocaleDateString('de-DE',{month:'short'}).replace('.','')}</small><b>${d.getDate()}</b></div><div class="evt"><div class="pt">${I.cal}Termin · ${when}</div><b>${esc(e.title)}</b><span>${fmtDate(e.date)}${e.time?' · '+e.time+' Uhr':''}${e.loc?' · '+esc(e.loc):''}</span></div></div>
+  return `<div class="evm"><div class="evh"><div class="evd"><small>${d.toLocaleDateString('de-DE',{month:'short'}).replace('.','')}</small><b>${d.getDate()}</b></div><div class="evt"><div class="pt">${I.cal}Termin · ${when}</div><b>${esc(e.title)}</b><span>${esc(fmtDate(e.date))}${e.time?' · '+esc(e.time)+' Uhr':''}${e.loc?' · '+esc(e.loc):''}</span></div></div>
   <div class="rsvp">${[['yes','Dabei'],['maybe','Vielleicht'],['no','Nicht dabei']].map(([k,l])=>`<button data-v="${k}" class="${mineR===k?'on':''}">${l}<small>${r[k].length}</small></button>`).join('')}</div>
   <button class="evs ${s?'done':''}">${s?'✓ In deinem Kalender':'In meinen Kalender'}</button></div>`}
 function focusHTML(m){const f=m.focus;const end=f.start+f.min*60000;const left=Math.max(0,end-Date.now());const p=1-left/(f.min*60000);const C2=2*Math.PI*21;const joined=f.who.includes(0);
   return `<div class="fm" data-focus="${m.id}"><div class="fr"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" class="bg"/><circle cx="25" cy="25" r="21" class="fg" style="stroke-dasharray:${C2};stroke-dashoffset:${C2*(1-p)}"/></svg><b>${left?fmtDur(Math.ceil(left/1000)).replace(/:\d+$/,'')+'′':'✓'}</b></div>
   <div class="ft"><div class="pt">${I.focus}Gemeinsam lernen</div><b>${esc(f.topic)}</b><span>${left?f.min+' Min · noch '+fmtDur(Math.ceil(left/1000)):'Fertig – '+f.min+' Min gelernt'}</span>
-  <div class="fw">${f.who.map(u=>av(u,22,false)).join('')}<em>${f.who.length} dabei</em></div></div>
-  ${left?`<button class="fj ${joined?'on':''}">${joined?'Verlassen':'Mitmachen'}</button>`:''}</div>`}
+  <div class="fw">${f.who.map(u=>av(u,22,false)).join('')}<em>${f.who.length} dabei</em></div>
+  ${(f.cards||[]).length?`<div class="fpl">${f.cards.length} Karten${Object.keys(f.prog||{}).map(u=>` · ${esc(+u===0?'Du':name(+u))} ${Math.min(f.prog[u].n,f.cards.length)}/${f.cards.length}`).join('')}</div>`:''}</div>
+  <div class="fbs">${left?`<button class="fj ${joined?'on':''}">${joined?'Verlassen':'Mitmachen'}</button>`:''}${(f.cards||[]).length?`<button class="fk">Karten lernen</button>`:''}</div></div>`}
 
 /* ---------- Knöpfe in Nachrichten ---------- */
 function wire(w,m){
@@ -347,7 +355,9 @@ function wire(w,m){
   if(m.t==='quiz')w.querySelector('.go').onclick=()=>playQuiz(m);
   if(m.t==='event'){w.querySelector('.evs').onclick=()=>{if(savedEv.has(m.id))return;savedEv.add(m.id);toast('„'+m.ev.title+'“ steht jetzt in deinem Kalender');refresh(m)};
     w.querySelectorAll('.rsvp button').forEach(b=>b.onclick=()=>{const r=m.ev.rsvp;const k=b.dataset.v;const had=r[k].includes(0);['yes','maybe','no'].forEach(x=>r[x]=r[x].filter(u=>u!==0));if(!had)r[k].push(0);refresh(m)})}
-  if(m.t==='focus'){const b=w.querySelector('.fj');if(b)b.onclick=()=>{const f=m.focus;if(f.who.includes(0)){f.who=f.who.filter(u=>u!==0);me.focusing=false;toast('Du hast die Lernzeit verlassen')}else{f.who.push(0);me.focusing=true;toast('Du lernst mit – viel Erfolg!')}refresh(m);renderHead()}}}
+  if(m.t==='focus'){const b=w.querySelector('.fj');if(b)b.onclick=()=>{const f=m.focus;if(f.who.includes(0)){f.who=f.who.filter(u=>u!==0);me.focusing=false;toast('Du hast die Lernzeit verlassen')}else{f.who.push(0);me.focusing=true;toast('Du lernst mit – viel Erfolg!')}refresh(m);renderHead()}
+    // Karten lernen: wer noch nicht dabei ist, macht damit automatisch mit (über „Mitmachen“, damit es auch am Server ankommt)
+    const kb=w.querySelector('.fk');if(kb)kb.onclick=e=>{e.stopPropagation();if(!m.focus.who.includes(0)&&b)b.click();studyFocus(m)}}}
 function wireCard(el,c){el.querySelector('.fl').onclick=e=>{e.stopPropagation();el.classList.toggle('open');el.querySelector('.fl').textContent=el.classList.contains('open')?'Antwort verbergen':'Antwort zeigen';
     const B=el.closest('.cbody');if(el.classList.contains('open')&&B)setTimeout(()=>{const r=el.getBoundingClientRect(),b=B.getBoundingClientRect();if(r.bottom>b.bottom)B.scrollBy({top:r.bottom-b.bottom+14,behavior:'smooth'})},220)};
   const sv=el.querySelector('.sv');if(sv)sv.onclick=e=>{e.stopPropagation();if(saved.has(c.id))return;saved.add(c.id);sv.classList.add('done');sv.textContent='✓ Gespeichert';toast('In deinen Karten gespeichert – Stapel „'+c.deck+'“')}}
@@ -370,7 +380,7 @@ function heart(m,w){if(m.del)return;setReact(m,'❤️',true);const h=document.c
 function setReact(m,e,only){m.react=m.react||{};const had=(m.react[e]||[]).includes(0);Object.keys(m.react).forEach(k=>m.react[k]=m.react[k].filter(u=>u!==0));
   if(!had||only){(m.react[e]=m.react[e]||[]).push(0)}refresh(m)}
 function reactWho(m,e){const L=Object.entries(m.react).flatMap(([k,us])=>us.map(u=>[k,u]));
-  openSheet(`<div class="stitle">Reaktionen</div><div class="group glass" style="margin-top:10px">${L.map(([k,u])=>`<button class="row" data-u="${u}" data-k="${k}">${av(u,36)}<span class="tx"><b>${u===0?'Du':esc(name(u))}</b>${u===0?'<span>Tippen zum Entfernen</span>':''}</span><span style="font-size:24px">${k}</span></button>`).join('')}</div>`,()=>{
+  openSheet(`<div class="stitle">Reaktionen</div><div class="group glass" style="margin-top:10px">${L.map(([k,u])=>`<button class="row" data-u="${u}" data-k="${esc(k)}">${av(u,36)}<span class="tx"><b>${u===0?'Du':esc(name(u))}</b>${u===0?'<span>Tippen zum Entfernen</span>':''}</span><span style="font-size:24px">${esc(k)}</span></button>`).join('')}</div>`,()=>{
     document.querySelectorAll('#sb [data-u="0"]').forEach(b=>b.onclick=()=>{m.react[b.dataset.k]=m.react[b.dataset.k].filter(u=>u!==0);closeSheet();refresh(m)})})}
 
 /* Lang-drücken-Menü */
@@ -416,12 +426,16 @@ function renderReply(){const W=$('replyWrap');
   if(editing)W.innerHTML=`<div class="replybar glass"><span class="tx"><b>Nachricht bearbeiten</b><span>${esc(editing.text)}</span></span><button id="rX">${I.x}</button></div>`;
   else if(reply)W.innerHTML=`<div class="replybar glass" style="--qc:${NCOL[(U[reply.f]?.c||0)%NCOL.length]}"><span class="tx"><b>${reply.f===0?'Dir antworten':'Antwort an '+esc(U[reply.f]?.fn)}</b><span>${esc(preview(reply))}</span></span><button id="rX">${I.x}</button></div>`;
   else W.innerHTML='';
-  const x=$('rX');if(x)x.onclick=()=>{if(editing)$('msg').value='';reply=null;editing=null;renderReply();syncComp()}}
+  const x=$('rX');if(x)x.onclick=()=>{if(editing)clearMsg();reply=null;editing=null;renderReply();syncComp()}}
+/* Eingabe leeren (Fehler 10.12.2026, iPhone: ein Wort blieb hängen und ließ sich nicht mehr löschen).
+   Die Tastatur hält das letzte Wort noch als Vorschlag; leert man das Feld einfach, schreibt sie es wieder hinein.
+   Darum erst den Vorschlag abschließen (Fokus kurz weg), dann leeren und das Feld wieder fokussieren – Tastatur bleibt offen. */
+function clearMsg(){const m=$('msg'),had=document.activeElement===m;if(had)m.blur();m.value='';if(had)m.focus({preventScroll:true})}
 function syncComp(){$('comp').classList.toggle('typing-on',!!$('msg').value.trim())}
 $('msg').oninput=()=>{syncComp();if($('msg').value.length===1&&cur&&!cur.grp&&cur.with===1)maybeLenaTypes()};
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&prefs.enter){e.preventDefault();sendText()}};
 $('msg').onfocus=()=>emo(false);
-function sendText(){const t=$('msg').value.trim();if(!t)return;$('msg').value='';syncComp();
+function sendText(){const t=$('msg').value.trim();if(!t)return;clearMsg();syncComp();
   if(editing){editing.text=t;editing.edited=true;refresh(editing);editing=null;renderReply();toast('Bearbeitet');return}
   const r=reply?reply.id:undefined;reply=null;renderReply();sendMine({t:'text',text:t,reply:r})}
 function push(m,c=cur){m.id=m.id||mid++;c.msgs.push(m);if(c!==cur||shown!=='pChat'||(cur.grp&&gtab!==0)){if(c===cur)renderHead();return}
@@ -436,7 +450,7 @@ $('act').onclick=()=>{if($('comp').classList.contains('typing-on'))sendText()};
 $('cam').onclick=()=>pickPhoto(true);
 $('clip').onclick=attachSheet;
 $('cBack').onclick=()=>{stopVoice();renderList(false);go('pList')};
-$('cMenu').onclick=chatMenu;
+$('cMenu').onclick=()=>chatMenu();   // nicht chatMenu direkt: sonst kommen spätere Ergänzungen (chat-live, chat-gruppe) nie an
 $('cWho').onclick=()=>{if(cur.grp){seg($('gseg'),3,i=>{gtab=i;renderChat(true)});gtab=3;renderChat(true)}else profileSheet(cur.with)};
 $('cSearch').onclick=chatSearch;
 $('unblock').onclick=()=>{U[cur.with].blocked=false;renderChat(false);toast(U[cur.with].fn+' ist nicht mehr blockiert')};
@@ -654,11 +668,43 @@ function eventMaker(){openSheet(`<div class="stitle">Termin teilen</div><div cla
   $('evGo').onclick=()=>{const m={t:'event',ev:{title:$('evT').value.trim(),date:$('evD').value||isoIn(2),time:$('evH').value,loc:$('evL').value.trim(),rsvp:{yes:[0],maybe:[],no:[]}}};closeSheet();sendMine(m);savedEv.add(m.id)}})}
 
 /* Gemeinsam lernen */
-function focusMaker(){let min=25;openSheet(`<div class="stitle">Gemeinsam lernen</div><div class="stext">Eine Fokus-Zeit für alle: Wer mitmacht, bekommt den Status „Lernt gerade“ und wird nicht gestört. Am Ende zählt die Zeit für „Gelernt diese Woche“.</div>
+/* Wunsch 10.12.2026: ein Modul oder die Karten der Gruppe mitschicken – alle arbeiten dieselben Karten ab,
+   jeder sieht, wie weit die anderen sind (Fortschritt über „score“ am Server, keine neue Tabelle nötig). */
+function focusMaker(){let min=25,src='';const gc=cur&&cur.grp?groupCards(cur):[];const decks=DECKS();
+  const nOf=d=>CARDS.filter(c=>c.deck===d).length;
+  openSheet(`<div class="stitle">Gemeinsam lernen</div><div class="stext">Wählt ein Modul – alle arbeiten dieselben Karten ab und sehen, wie weit die anderen sind. Wer mitmacht, bekommt den Status „Lernt gerade“.</div>
+  <div class="lbl">Welche Karten?</div><div class="chips" id="foS"><button data-s="" class="on">Ohne Karten</button>${gc.length?`<button data-s="g">Karten dieser Gruppe (${gc.length})</button>`:''}${decks.map(d=>`<button data-s="d:${esc(d)}">${esc(d)} (${nOf(d)})</button>`).join('')}</div>
   <div class="lbl">Was lernt ihr?</div><input class="inp" id="foT" placeholder="z. B. Signale wiederholen" value="">
   <div class="lbl">Wie lange?</div><div class="seg in" id="foM"><div class="lens"></div><button>25 Min</button><button>45 Min</button><button>60 Min</button></div>
   <button class="btn pri" id="foGo" style="margin-top:18px">Starten</button>`,()=>{seg($('foM'),0,i=>min=[25,45,60][i]);
-  $('foGo').onclick=()=>{const m={t:'focus',focus:{topic:$('foT').value.trim()||'Gemeinsam lernen',min,start:Date.now(),who:[0]}};me.focusing=true;closeSheet();sendMine(m)}})}
+  let auto=true;$('foT').oninput=()=>{auto=!$('foT').value.trim()};
+  document.querySelectorAll('#foS button').forEach(b=>b.onclick=()=>{src=b.dataset.s;document.querySelectorAll('#foS button').forEach(x=>x.classList.toggle('on',x===b));
+    if(auto)$('foT').value=src.startsWith('d:')?src.slice(2):src==='g'?'Karten der Gruppe':''});
+  $('foGo').onclick=()=>{const ids=src==='g'?gc:src?CARDS.filter(c=>c.deck===src.slice(2)).map(c=>c.id):[];
+    if(ids.length>200)toast('Die ersten 200 Karten kommen mit');
+    const m={t:'focus',focus:{topic:$('foT').value.trim()||'Gemeinsam lernen',min,start:Date.now(),who:[0],cards:ids.slice(0,200),prog:{}}};
+    me.focusing=true;closeSheet();sendMine(m);if(m.focus.cards.length)setTimeout(()=>studyFocus(m),420)}})}
+/* Karten der Lernzeit abarbeiten: umdrehen, gewusst / nicht gewusst. Stand bleibt (Pause = Blatt schließen). */
+function studyFocus(m){const f=m.focus,ids=(f.cards||[]).filter(i=>CARDS[i]);if(!ids.length){toast('In dieser Lernzeit sind keine Karten');return}
+  const P=f.prog||(f.prog={});const mine=P[0]||{n:0,ok:0,w:[]};let k=mine.n>=ids.length?0:mine.n,ok=mine.n>=ids.length?0:mine.ok||0;const wrong=new Set(mine.n>=ids.length?[]:mine.w||[]);
+  const save=()=>{P[0]={n:k,ok,w:[...wrong]};if(typeof window.onFocusProg==='function')window.onFocusProg(m,P[0])};
+  const others=()=>Object.keys(P).filter(u=>+u!==0).map(u=>`<span>${esc(name(+u))} ${Math.min(P[u].n,ids.length)}/${ids.length}</span>`).join('');
+  const step=()=>{const c=CARDS[ids[k]];$('sb').innerHTML=`<div class="qz fz"><div class="fzh"><b>${esc(f.topic)}</b><span>Karte ${k+1} von ${ids.length}</span></div>
+    <div class="fbar"><i style="width:${k/ids.length*100}%"></i></div>${others()?`<div class="fpl">${others()}</div>`:''}
+    <div class="qc glass"><div class="deck">${esc(c.deck)}</div><div class="q">${red(c.q)}</div><div id="qa"></div></div>
+    <div class="btns" id="qb"><button class="btn ghost" id="qPause">Pause</button><button class="btn pri" id="qShow">Antwort zeigen</button></div></div>`;
+    $('qPause').onclick=()=>{closeSheet();refresh(m)};
+    $('qShow').onclick=()=>{$('qa').innerHTML=`<div class="a">${ansHTML(c)}</div>`;$('qb').innerHTML=`<button class="btn ghost" id="qNo">Nicht gewusst</button><button class="btn pri" id="qYes">Gewusst</button>`;
+      $('qNo').onclick=()=>next(false);$('qYes').onclick=()=>next(true)}};
+  const next=v=>{if(v)ok++;else wrong.add(ids[k]);k++;save();k<ids.length?step():fin()};
+  const fin=()=>{const pct=ok/ids.length;
+    $('sb').innerHTML=`<div class="qz fz"><div class="fzh"><b>${esc(f.topic)}</b><span>Geschafft</span></div><div class="fbar"><i style="width:100%"></i></div>
+      <div class="score"><b>${ok}/${ids.length}</b><span>${pct>=.8?'Stark! ':pct>=.5?'Gut gemacht. ':'Dranbleiben – '}gewusst</span></div>${others()?`<div class="fpl">${others()}</div>`:''}
+      <div class="btns"><button class="btn ghost" id="qSave">Nicht gewusste speichern (${wrong.size})</button><button class="btn pri" id="qEnd">Fertig</button></div></div>`;
+    if(pct>=.8)confetti();
+    $('qSave').onclick=()=>{const n=saveMany([...wrong]);toast(n?n+' Karten zum Üben gespeichert':'Schon gespeichert');$('qSave').disabled=true};
+    $('qEnd').onclick=()=>{closeSheet();refresh(m)}};
+  openSheet('<div></div>',step)}
 setInterval(()=>{if(shown!=='pChat'||!cur)return;cur.msgs.forEach(m=>{if(m.t==='focus'){const el=$('cbody').querySelector(`[data-focus="${m.id}"]`);if(el){const n=document.createElement('div');n.innerHTML=focusHTML(m);el.replaceWith(n.firstChild);const w=$('cbody').querySelector(`.m[data-id="${m.id}"]`);w&&wire(w,m)}}})},1000);
 
 /* ---------- Gruppen-Reiter ---------- */
@@ -699,7 +745,21 @@ function memberSheet(u,isAdm){const c=cur;isAdm=isAdm||adminMode;const p=U[u];
    if($('mRm'))$('mRm').onclick=()=>confirm2(p.fn+' entfernen?',p.fn+' bekommt keine Nachrichten mehr aus dieser Gruppe.','Entfernen',()=>{c.mem=c.mem.filter(x=>x!==u);push({t:'sys',text:'Du hast '+p.fn+' entfernt'});renderChat(false)})})}
 
 /* ---------- Blätter ---------- */
-function openSheet(html,after){$('sb').innerHTML=html;$('sb').scrollTop=0;$('sh').classList.add('on');$('scrim').classList.add('on');after&&after()}
+function openSheet(html,after){$('sb').innerHTML=html;$('sb').scrollTop=0;$('sh').classList.add('on');$('scrim').classList.add('on');
+  // Profilbild antippen = groß ansehen wie bei WhatsApp (11.12.2026). Dein eigenes Bild im Status-Blatt wählt weiter ein neues.
+  $('sb').querySelectorAll('.prof .av').forEach(a=>{const im=a.querySelector('img');if(!im||a.closest('label'))return;a.classList.add('zoomable');
+    a.onclick=e=>{e.stopPropagation();picView(im.src,(a.parentElement.querySelector('b')||{}).textContent||'',a)}});
+  after&&after()}
+/* Bild groß: wächst aus dem Kreis heraus, Antippen oder Zurück schließt es wieder dorthin */
+function picView(src,title,from){if(!src)return;const r=from?from.getBoundingClientRect():null,ph=$('ph');
+  const v=document.createElement('div');v.className='pview';v.innerHTML=`<div class="pvh"><b>${esc(title)}</b></div><img alt="" src="${src}">`;ph.appendChild(v);
+  const img=v.querySelector('img');const pr=ph.getBoundingClientRect();
+  const fly=back=>{const t=img.getBoundingClientRect();if(!r||!t.width)return null;const s=r.width/t.width;
+    return img.animate([{transform:`translate(${r.left+r.width/2-(t.left+t.width/2)}px,${r.top+r.height/2-(t.top+t.height/2)}px) scale(${s})`,borderRadius:'50%'},{transform:'none',borderRadius:'0'}],
+      {duration:back?280:420,easing:back?'cubic-bezier(.4,0,.2,1)':'cubic-bezier(.2,.9,.25,1)',direction:back?'reverse':'normal',fill:'both'})};
+  requestAnimationFrame(()=>{v.classList.add('on');fly(false)});
+  const close=()=>{if(v._c)return;v._c=1;v.classList.remove('on');const a=fly(true);setTimeout(()=>v.remove(),a?290:260);picView.cur=null};
+  v.onclick=close;picView.cur=close}
 function closeSheet(){$('sh').classList.remove('on');$('scrim').classList.remove('on')}
 $('scrim').onclick=closeSheet;
 function row(id,ic,cls,title,sub,right='<span class="chev">›</span>',extra=''){return `<button class="row ${extra}" id="${id}"><span class="ic ${cls}">${ic}</span><span class="tx"><b>${title}</b>${sub?`<span>${sub}</span>`:''}</span>${right}</button>`}

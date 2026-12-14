@@ -1,11 +1,13 @@
 {
-    "name":  "0.28.1",
-    "code":  41,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.28.1/Fahrt-frei_0.28.1.apk",
+    "name":  "0.29.0",
+    "code":  42,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.29.0/Fahrt-frei_0.29.0.apk",
     "notes":  [
-                  "Blätter aus Glas: Einstellungen, Kalender und andere Blätter in den Farben deines Designs",
-                  "Glas-Stärke „Standard“ als Grundeinstellung",
-                  "Chat: ruhigeres Glas, Farbverlauf unter der Statusleiste",
-                  "Behoben: zu kräftige Tönung bei Liquid Glass, nachspringendes Glas und verspätete Schatten beim Seitenwechsel"
+                  "Helfer: versteht Alltagssprache und Tippfehler, erklärt erst selbst und zeigt dann die Stelle in der Richtlinie",
+                  "Üben: Lückentext, bessere Auswahl-Antworten und Lösung wahlweise nach jeder Frage oder am Ende",
+                  "Stelle in einer PDF antippen und als Karteikarte speichern",
+                  "Eigene PDFs und Scans liegen unter „Meine Unterlagen“",
+                  "Gruppen: Karten-Duell, Kartei der Gruppe, Aufgaben, Tests, Fragen an den Lehrer und Klassensprecher-Wahl",
+                  "Behoben: Zurück führt im Regal wieder ins Regal, Hinweise liegen nicht mehr hinter den Anlagen"
               ]
 }

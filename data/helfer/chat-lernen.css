@@ -1,0 +1,109 @@
+/* Karten-Duell, Aufgaben, Klassensprecher-Wahl, Kartei der Gruppe (chat-lernen.js, Vorschau 14.12.2026) */
+.lx .lxb{display:flex;gap:8px;margin-top:10px}
+.lx .lxb .btn{flex:1;min-width:0}
+.lx .btn[disabled]{opacity:.6}
+.lx .tr,.dlp .tr{display:block;height:6px;border-radius:3px;background:rgba(var(--fg),.1);overflow:hidden}
+.lx .tr i,.dlp .tr i{display:block;height:100%;border-radius:3px;background:var(--accent-grad);transition:width .7s cubic-bezier(.2,.9,.25,1)}
+.av.q{display:grid;place-items:center;width:var(--s);height:var(--s);border-radius:50%;background:rgba(var(--fg),.1);color:var(--muted);font-weight:700;font-size:18px}
+/* Fragekarte und Ergebnis wie im Gruppen-Quiz, auch außerhalb von .qz */
+#sb .qc{border-radius:22px;padding:18px}
+#sb .qc .deck{font-size:11.5px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+#sb .qc .q{font-size:17px;font-weight:650;line-height:1.4;margin:0}
+#sb .qc .a{font-size:14.5px;line-height:1.5;margin-top:12px;padding-top:12px;box-shadow:inset 0 1px 0 rgba(var(--fg),.1)}
+#sb .score{text-align:center;padding:18px 0 10px}
+#sb .score b{display:block;font-size:54px;letter-spacing:-.03em;line-height:1.1;background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+#sb .score span{font-size:14px;color:var(--muted)}
+/* Duell */
+.dlv{display:flex;align-items:center;margin:6px 0 2px}
+.dlv>i{font-style:normal;font-size:12px;color:var(--muted);flex:none}
+.dls{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+.dls b{font-size:13.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+.dls span:last-child{font-size:12px;color:var(--muted)}
+.dls.win .av,.dlr.win .av{box-shadow:0 0 0 2px var(--sheet),0 0 0 4.5px var(--accent)}
+.dlst{text-align:center;font-size:13px;font-weight:600;margin-top:8px}
+.dlw{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:4px 16px 6px;scrollbar-width:none}
+.dlw::-webkit-scrollbar{display:none}
+.dlw button{flex:none;width:68px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;padding:8px 2px;border-radius:16px;transition:background .3s,box-shadow .3s}
+.dlw button>span:last-child{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlw button.on{background:rgba(var(--accent-rgb),.14);box-shadow:inset 0 0 0 1.5px rgba(var(--accent-rgb),.55);font-weight:650}
+.dlt{display:flex;gap:14px;margin:4px 2px 12px}
+.dlp{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.dlp>div{flex:1;min-width:0}
+.dlp b{display:block;font-size:13px;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlp em{font-style:normal;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dlc{height:300px;display:grid;place-items:center}
+.dlc b{font-size:92px;font-weight:700;color:var(--accent);animation:dlc .75s cubic-bezier(.2,.9,.25,1) both}
+@keyframes dlc{from{opacity:0;transform:scale(1.5)}35%{opacity:1;transform:none}to{opacity:.15;transform:scale(.86)}}
+.dlo{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.dlo button{text-align:left;font-size:14.5px;line-height:1.38;padding:13px 15px;border-radius:16px;background:rgba(var(--fg),.06);box-shadow:inset 0 0 0 1px rgba(var(--fg),.1);transition:background .3s,box-shadow .3s,opacity .3s,transform .5s var(--spring)}
+.dlo button:not(:disabled):active{transform:scale(1.02);transition:transform .12s}
+.dlo button.ok{background:rgba(52,199,123,.18);box-shadow:inset 0 0 0 1.5px #34c77b}
+.dlo button.no{background:rgba(226,85,85,.16);box-shadow:inset 0 0 0 1.5px #e25555}
+.dlo button.dim{opacity:.45}
+.dlrs{display:flex;margin:16px 0 10px}
+.dlr{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.dlr b{font-size:15px;margin-top:6px}
+.dlr strong{font-size:34px;line-height:1.1}
+.dlr small{font-size:17px;color:var(--muted);font-weight:600}
+.dlr>span:last-child{font-size:12.5px;color:var(--muted)}
+/* Aufgaben */
+.tkb{display:flex;align-items:center;gap:9px}
+.tkb .tr{flex:1}
+.tkb em{font-style:normal;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tkf{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+/* Wahl */
+.whc,.whw{display:flex;flex-wrap:wrap;gap:10px 14px;margin:8px 0 2px;min-height:62px;align-items:center}
+.whc span:not(.av),.whw>span{display:flex;flex-direction:column;align-items:center;gap:4px}
+.whc small{font-size:11.5px;color:var(--muted)}
+.whc em{font-style:normal;font-size:13px;color:var(--muted)}
+.whw{justify-content:space-evenly}
+.whw b{font-size:13.5px}
+.whn{display:block;width:100%;text-align:center;margin-top:8px;font-size:13px}
+.whn[disabled]{color:var(--faint)}
+.whl{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.whl button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:rgba(var(--fg),.06);transition:background .3s,box-shadow .3s}
+.whl b{flex:1;text-align:left;font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.whl i{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(var(--fg),.28);display:grid;place-items:center;flex:none}
+.whl i svg{width:12px;height:12px;fill:none;stroke:var(--on-accent);stroke-width:2.2;opacity:0}
+.whl .on{background:rgba(var(--accent-rgb),.14);box-shadow:inset 0 0 0 1.5px rgba(var(--accent-rgb),.5)}
+.whl .on i{background:var(--accent);box-shadow:none}
+.whl .on i svg{opacity:1}
+/* Kartei der Gruppe */
+.kkh{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border-radius:20px;text-align:left;margin:2px 0 14px}
+.cbody:has(.rgcrumb)>.kkh{display:none}
+.kkh .ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--accent-grad);flex:none}
+.kkh .ic svg{width:21px;height:21px;fill:none;stroke:var(--on-accent);stroke-width:2;stroke-linejoin:round}
+.kkh .tx{flex:1;min-width:0}
+.kkh .tx b{display:block;font-size:15.5px}
+.kkh .tx span{font-size:12.5px;color:var(--muted)}
+.rgcrumb #kkU{color:var(--accent);font-size:14px;font-weight:600}
+.kkv .btns{display:flex;gap:8px;margin-top:10px}
+.kkl{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.kki{text-align:left;padding:12px 14px;border-radius:18px;width:100%}
+.kki b{display:block;font-size:14.5px;line-height:1.35;font-weight:650}
+.kki>span{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:12px;color:var(--muted);margin-top:6px}
+.kko{font-style:normal;display:inline-flex;align-items:center;gap:4px;color:#1f9c5c;font-weight:650}
+[data-theme="dark"] .kko{color:#5fe0a0}
+.kko svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2}
+.kks{font-size:12.5px;color:var(--muted);margin-top:10px}
+/* Lehrer-Bereich */
+.teq{display:flex;gap:8px;margin:4px 0 12px}
+.teq button{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;border-radius:20px;font-size:13.5px;font-weight:650}
+.teq i{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--accent-grad)}
+.teq svg{width:22px;height:22px;fill:none;stroke:var(--on-accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.teh{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin:4px 2px 8px}
+.teh span{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.teh .low{color:#e25555}
+.teg .qc{margin-top:12px}
+.teg .btn[disabled]{opacity:.4}
+.dlo.chs .on{background:rgba(var(--accent-rgb),.16);box-shadow:inset 0 0 0 1.5px rgba(var(--accent-rgb),.6)}
+.stl{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.kki>.tkb{flex-wrap:nowrap;gap:9px;margin-top:9px}
+.tkb .tr{display:block;height:6px;border-radius:3px;background:rgba(var(--fg),.1);overflow:hidden}
+.tkb .tr i{display:block;height:100%;border-radius:3px;background:var(--accent-grad)}
+.sta{font-size:13.5px;line-height:1.45;padding:2px 14px 8px;white-space:pre-line}
+.asb{border-radius:20px;padding:13px 14px;margin-top:10px}
+.asb small{font-size:12px;color:var(--muted)}
+.asb>b{display:block;font-size:15px;line-height:1.35;margin:3px 0 12px;font-weight:650}
+.asb .btns{margin:0}
+.qaa{font-size:14.5px;line-height:1.45;white-space:pre-line;border-top:1px solid rgba(var(--fg),.1);padding-top:9px}

@@ -32,43 +32,161 @@ const AmData = {
   allQuestions() { return this.list.flatMap(m => (m.fragen || []).map(f => this.toQ(m, f))); },
 };
 
-/* ---------- Echte Fragen aus den Lerninhalten (Pool.kt) ---------- */
+/* ---------- Fragen aus den eigenen Karten (Pool.kt) ----------
+   Nichts wird erfunden: Lücken, richtige und falsche Antworten stammen aus dem Wortlaut der Karten.
+   Jede Karte mit einer Antwort ergibt eine Frage – ankreuzen, Lückentext, eintippen oder aus dem Kopf. */
 const Pool = {
-  MAX_MC: 240,
   deckOf: (n) => n <= 2 ? 'Modul 1 & 2' : 'Modul ' + n,
-  inMods(c, mods) { return mods.some(m => c.deck === this.deckOf(m) || c.deck === 'Modul ' + m); },
-  cardsFor(mods) { return Content.cards.filter(c => this.inMods(c, mods)); },
-  modsWithCards(mods) { return mods.filter(m => this.cardsFor([m]).length); },
+
+  norm: (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(),
+  /* Text der Antwort; Tabellen-Trenner werden zu Gedankenstrichen */
+  clean: (c) => plain(c.a).replace(/ \| /g, ' – ').trim(),
+  /* zwei Antworten, die sich (fast) decken, dürfen nie als richtig und falsch nebeneinander stehen */
+  clash(a, b) {
+    const x = this.norm(a), y = this.norm(b); if (!x || !y || x.includes(y) || y.includes(x)) return true;
+    const A = new Set(x.split(' ')), B = new Set(y.split(' ')); let n = 0; A.forEach(w => { if (B.has(w)) n++; });
+    return n / Math.min(A.size, B.size) > .75;
+  },
+  mc(q, ans, pool) {
+    const f = [];
+    for (const p of shuffle([...new Set(pool)])) { if (!this.clash(p, ans) && !f.some(o => this.clash(o, p))) f.push(p); if (f.length === 3) break; }
+    if (f.length < 2) return null;
+    const o = shuffle([...f, ans]); return { q, o, r: o.indexOf(ans), e: '' };
+  },
+
+  /* 1) Zeilen „Begriff – Erklärung“: falsche Antworten stammen aus derselben Karte */
+  pairs(c) {
+    const P = this.clean(c).split('\n').map(l => l.replace(/^\s*[-•◦]\s*/, '').match(/^(.{1,40}?)\s+[–-]\s+(.{3,160})$/))
+      .filter(m => m && m[1].split('(').length === m[1].split(')').length).map(m => [m[1].trim(), m[2].trim()]);
+    if (P.length < 3 || new Set(P.map(p => this.norm(p[0]))).size < P.length) return null;
+    const p = shuffle(P.slice())[0];
+    return this.mc(`${plain(c.q).trim()}\n\nWas gehört zu „${p[0].replace(/^[A-Za-z0-9]{1,2}\s?\.?\)\s*/, '')}“?`, p[1], P.filter(x => x !== p).map(x => x[1]));
+  },
+  /* 2) Signalkarten: Bedeutung gegen Bedeutung, Beschreibung gegen Beschreibung */
+  SIG: [[/Signalbedeutung:\s*([^\n]+)/, 'Was bedeutet dieses Signal?'], [/Signal(?:beschreibung|bild):\s*([^\n]+)/, 'Wie sieht dieses Signal aus?']],
+  /* nennt die Antwort das Signal selbst beim Namen, verrät sie die Lösung → nicht zum Ankreuzen */
+  sigPart(c, re) {
+    const m = this.clean(c).match(re); if (!m || m[1].trim().length > 200) return null;
+    const k = (plain(c.q).match(/^\p{Lu}\p{Ll}?\s?\d+[a-z]?/u) || [''])[0].replace(/\s/g, '').toLowerCase();
+    return k && m[1].replace(/\s/g, '').toLowerCase().includes(k) ? null : m[1].trim();
+  },
+  signal(c, all) {
+    if (!this.clean(c).startsWith('Signalbedeutung:')) return null;
+    for (const [re, t] of shuffle(this.SIG.slice())) {
+      const a = this.sigPart(c, re); if (!a) continue;
+      const r = this.mc(`${plain(c.q).trim()}\n\n${t}`, a, all.filter(x => x !== c).map(x => this.sigPart(x, re)).filter(Boolean)); if (r) return r;
+    }
+    return null;
+  },
+  /* 3) „Was ist …?“: nur gegen andere Erklärungen; der Begriff am Anfang fällt weg, sonst verrät er die Lösung */
+  defOf(c) {
+    const q = plain(c.q).trim().match(/^(?:Was|Wer) (?:ist|sind) (?:(?:der|die|das|ein|eine|einen) )?(.+?)\??$/i), a = this.clean(c);
+    if (!q || a.length > 240 || a.includes('\n')) return null;
+    const m = a.match(/^(.{3,70}?)\s+(ist|sind)\s+(.+)$/); if (!m) return null;
+    const term = this.norm(q[1]), stem = term.slice(0, 5); if (!stem || !this.norm(m[1]).includes(stem) || this.norm(m[3]).includes(stem)) return null;
+    return { v: m[2], s: term.split(' ').filter(w => w.length > 5).map(w => w.slice(0, 6)), t: `… ${m[2]} ${m[3]}` };
+  },
+  /* verwandte Begriffe (z. B. Bahnübergang mit und ohne Fernüberwachung) nicht gegeneinander stellen – beides könnte stimmen */
+  define(c, all) {
+    const d = this.defOf(c); if (!d) return null;
+    return this.mc(plain(c.q).trim(), d.t, all.filter(x => x !== c).map(x => this.defOf(x)).filter(x => x && x.v === d.v && !x.s.some(w => d.s.includes(w))).map(x => x.t));
+  },
+  /* 4) Reihen wie „Signale in Kleinstadt: P3“: nur gegen Karten derselben Reihe */
+  series(c, all) {
+    const m = plain(c.q).match(/^(.{6,40}?):\s*\S/), a = this.clean(c); if (!m || a.length > 240) return null;
+    return this.mc(plain(c.q).trim(), a, all.filter(x => x !== c && plain(x.q).startsWith(m[1] + ':')).map(x => this.clean(x)).filter(s => s && s.length <= 240));
+  },
+  /* 5) Ja/Nein */
+  yesno(c) {
+    const m = this.clean(c).match(/^(Ja|Nein)(?!\p{L})/u);
+    if (!m || !/^(Darf|Dürfen|Muss|Müssen|Kann|Können|Ist|Sind|Gibt|Hat|Haben|Wird|Werden) /.test(plain(c.q).trim())) return null;
+    return { q: plain(c.q).trim(), o: ['Ja', 'Nein'], r: m[1] === 'Ja' ? 0 : 1, e: '' };
+  },
+
+  /* ---------- Lückentext ---------- */
+  STOP: new Set(('Signalbedeutung Signalbeschreibung Signalbild Diese Dieser Dieses Deshalb Dadurch Andernfalls Danach Unter Nach Innerhalb Falls Wird Werden Sonst Beim Damit Durch Dort Auch Alle Eine Einer Einem Einen Kein Keine '
+    + 'Form Beispiel Bild Wegen Aufgaben Anzahl Absatz Nicht Welche Wenn Jede Jeder Systeme Elektrischer').split(' ')),
+  COL: /^(rot|weiß|gelb|grün|schwarz|blau)(e|er|es|en|em)?$/i, NUM: /^(EINS|ZWEI|DREI|VIER|FÜNF)$/,
+  kindOf(w) { return /^\d/.test(w) ? 'z' : this.COL.test(w) ? 'f' : this.NUM.test(w) ? 'n' : 'w'; },
+  tokens: (t) => [...t.matchAll(/\p{L}[\p{L}\-]*\p{L}|\d+(?:[.,]\d+)?/gu)].map(m => ({ w: m[0], i: m.index })),
+  /* lange Antworten: ein zusammenhängender Ausschnitt */
+  piece(t) {
+    if (t.length <= 320) return [t, false];
+    const nl = t.includes('\n'), L = nl ? t.split('\n') : t.split(/([.!?])\s+(?=\p{Lu})/u).reduce((o, s, i) => { if (i % 2) o[o.length - 1] += s; else o.push(s); return o; }, []), sep = nl ? '\n' : ' ';
+    let a = Math.floor(Math.random() * L.length), b = a, out = L[a];
+    for (;;) {
+      if (b + 1 < L.length && (out + sep + L[b + 1]).length <= 300) out += sep + L[++b];
+      else if (a > 0 && (L[a - 1] + sep + out).length <= 300) out = L[--a] + sep + out; else break;
+    }
+    return [out, true];
+  },
+  /* eignet sich das Wort als Lücke? */
+  fits(t, k, qs) {
+    const w = k.w, pre = t.slice(0, k.i), post = t.slice(k.i + w.length);
+    if (/^-/.test(post)) return false;   // „Haupt- und …“ nicht zerreißen
+    if (/^\d/.test(w)) return w.length < 5 && !/[\p{L}\d]$/u.test(pre) && !/^\p{L}/u.test(post) && !/(Zs|Hp|Sh|Ne|Lf|Ra|Zg|Vr|Ks|Bü|So|El|Gl|Gleis|Zug)\.? ?$/.test(pre) && /\S/.test(pre.split('\n').pop()) && !/^\s?[.)]/.test(post);
+    if (this.COL.test(w) || this.NUM.test(w)) return true;
+    if (this.STOP.has(w) || /^\p{Lu}+$/u.test(w) || w.length < 4 || !/^\p{Lu}/u.test(w)) return false;
+    if (/(^|[.!?:]\s+)$/.test(pre) && /\s\p{Ll}/u.test(t.slice(k.i, k.i + 60)) && w.length < 9) return false;   // Satzanfang: nur lange Hauptwörter
+    return !qs.includes(this.norm(w).slice(0, 6));
+  },
+  words(src, kind) { return [...new Set(src.flatMap(x => { const t = this.clean(x); return this.tokens(t).filter(k => this.kindOf(k.w) === kind && this.fits(t, k, '')).map(k => k.w); }))]; },
+  gapOf(c, all) {
+    const full = this.clean(c); if (/[\[\]]/.test(full)) return null;
+    const [t, cut] = this.piece(full), qs = this.norm(plain(c.q)), T = this.tokens(t), seen = {}; T.forEach(k => { const n = this.norm(k.w); seen[n] = (seen[n] || 0) + 1; });
+    const cand = T.filter(k => seen[this.norm(k.w)] === 1 && this.fits(t, k, qs)); if (!cand.length) return null;
+    const n = Math.max(1, Math.min(4, Math.round(t.length / 55))), use = [];
+    for (const k of shuffle(cand.slice())) { if (use.every(u => Math.abs(u.i - k.i) > 14)) use.push(k); if (use.length === n) break; }
+    use.sort((a, b) => a.i - b.i); let s = '', p = 0; use.forEach(k => { s += t.slice(p, k.i) + '[' + k.w + ']'; p = k.i + k.w.length; }); s += t.slice(p);
+    /* Füllwörter, bis 4 zur Wahl stehen: gleiche Art, kommen auf der Karte selbst nicht vor */
+    const bank = use.map(k => k.w), here = this.norm(full + ' ' + plain(c.q)), five = (w) => this.norm(w).slice(0, 5);
+    if (bank.length < 4) {
+      const w0 = bank.find(w => this.kindOf(w) === 'w') || bank[0], want = this.kindOf(w0);
+      let more = want === 'n' ? ['EINS', 'ZWEI', 'DREI', 'VIER', 'FÜNF'] : want === 'f' ? ['rot', 'weiß', 'gelb', 'grün', 'schwarz', 'blau'].map(x => x + (w0.match(this.COL)[2] || '')) : this.words(all.filter(x => x.deck === c.deck), want);
+      if (more.length < 8 && (want === 'w' || want === 'z')) more = [...new Set(more.concat(this.words(all, want)))];   // Modul mit erst wenigen Karten: Wörter aus allen Modulen
+      // ähnliche Endung und Länge zuerst, sonst verrät schon die Grammatik die Lösung
+      const far = (w) => (w.slice(-2) === w0.slice(-2) ? 0 : 6) + (w.slice(-1) === w0.slice(-1) ? 0 : 4) + Math.abs(w.length - w0.length);
+      more = shuffle(more).filter(w => !here.includes(five(w))).sort((a, b) => far(a) - far(b)).slice(0, 10);
+      for (const w of shuffle(more)) { if (bank.length >= 4) break; if (!bank.some(x => five(x) === five(w))) bank.push(w); }
+    }
+    return bank.length < 2 ? null : { q: plain(c.q).trim(), gap: s, bank, cut };   // nur ein Wort zur Wahl wäre keine Frage
+  },
+  /* Text und Lücken abwechselnd */
+  parts: (gap) => gap.split(/\[(.+?)\]/),
+  /* Je Lücke richtig/falsch. Punkte derselben Aufzählung („A, B und C“ oder eine Zeile je Punkt) dürfen vertauscht sein – außer bei Schritten und Reihenfolgen */
+  gapOk(q, fills) {
+    const P = this.parts(q.gap), ans = P.filter((_, i) => i % 2), fest = /Reihenfolge|Ablauf|Schritt|oben nach unten|nacheinander/i.test(q.q);
+    const frei = ans.map((_, g) => !fest && /(^|\n|,\s|\sund\s|\soder\s)([-•]\s*)?$/.test(P[g * 2]) && /^\.?\s*($|\n|,|\sund\s|\soder\s)/.test(P[g * 2 + 2]));
+    const rest = ans.filter((_, g) => frei[g]);
+    return fills.map((f, g) => { if (!frei[g]) return f === ans[g]; const i = rest.indexOf(f); if (i < 0) return false; rest.splice(i, 1); return true; });
+  },
+
+  /* Aus jeder Karte wird eine Frage; passt nichts, dann aus dem Kopf antworten und selbst bewerten */
   fromCard(c, all = Content.cards) {
-    const q = plain(c.q).trim(), ans = plain(c.a).trim(); if (!q || !ans) return null;
-    const grp = c.deck, K = Content.KIND[c.kind];
-    if (K) return { q: `${K[0]} – schreib Wort für Wort: ${q}`, wl: c.look ? speak(c) : ans, ex: c.ex, mn: c.mn, ref: c.ref, grp };
-    if (ans.length > this.MAX_MC) return null;
-    // Ablenker: Antworten anderer Karten, möglichst aus demselben Stapel und ähnlich lang
-    const cands = (src) => [...new Set(src.filter(x => x !== c && x.kind === 'normal').map(x => plain(x.a).trim()).filter(s => s && s !== ans && s.length <= this.MAX_MC))];
-    let others = cands(all.filter(x => x.deck === c.deck));
-    if (others.length < 3) others = [...new Set(others.concat(cands(all)))];
-    if (others.length < 3) return null;
-    const pick = shuffle(others.sort((a, b) => Math.abs(a.length - ans.length) - Math.abs(b.length - ans.length)).slice(0, 7)).slice(0, 3);
-    const opts = shuffle(pick.concat(ans));
-    return { q, o: opts, r: opts.indexOf(ans), e: `Richtig: „${ans}“ (Lernkartei, ${c.deck})`, ex: c.ex, mn: c.mn, ref: c.ref, grp };
+    const a = this.clean(c), q = plain(c.q).trim(), K = Content.KIND[c.kind]; if (!a || !q) return null;
+    const tick = () => this.yesno(c) || this.signal(c, all) || this.pairs(c) || this.series(c, all) || this.define(c, all);
+    let r;
+    if (K) r = (Math.random() < .5 && this.gapOf(c, all)) || { q: `${K[0]} – schreib Wort für Wort: ${q}`, wl: c.look ? speak(c) : plain(c.a).trim() };
+    else r = Math.random() < .2 ? this.gapOf(c, all) || tick() : tick() || this.gapOf(c, all);
+    r = r || { q, self: a };
+    // Falsch → „Unsicher“. Richtig nimmt „Unsicher“ nur weg, wenn man es wirklich wusste (Lücken, Eintippen, aus dem Kopf), nicht beim Ankreuzen.
+    return Object.assign(r, { ex: c.ex, mn: c.mn, ref: c.ref, grp: c.deck, card: c, full: a,
+      onAns: (ok) => { if (!ok) c.weak = true; else if (!r.o) c.weak = false; c.seen = true; Content.save(); } });
   },
-  forMods(mods, n) { return shuffle(this.cardsFor(mods)).map(c => this.fromCard(c)).filter(Boolean).slice(0, n); },
-  exam(am, nMc = 24, nText = 4) {
-    const all = Content.cards;
-    const mc = shuffle(shuffle(all.filter(c => c.kind === 'normal')).map(c => this.fromCard(c)).filter(Boolean).slice(0, Math.floor(nMc * 2 / 3)).concat(shuffle(am)).slice(0, nMc));
-    const text = shuffle(all.filter(c => c.kind === 'definition')).map(c => this.fromCard(c)).filter(Boolean).slice(0, nText);
-    return mc.concat(text);
-  },
+  /* n Fragen aus einer Kartenliste, gemischt */
+  take(cards, n) { const out = []; for (const c of shuffle(cards.slice())) { if (out.length >= n) break; const q = this.fromCard(c); if (q) out.push(q); } return out; },
 };
 
-/* ---------- Fragen-Ablauf (Run.kt): ankreuzen, eintippen, Lückentext, Schritte ordnen ----------
+/* ---------- Fragen-Ablauf (Run.kt): ankreuzen, eintippen, Lückentext, Schritte ordnen, aus dem Kopf ----------
+   late = Lösungen erst am Ende (wie in der LEK). Danach die Auswertung mit den eigenen Fehlern.
    Punkte: +10 pro richtige Antwort, ab 3 in Folge +5 Serienbonus, Wortlaut/Reihenfolge +20. */
 class Runner {
-  constructor(set, title, onExit) { Object.assign(this, { set, title, onExit, qi: 0, pts: 0, ok: 0, streak: 0, finished: false, endNote: '', limitSec: 0, onDone: null, byGrp: {}, t0: 0 }); }
-  exit() { clearInterval(this.timer); Nudge.open = false; Help.ctx = null; this.onExit(); }
+  constructor(set, title, onExit, late = false) { Object.assign(this, { title, onExit }); this.reset(set, late); }
+  reset(set, late) { Object.assign(this, { set, late, qi: 0, pts: 0, ok: 0, streak: 0, finished: false, byGrp: {}, log: [] }); }
+  exit() { Nudge.open = false; Help.ctx = null; this.onExit(); }
   build(col) { const b = h(`<div class="runbox"></div>`); this.box = b; col.append(b); this.render(); }
   page() { return this.box && this.box.closest('.page'); }
+  static sol(q) { return q.o ? q.o[q.r] : q.wl != null ? q.wl : q.gap ? q.gap.replace(/\[(.+?)\]/g, '$1') : q.self != null ? q.self : q.order.map((s, i) => `${i + 1}. ${s}`).join('\n'); }
   render() {
     const b = this.box; if (!b) return; b.innerHTML = ''; Nudge.open = false;
     const N = this.set.length, q = this.set[this.qi];
@@ -76,42 +194,40 @@ class Runner {
     const items = [];
     const top = h(`<div class="rtop"><span class="rt">${esc(this.title)} · ${this.qi + 1}/${N}</span></div>`);
     top.prepend(chip('✕', false, () => this.exit()));
-    if (this.limitSec > 0) {
-      if (!this.t0) this.t0 = Date.now();
-      this.clock = h(`<span class="rclock tnum"></span>`); top.append(this.clock); clearInterval(this.timer);
-      const tick = () => { if (this.finished) return clearInterval(this.timer); const left = this.limitSec - Math.floor((Date.now() - this.t0) / 1000);
-        if (left <= 0) { clearInterval(this.timer); toast('Zeit ist um'); this.qi = N; return this.render(); }
-        this.clock.textContent = `${Math.floor(left / 60)}:${pad(left % 60)}`; this.clock.classList.toggle('low', left <= 60); };
-      tick(); this.timer = setInterval(tick, 1000);
-    }
-    this.ptsL = h(`<span class="rpts">${this.pts} P</span>`); top.append(this.ptsL);
+    this.ptsL = h(`<span class="rpts">${this.pts} P</span>`); if (!this.late) top.append(this.ptsL);   // Punkte würden sonst die Lösung verraten
     b.append(top); items.push(top);
     this.bar = Progress(this.qi / N); b.append(this.bar); items.push(this.bar);
-    Help.ctx = { kind: this.title, q: q.gap ? q.gap.replace(/\[(.+?)\]/g, '____') : q.q,
-      a: q.o ? q.o[q.r] : q.wl != null ? q.wl : q.gap ? q.gap.replace(/\[(.+?)\]/g, '$1') : q.order.map((s, i) => `${i + 1}. ${s}`).join(' · '), ex: q.ex, mn: q.mn, ref: q.ref };
-    if (q.o) this.choice(b, q, items); else if (q.wl != null) this.typeIn(b, q, items); else if (q.gap) this.gap(b, q, items); else if (q.order) this.order(b, q, items);
+    Help.ctx = { kind: this.title, q: q.gap ? q.q + '\n' + q.gap.replace(/\[(.+?)\]/g, '____') : q.q, a: Runner.sol(q), ex: q.ex, mn: q.mn, ref: q.ref };
+    if (q.o) this.choice(b, q, items); else if (q.wl != null) this.typeIn(b, q, items); else if (q.gap) this.gap(b, q, items); else if (q.self != null) this.recall(b, q, items); else if (q.order) this.order(b, q, items);
     items.forEach((v, i) => rise(v, i));
     Nudge.open = true;
     const p = this.page(); if (p) p.scrollTop = 0;
   }
   qText(s) { return h(`<div class="rq">${esc(s)}</div>`); }
-  done(right, add) {
-    Nudge.open = false;
-    const q = this.set[this.qi]; q && q.onAns && q.onAns(right);
-    if (q && q.grp) { const g = this.byGrp[q.grp] ||= [0, 0]; g[1]++; if (right) g[0]++; }
+  /* Antwort werten; mine = was angekreuzt/eingetippt wurde (für „Deine Fehler“) */
+  done(right, add, mine = '') {
+    Nudge.open = false; Data.learned();
+    const q = this.set[this.qi]; this.log.push({ q, right, mine });
+    q.onAns && q.onAns(right);
+    if (q.grp) { const g = this.byGrp[q.grp] ||= [0, 0]; g[1]++; if (right) g[0]++; }
     if (right) { this.ok++; this.pts += add; }
     this.ptsL.textContent = this.pts + ' P';
-    if (right && add > 0 && !reduce) this.ptsL.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)', offset: .25 }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+    if (right && !this.late && !reduce) this.ptsL.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)', offset: .25 }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' });
     this.bar.to((this.qi + 1) / this.set.length);
   }
+  next() { this.qi++; this.render(); }
+  nextLabel() { return this.qi + 1 < this.set.length ? 'Weiter' : this.late ? 'Abgeben' : 'Ergebnis ansehen'; }
   explain(b, head, good, body, extra) {
     const card = panel(20); card.append(h(`<div class="rex"><b class="${good ? 'g' : 'r'}">${esc(head)}</b> ${body}</div>`)); if (extra) card.append(extra);
     b.append(card); rise(card, 0); this.nextBtn(b);
   }
   nextBtn(b) {
-    const n = btn(this.qi + 1 >= this.set.length ? 'Ergebnis ansehen' : 'Weiter', '', () => { this.qi++; this.render(); });
+    const n = btn(this.nextLabel(), '', () => this.next());
     b.append(n); rise(n, 1); setTimeout(() => n.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'end' }), 60);
   }
+  /* die ganze Karte zum Nachlesen, wenn die Frage nur einen Teil davon zeigt */
+  whole(q) { return q.card && (q.cut || q.o) ? h(`<div class="rfull"><b>Deine Karte</b><p>${esc(q.full)}</p></div>`) : null; }
+  hintWeak(q, right) { return q.card && !right ? 'Die Karte liegt jetzt bei „Unsicher“.' : ''; }
   /* Signalbild auf weißem Papier (die Bilder der 301 haben weißen Grund) */
   picture(path, hh) { return h(`<div class="rpic" style="height:${hh}px"><img src="data/${esc(path)}" alt=""></div>`); }
   ansBtn(text) { return h(`<div class="glass abtn" style="--r:18px"><span>${esc(text)}</span></div>`); }
@@ -120,115 +236,134 @@ class Runner {
   choice(b, q, items) {
     const t = this.qText(q.q); b.append(t); items.push(t);
     if (q.img) { const p = this.picture(q.img, 170); p.classList.add('mb16'); b.append(p); items.push(p); }
-    const btns = []; let answered = false; const grid = q.oImg ? h(`<div class="pgrid"></div>`) : null;
+    const btns = []; let answered = false, sel = -1, go = null; const grid = q.oImg ? h(`<div class="pgrid"></div>`) : null;
     q.o.forEach((o, k) => {
       const v = q.oImg ? h(`<div class="glass picb" style="--r:18px"></div>`) : this.ansBtn(o);
       if (q.oImg) v.append(this.picture(q.oImg[k], 120));
       press(v, () => {
-        if (answered) return; answered = true; const right = k === q.r;
+        if (answered) return;
+        if (this.late) { sel = k; btns.forEach((x, i) => x.classList.toggle('rsel', i === k)); go.classList.remove('roff'); return; }
+        answered = true; const right = k === q.r;
         this.mark(btns[q.r], true); if (!right) this.mark(v, false);
-        this.streak = right ? this.streak + 1 : 0; Data.learned();
+        this.streak = right ? this.streak + 1 : 0;
         const bonus = right && this.streak >= 3;
-        this.done(right, 10 + (bonus ? 5 : 0));
-        this.explain(b, right ? 'Richtig!' : 'Leider falsch.', right, esc(q.e || '') + (bonus ? ' <b class="y">+5 Serienbonus</b>' : ''));
+        this.done(right, 10 + (bonus ? 5 : 0), o);
+        this.explain(b, right ? 'Richtig!' : 'Leider falsch.', right, esc(q.e || this.hintWeak(q, right)) + (bonus ? ' <b class="y">+5 Serienbonus</b>' : ''), this.whole(q));
       });
       btns.push(v); if (grid) grid.append(v); else { b.append(v); items.push(v); }
     });
     if (grid) { b.append(grid); items.push(grid); }
+    if (this.late) { go = btn(this.nextLabel(), 'mt6 roff', () => { if (answered) return; if (sel < 0) return toast('Erst eine Antwort wählen'); answered = true; this.done(sel === q.r, 10, q.o[sel]); this.next(); }); b.append(go); items.push(go); }
   }
   typeIn(b, q, items) {
     const t = this.qText(q.q); t.classList.add('mb14'); b.append(t); items.push(t);
     const f = field('Aus dem Kopf eintippen …', '', true); f.rows = 5; b.append(f); items.push(f);
-    const check = btn('Prüfen', '', () => {
-      if (!f.value.trim()) return toast('Erst etwas eintippen');
+    const check = btn(this.late ? this.nextLabel() : 'Prüfen', '', () => {
+      if (f.disabled) return; if (!f.value.trim()) return toast('Erst etwas eintippen');
       f.blur(); f.disabled = true; const r = Words.compare(q.wl, f.value);
-      this.streak = r.ok ? this.streak + 1 : 0; Data.learned(); this.done(r.ok, 20);
+      this.streak = r.ok ? this.streak + 1 : 0; this.done(r.ok, 20, f.value.trim());
+      if (this.late) return this.next();
       check.hidden = true; const v = Words.view(r); v.classList.add('mt14'); b.append(v); rise(v, 0); this.nextBtn(b);
     });
     b.append(check); items.push(check);
   }
   gap(b, q, items) {
-    const hint = h(`<div class="rhint">Lückentext: Tipp die Wörter unten an – sie wandern in die nächste freie Lücke. Lücke antippen macht sie wieder frei.</div>`); b.append(hint); items.push(hint);
-    const parts = []; let last = 0; for (const m of q.gap.matchAll(/\[(.+?)\]/g)) { parts.push(q.gap.slice(last, m.index), m[1]); last = m.index + m[0].length; } parts.push(q.gap.slice(last));
-    const answers = parts.filter((_, i) => i % 2), fills = answers.map(() => null); let checked = false;
+    const t = this.qText(q.q); t.classList.add('mb6'); b.append(t); items.push(t);
+    const hint = h(`<div class="rhint">Tippe die Wörter in der richtigen Reihenfolge an. Eine volle Lücke antippen leert sie.${q.cut ? ' Das ist ein Ausschnitt deiner Karte.' : ''}</div>`); b.append(hint); items.push(hint);
+    const parts = Pool.parts(q.gap), answers = parts.filter((_, i) => i % 2), fills = answers.map(() => null); let checked = false;
     const text = h(`<div class="gtext"></div>`), card = panel(22); card.append(text); b.append(card); items.push(card);
     const bank = h(`<div class="flow8 mt14"></div>`), chips = {};
     const paint = () => {
-      text.innerHTML = '';
+      const good = checked ? Pool.gapOk(q, fills) : []; text.innerHTML = '';
       parts.forEach((p, i) => {
         if (i % 2 === 0) return text.append(document.createTextNode(p));
         const g = (i - 1) / 2, fv = fills[g];
-        const shown = fv == null ? ' '.repeat(7) : checked && fv !== answers[g] ? `${fv} → ${answers[g]}` : fv;
-        const s = h(`<span class="gap ${!checked ? '' : fv === answers[g] ? 'ok' : 'bad'}${fv == null ? ' empty' : ''}">${esc(shown)}</span>`);
+        const s = h(`<span class="gap ${!checked ? '' : good[g] ? 'ok' : 'bad'}${fv == null ? ' empty' : ''}">${fv == null ? '&nbsp;'.repeat(9) : checked && !good[g] ? `<s>${esc(fv)}</s> ${esc(answers[g])}` : esc(fv)}</span>`);
         s.onclick = () => { if (checked || fills[g] == null) return; chips[fills[g]].style.visibility = ''; fills[g] = null; paint(); };
         text.append(s);
       });
     };
-    shuffle(q.bank).forEach(w => { const c = chip(w, false, () => { if (checked) return; const g = fills.indexOf(null); if (g >= 0) { fills[g] = w; c.style.visibility = 'hidden'; paint(); } }); chips[w] = c; bank.append(c); });
+    shuffle(q.bank.slice()).forEach(w => { const c = chip(w, false, () => { if (checked) return; const g = fills.indexOf(null); if (g >= 0) { fills[g] = w; c.style.visibility = 'hidden'; paint(); } }); chips[w] = c; bank.append(c); });
     b.append(bank); items.push(bank);
-    const check = btn('Prüfen', 'mt16', () => {
-      if (fills.includes(null)) return toast('Erst alle Lücken füllen');
-      checked = true; paint(); const right = fills.every((f, i) => f === answers[i]);
-      this.streak = right ? this.streak + 1 : 0; Data.learned(); this.done(right, 10);
-      check.hidden = true; bank.hidden = true;
-      this.explain(b, right ? 'Alles richtig!' : 'Nicht ganz.', right, parts.map((p, i) => i % 2 ? `<b>${esc(p)}</b>` : esc(p)).join(''));
+    const check = btn(this.late ? this.nextLabel() : 'Prüfen', 'mt16', () => {
+      if (checked) return; if (fills.includes(null)) return toast('Erst alle Lücken füllen');
+      checked = true; const right = Pool.gapOk(q, fills).every(Boolean);
+      this.streak = right ? this.streak + 1 : 0; this.done(right, 10, fills.join(', '));
+      if (this.late) return this.next();
+      paint(); check.hidden = true; bank.hidden = true;
+      this.explain(b, right ? 'Alles richtig!' : 'Nicht ganz.', right, esc(this.hintWeak(q, right)), this.whole(q));
     });
     b.append(check); items.push(check); paint();
+  }
+  /* Aus dem Kopf: erst selbst überlegen, dann mit der Karte vergleichen und ehrlich bewerten */
+  recall(b, q, items) {
+    const t = this.qText(q.q); t.classList.add('mb6');
+    const hint = h(`<div class="rhint">Überlege dir die Antwort, dann vergleiche mit deiner Karte.</div>`);
+    const show = btn('Antwort zeigen', '', () => {
+      show.hidden = true; const c = panel(22); c.append(h(`<div class="rex">${esc(q.self)}</div>`)); let done = false;
+      const row = h(`<div class="row2 mt14"></div>`);
+      [['Nicht gewusst', false], ['Gewusst', true]].forEach(([s, ok]) => row.append(btn(s, ok ? '' : 'ghost', () => { if (done) return; done = true; this.streak = ok ? this.streak + 1 : 0; this.done(ok, 10); this.next(); })));
+      b.append(c, row); rise(c, 0); rise(row, 1);
+    });
+    b.append(t, hint, show); items.push(t, hint, show);
   }
   order(b, q, items) {
     const t = this.qText(q.q); t.classList.add('mb6'); b.append(t); items.push(t);
     if (q.note) { const n = h(`<div class="rnote">${esc(q.note)}</div>`); b.append(n); items.push(n); }
     const seq = []; let checked = false; const rows = [];
     const paint = () => rows.forEach(([s, v]) => { const i = seq.indexOf(s), nr = v.querySelector('.onr'); nr.textContent = i >= 0 ? i + 1 : ''; nr.classList.toggle('on', i >= 0); });
-    shuffle(q.order).forEach(s => {
+    shuffle(q.order.slice()).forEach(s => {
       const v = press(h(`<div class="glass orow" style="--r:18px"><span class="onr"></span><span class="ot">${esc(s)}</span></div>`), () => { if (checked) return; const i = seq.indexOf(s); if (i >= 0) seq.splice(i, 1); else seq.push(s); paint(); });
       rows.push([s, v]); b.append(v); items.push(v);
     });
     paint();
-    const check = btn('Prüfen', 'mt6', () => {
-      if (seq.length < q.order.length) return toast('Tipp die Schritte der Reihe nach an');
-      checked = true; let right = true;
-      rows.forEach(([s, v]) => { const r = seq.indexOf(s) === q.order.indexOf(s); if (!r) right = false; this.mark(v, r); });
-      this.done(right, 20); check.hidden = true;
+    const check = btn(this.late ? this.nextLabel() : 'Prüfen', 'mt6', () => {
+      if (checked) return; if (seq.length < q.order.length) return toast('Tipp die Schritte der Reihe nach an');
+      checked = true; const right = seq.every((s, i) => s === q.order[i]);
+      this.done(right, 20, seq.map((s, i) => `${i + 1}. ${s}`).join('\n')); if (this.late) return this.next();
+      rows.forEach(([s, v]) => this.mark(v, seq.indexOf(s) === q.order.indexOf(s))); check.hidden = true;
       this.explain(b, right ? 'Reihenfolge richtig!' : 'Die richtige Reihenfolge:', right, '', h(`<div class="olist">${q.order.map((s, i) => `${i + 1}. ${esc(s)}`).join('<br>')}</div>`));
     });
     b.append(check); items.push(check);
   }
+  /* Auswertung: Ergebnis, Bereiche, die eigenen Fehler mit der Lösung */
   summary(b) {
-    Help.ctx = null; Nudge.open = false; clearInterval(this.timer);
-    const N = this.set.length, pct = Math.round(this.ok * 100 / N);
-    if (!this.finished) { this.finished = true; Data.points = Data.points + this.pts; this.onDone && this.onDone(this.ok, N, this.byGrp); }
-    const t = h(`<div class="rdone">Geschafft!</div>`);
-    const card = panel(24, 'rsum'); card.append(h(`<div class="rst">${esc(this.title)}</div>`), h(`<div class="rbig tnum">${this.ok} / ${N}</div>`));
-    const pl = h(`<div class="rpl tnum">${pct} % richtig · 0 Punkte</div>`); card.append(pl);
-    if (this.endNote) card.append(h(`<div class="rend">${esc(this.endNote)}</div>`));
-    countUp(this.pts, 1000, (v) => { pl.textContent = `${pct} % richtig · ${v} Punkte`; });
-    const again = btn('Nochmal', 'mt18', () => { Object.assign(this, { qi: 0, pts: 0, ok: 0, streak: 0, finished: false, t0: 0, byGrp: {} }); this.render(); });
-    const back = btn('Zurück', 'ghost mt10', () => this.exit());
-    b.append(t, card, again, back); [t, card, again, back].forEach((v, i) => rise(v, i));
+    Help.ctx = null; Nudge.open = false;
+    const N = this.set.length, pct = Math.round(this.ok * 100 / N), bad = this.log.filter(l => !l.right);
+    if (!this.finished) { this.finished = true; Data.points = Data.points + this.pts; }
+    const t = h(`<div class="rdone">${bad.length ? 'Auswertung' : 'Alles richtig!'}</div>`), L = [t];
+    const card = panel(24, 'rsum'); card.append(h(`<div class="rbig tnum">${this.ok} / ${N}</div>`)); L.push(card);
+    const pl = h(`<div class="rpl tnum"></div>`); card.append(pl);
+    countUp(this.pts, 1000, (v) => { pl.textContent = `${pct} % richtig · +${v} Punkte`; });
+    const G = Object.entries(this.byGrp);
+    if (G.length > 1) card.append(h(`<div class="rgrp">${G.map(([g, [o, n]]) => `<div><span>${esc(g)}</span><i><u style="width:${o / n * 100}%"></u></i><b class="tnum">${o}/${n}</b></div>`).join('')}</div>`));
+    if (bad.length) {
+      L.push(btn(bad.length === 1 ? 'Den Fehler nochmal' : `Die ${bad.length} Fehler nochmal`, 'mt18', () => {
+        this.reset(shuffle(bad.map(l => l.q.card ? Pool.fromCard(l.q.card) || l.q : l.q)), false); this.render(); }), sec('Deine Fehler'));
+      bad.forEach(({ q, mine }) => {
+        const p = panel(20, 'rerr'); p.append(h(`<b>${esc(q.q.replace('\n\n', ' – '))}</b>`)); if (mine) p.append(h(`<div class="mine"><i>✕</i><span>${esc(mine)}</span></div>`));
+        p.append(h(`<div class="sol"><i>✓</i><span>${q.gap ? esc(q.gap).replace(/\[(.+?)\]/g, '<b>$1</b>') : esc(Runner.sol(q))}</span></div>`)); L.push(p); });
+      const nC = new Set(bad.filter(l => l.q.card).map(l => l.q.card)).size;
+      if (nC) L.push(notice(nC === 1 ? 'Diese Karte liegt jetzt unter „Karten → Unsicher“.' : `${nC} Karten liegen jetzt unter „Karten → Unsicher“.`));
+    }
+    L.push(btn('Fertig', 'ghost mt14', () => this.exit()));
+    b.append(...L); L.forEach((v, i) => rise(v, Math.min(i, 8)));
     const p = this.page(); if (p) p.scrollTop = 0;
   }
 }
 /* Zahl weich hochzählen (Ease.IN) */
 function countUp(to, ms, f) {
   if (reduce || !to) return f(to); const t0 = performance.now();
-  const step = (t) => { const p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 3); f(Math.round(to * e)); if (p < 1) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
+  const step = (t) => { const p = Math.max(0, Math.min(1, (t - t0) / ms)), e = 1 - Math.pow(1 - p, 3); f(Math.round(to * e)); if (p < 1) requestAnimationFrame(step); };
+  f(0); requestAnimationFrame(step);
 }
 
 /* ---------- Üben (Wunsch 10.12.2026): eine Seite – Module und Kategorien wählen, die Fragen kommen gemischt ----------
-   LEK-Termine und -Ergebnisse stehen jetzt im Kalender (Eintrag öffnen → „Ergebnis eintragen“); Probeprüfung/Abschluss entfallen. */
-const Quiz = {
-  run: null,   // ältere Stellen fragen Quiz.run ab – läuft jetzt alles über Exam.run
-  /* Nur Unsichere: die unsicheren Karten als Fragen (Wortlaut/Definition und lange Antworten zum Eintippen) */
-  weakSet() {
-    return shuffle(Content.cards.filter(c => c.weak).map(c => Pool.fromCard(c) || (plain(c.a).trim() ? { q: 'Schreib die Antwort aus dem Kopf: ' + plain(c.q), wl: plain(c.a).trim(), ex: c.ex, mn: c.mn, ref: c.ref, grp: c.deck } : null)).filter(Boolean));
-  },
-};
-
+   Ein eigenes Quiz und eine eigene Probe-LEK gibt es nicht: „Lösung zeigen: Erst am Ende“ ist die Übung wie in der LEK (13.12.2026).
+   LEK-Termine und -Ergebnisse stehen im Kalender (Eintrag öffnen → „Ergebnis eintragen“). */
 const Exam = {
   SRC: [['sig', 'Signale'], ['tm', 'Tasten & Melder'], ['am', 'Arbeitsmittel']],
-  sel: new Set(Store.get('uebenSel', [])), count: Store.get('uebenN', 0), pick: null, run: null,
+  sel: new Set(Store.get('uebenSel', [])), count: Store.get('uebenN', 0), late: Store.get('uebenLate', 0), pick: null, run: null,
   saveSel() { Store.set('uebenSel', [...this.sel]); },
   label(k) { return (this.SRC.find(s => s[0] === k) || [k, k])[1]; },
   /* Fragen je Bereich: Karteikarten eines Moduls/Stapels oder Lerninhalte der App */
@@ -236,7 +371,7 @@ const Exam = {
     if (k === 'sig') return Signals.questions(n);
     if (k === 'tm') return shuffle(Spurplan.questions(n * 2)).slice(0, n);
     if (k === 'am') return shuffle(AmData.allQuestions());
-    return shuffle(Content.cards.filter(c => c.deck === k)).map(c => Pool.fromCard(c)).filter(Boolean);
+    return Pool.take(Content.cards.filter(c => c.deck === k), n);
   },
   picks() {
     const nx = Data.nextLek(), done = [...new Set(Data.leks().filter(e => Data.lekDone(e)).map(e => Pool.deckOf(e.n)))].filter(d => Content.cards.some(c => c.deck === d));
@@ -249,7 +384,7 @@ const Exam = {
   },
   /* Von außen (Startseite, Kalender, Erinnerung): Modul der LEK vorauswählen */
   forLek(l) { this.stop(); this.sel = new Set([Pool.deckOf(l.n)]); this.pick = null; this.saveSel(); },
-  stop() { if (this.run) { clearInterval(this.run.timer); this.run = null; } },
+  stop() { this.run = null; },
 
   build(col) {
     if (this.run) return this.run.build(col);
@@ -262,9 +397,11 @@ const Exam = {
     col.append(sec('Aus der App'));
     this.af = h(`<div class="flow8"></div>`); col.append(this.af);
     col.append(sec('Anzahl Fragen'), Seg(['10', '20', '30'], this.count, (i) => { this.count = i; Store.set('uebenN', i); }));
+    const ls = h(`<p class="ubsub late"></p>`), lt = () => { ls.textContent = this.late ? 'Wie in der LEK: erst alle Fragen, dann die Auswertung.' : 'Du siehst sofort, ob es stimmt, und die ganze Karte dazu.'; }; lt();
+    col.append(sec('Lösung zeigen'), Seg(['Nach jeder Frage', 'Erst am Ende'], this.late, (i) => { this.late = i; Store.set('uebenLate', i); lt(); }), ls);
     const pc = panel(22, 'mt22'); pc.append(h(`<div class="qpts"><div class="tx"><b>Deine Punkte</b><span>+10 pro richtige Antwort, Bonus für Serien</span></div><b class="v tnum">${Data.points.toLocaleString('de-DE')}</b></div>`)); col.append(pc);
     this.go = btn('Los geht’s', 'mt18', () => this.start()); col.append(this.go);
-    col.append(notice('Alle Fragen kommen aus deinen Karteikarten und den Lerninhalten der App (Signale, Tasten & Melder, Arbeitsmittel) – nichts wird erfunden. LEK-Termine und Ergebnisse stehen im Kalender.'));
+    col.append(notice('Alle Fragen entstehen aus dem Wortlaut deiner Karten und den Lerninhalten der App. Was du falsch hast, kommt zu „Unsicher“.'));
     this.fill();
     stagger(col);
   },
@@ -277,6 +414,10 @@ const Exam = {
       this.pb.append(press(h(`<div class="glass qpick${on ? ' on' : ''}" style="--r:20px"><div class="tx"><b>${esc(p.t)}</b><span>${esc(p.s)}</span></div><span class="ck">${on ? '✓' : ''}</span></div>`), () => {
         if (this.pick === p.id) { this.pick = null; this.sel.clear(); } else { this.pick = p.id; this.sel = new Set(p.keys); }
         this.saveSel(); this.fill(); })); });
+    // LEK-Modul gewählt, aber noch ohne Karten: gleich sagen, woran es liegt
+    const nx = Data.nextLek(), nd = nx && Pool.deckOf(nx.n);
+    if (nd && this.sel.has(nd) && !Content.cards.some(c => c.deck === nd)) {
+      const e = panel(20, 'ubnone'); e.append(h(`<div class="rex">Zu ${esc(nd)} hast du noch keine Karten. Sobald du welche anlegst, entstehen daraus die Fragen.</div>`), btn('Zu den Karten', 'ghost mt14', () => go(1))); this.pb.append(e); }
     const decks = Content.decks();
     this.mf.innerHTML = '';
     if (decks.length) decks.forEach(d => this.mf.append(chip(d, this.sel.has(d), () => this.toggle(d))));
@@ -291,7 +432,7 @@ const Exam = {
   start() {
     const n = [10, 20, 30][this.count], weak = this.pick === 'weak';
     let set;
-    if (weak) set = shuffle(Quiz.weakSet().concat(Signals.questions(Math.min(n, Content.sigWeak.length * 2), true))).slice(0, n);
+    if (weak) set = shuffle(Pool.take(Content.cards.filter(c => c.weak), n).concat(Signals.questions(Math.min(n, Content.sigWeak.length * 2), true))).slice(0, n);
     else {
       if (!this.sel.size) return toast('Wähle mindestens ein Modul oder einen Bereich');
       // gleichmäßig aus allen gewählten Bereichen nehmen, dann mischen
@@ -305,7 +446,7 @@ const Exam = {
       return toast('Dazu gibt es noch keine Fragen. Leg Karten unter „Karten“ mit + an.');
     }
     if (set.length < n) toast(`Es gibt ${set.length} passende Fragen – alle sind dabei`);
-    this.run = new Runner(set, 'Üben', () => { this.run = null; render(2); });
+    this.run = new Runner(set, 'Üben', () => { this.run = null; render(2); }, this.late === 1);
     render(2);
   },
 
@@ -338,46 +479,5 @@ const Exam = {
   },
 };
 Content.modPct = (m) => Content.pct(Content.modCards(m));
-
-/* Verlauf der Probeprüfungen (Linie, 60-%-Grenze gestrichelt) */
-function probeChart(v) {
-  // in der echten Breite zeichnen, damit Punkte rund bleiben
-  const box = h(`<div class="hist"></div>`);
-  const draw = () => { if (!box.isConnected || !box.clientWidth) return; box.innerHTML = ''; box.append(probeSvg(v, box.clientWidth)); };
-  new ResizeObserver(draw).observe(box); requestAnimationFrame(draw);
-  return box;
-}
-function probeSvg(v, W) {
-  const H = 150, x = (i) => v.length === 1 ? W / 2 : 20 + i * (W - 40) / (v.length - 1), y = (pc) => H - 22 - Math.max(0, Math.min(100, pc)) / 100 * (H - 40);
-  return h(`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-    <line x1="10" x2="${W - 10}" y1="${y(60)}" y2="${y(60)}" stroke="var(--yellow)" stroke-opacity=".8" stroke-width="1.2" stroke-dasharray="4 5"/>
-    <text x="${W - 12}" y="${y(60) - 6}" text-anchor="end" font-size="11" fill="var(--yellow)">60 %</text>
-    <path d="${v.map((p, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(p)).join('')}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
-    ${v.map((p, i) => `<circle cx="${x(i)}" cy="${y(p)}" r="4.5" fill="var(--${p >= 60 ? 'green' : 'red'})"/><text x="${x(i)}" y="${H - 4}" text-anchor="middle" font-size="11" fill="var(--faint)">${i + 1}.</text>`).join('')}</svg>`);
-}
-
-/* Ergebnis-Anzeige der Probeprüfung: Signal zeigt Halt – bei Bestehen springt es auf Fahrt */
-const Celebrate = {
-  show(pct, best, worst) {
-    const pass = pct >= 60;
-    const ov = h(`<div class="celeb"><div class="cc"><div class="csig">${SigDraw.svg('Hp0', 1.6)}</div><div class="cpct tnum">0 %</div><div class="ctit"></div><div class="ctx"></div></div></div>`);
-    const cc = ov.firstChild; cc.append(btn('Schließen', 'ghost cclose', () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 250); }));
-    document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
-    countUp(pct, 1500, (v) => { ov.querySelector('.cpct').textContent = v + ' %'; });
-    setTimeout(() => {
-      const tit = ov.querySelector('.ctit'), tx = ov.querySelector('.ctx'), sg = ov.querySelector('.csig');
-      if (pass) {
-        sg.style.transition = 'opacity .18s'; sg.style.opacity = '.3';
-        setTimeout(() => { sg.innerHTML = SigDraw.svg('Hp1', 1.6); sg.style.opacity = '1'; const lit = sg.querySelector('.lit'); lit.style.opacity = 0; lit.style.transition = 'opacity .5s'; requestAnimationFrame(() => requestAnimationFrame(() => { lit.style.opacity = 1; })); }, 180);
-        tit.textContent = 'Fahrt frei – geschafft!'; tit.style.color = 'var(--green)';
-        tx.innerHTML = 'Stark!' + (best ? ` Am sichersten bist du bei <b>${esc(best)}</b>.` : '') + (worst && worst !== best ? `<br>Üben lohnt sich noch bei <b>${esc(worst)}</b>.` : '');
-      } else {
-        tit.textContent = 'Halt – noch nicht ganz'; tit.style.color = 'var(--red)';
-        tx.innerHTML = `Bis zur Übungsgrenze von 60 % fehlen noch ${60 - pct} %.` + (worst ? `<br>Am meisten bringt dir jetzt <b>${esc(worst)}</b>.` : '');
-      }
-      rise(tit, 0); rise(tx, 0);
-    }, reduce ? 0 : 1600);
-  },
-};
 
 App.pages[2] = Exam;
