@@ -7,21 +7,21 @@
 /* Tab-Wechsel: alter Inhalt weicht aus, neuer gleitet aus der Tab-Richtung herein (Feder) */
 #kBody{transition:opacity .15s,transform .15s ease-in}
 #kBody.leave{opacity:0;transform:translateX(var(--dx))}
-#kBody.slide .kin{animation-name:kslide;animation-duration:.6s;animation-timing-function:cubic-bezier(.2,.9,.25,1.08)}
+#kBody.slide .kin{animation-name:kslide;animation-duration:.6s;animation-timing-function:var(--spring)}
 @keyframes kslide{from{opacity:0;transform:translateX(var(--dx,30px))}}
 
 /* QR: Punkte als Welle von der Mitte, Ecken rasten mit Nachfedern ein */
-.qbox .m{transform-box:fill-box;transform-origin:center;animation:qm .5s cubic-bezier(.2,.9,.25,1.4) backwards;animation-delay:calc(var(--d) + 120ms)}
+.qbox .qp{transform-box:fill-box;transform-origin:center;animation:qm .5s var(--spring2) backwards;animation-delay:calc(var(--d) + 120ms)}
 @keyframes qm{from{transform:scale(0);opacity:0}}
-.qbox .fd{transform-box:fill-box;transform-origin:center;animation:qf .7s cubic-bezier(.2,.9,.25,1.25) backwards .05s}
+.qbox .fd{transform-box:fill-box;transform-origin:center;animation:qf .7s var(--spring2) backwards .05s}
 @keyframes qf{from{transform:scale(.6);opacity:0}}
-#kBody.still .qbox .m,#kBody.still .qbox .fd{animation:none}
+#kBody.still .qbox .qp,#kBody.still .qbox .fd{animation:none}
 .kpass{animation-duration:.7s!important}
-.kpass .qbox{animation:qbox .8s cubic-bezier(.2,.9,.25,1.15) backwards .04s}
+.kpass .qbox{animation:qbox .8s var(--spring) backwards .04s}
 @keyframes qbox{from{transform:scale(.88) rotate(-2deg);opacity:0}}
 
 /* Kopieren: kurzer Federstoß, Symbol wird zum Haken */
-.kcode.done{animation:kbump .5s cubic-bezier(.2,.9,.25,1.4);color:var(--accent)}
+.kcode.done{animation:kbump .5s var(--spring2);color:var(--accent)}
 @keyframes kbump{40%{transform:scale(1.07)}}
 .okic{stroke:var(--accent)!important;stroke-dasharray:24;stroke-dashoffset:24;animation:kdraw .35s .05s ease-out forwards}
 .kpill .okic,.kpill.sent svg{stroke:currentColor!important}
@@ -29,13 +29,13 @@
 .kpill.sent{background:rgba(52,199,123,.16);color:#34c77b;box-shadow:inset 0 0 0 1px rgba(52,199,123,.35)}
 
 /* Code-Kästchen: jedes Zeichen springt hinein; passt der Code, laufen sie nacheinander in Akzentfarbe */
-.kotp .bx i.pop{animation:kpop .42s cubic-bezier(.2,.9,.25,1.5)}
+.kotp .bx i.pop{animation:kpop .42s var(--spring2)}
 @keyframes kpop{from{transform:scale(.55) translateY(6px)}}
 .kotp .bx.ok i{background:rgba(var(--accent-rgb),.18);box-shadow:inset 0 0 0 1.5px rgba(var(--accent-rgb),.65);color:var(--text);
-  transition-delay:calc(var(--k,0) * 45ms);animation:kok .5s cubic-bezier(.2,.9,.25,1.4) backwards;animation-delay:calc(var(--k,0) * 45ms)}
+  transition-delay:calc(var(--k,0) * 45ms);animation:kok .5s var(--spring2) backwards;animation-delay:calc(var(--k,0) * 45ms)}
 .kotp .bx i:nth-child(2){--k:1}.kotp .bx i:nth-child(3){--k:2}.kotp .bx i:nth-child(4){--k:3}.kotp .bx i:nth-child(5){--k:4}.kotp .bx i:nth-child(6){--k:5}
 @keyframes kok{40%{transform:translateY(-4px) scale(1.06)}}
-.khit{animation:khit .65s cubic-bezier(.2,.9,.25,1.15) backwards .2s!important}
+.khit{animation:khit .65s var(--spring) backwards .2s!important}
 @keyframes khit{from{opacity:0;transform:translateY(14px) scale(.96)}}
 
 /* Sucher: Ecken atmen leicht (nur transform) */
@@ -53,14 +53,14 @@
 .kr.acc .kb{transition:transform .4s cubic-bezier(.4,0,.2,1),opacity .3s;opacity:0;transform:scale(.4)}
 .kr.acc .kb.yes{opacity:1;transform:scale(1.08)}
 .kr .tx .ok{color:var(--accent)!important;font-weight:650;animation:l3in .4s cubic-bezier(.2,.9,.25,1) backwards}
-.kr .kav .av{transition:transform .5s cubic-bezier(.2,.9,.25,1.4)}
+.kr .kav .av{transition:transform .5s var(--spring2)}
 .kr.acc .kav .av{transform:scale(1.08)}
 
 /* Leer-Grafik: Kreise fächern sich einmal mit Nachfedern auf */
-.kempty .c1{animation:kfan1 .8s cubic-bezier(.2,.9,.25,1.3) backwards .1s}
-.kempty .c3{animation:kfan3 .8s cubic-bezier(.2,.9,.25,1.3) backwards .1s}
-.kempty .c2{animation:qbox .7s cubic-bezier(.2,.9,.25,1.3) backwards}
-.kempty .pl{animation:kpop .5s cubic-bezier(.2,.9,.25,1.6) backwards .45s}
+.kempty .c1{animation:kfan1 .8s var(--spring2) backwards .1s}
+.kempty .c3{animation:kfan3 .8s var(--spring2) backwards .1s}
+.kempty .c2{animation:qbox .7s var(--spring2) backwards}
+.kempty .pl{animation:kpop .5s var(--spring2) backwards .45s}
 @keyframes kfan1{from{transform:translateX(42px) scale(.7);opacity:0}}
 @keyframes kfan3{from{transform:translateX(-42px) scale(.7);opacity:0}}
 #l3body.still .kempty *{animation:none}
@@ -192,3 +192,5 @@
 .kempty>span{display:block;font-size:13px;color:var(--muted);line-height:1.5;margin:6px auto 0;max-width:290px}
 .kempty .kact{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
 .kempty .kwait{display:inline-flex;align-items:center;gap:7px;margin-top:14px;font-size:12.5px;color:var(--muted);font-weight:600}
+
+.kalle{display:block;margin:10px auto 0;height:40px;padding:0 20px;border-radius:20px;font-size:14px;font-weight:650;color:var(--on-accent);background:var(--accent-grad);transition:transform .5s var(--spring),opacity .3s}.kalle:active{transform:scale(1.05)}.kalle:disabled{opacity:.6}

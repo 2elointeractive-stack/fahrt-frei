@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.29.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.30.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -48,21 +48,24 @@ const Legal = {
   TERMS: [
     ['Worum es geht', '„Fahrt frei“ ist eine kostenlose Lern-App zur Vorbereitung auf die Prüfungen zum Fahrdienstleiter. Herausgeber ist Selman Düm (2Elo Interactive). Die App ist ein privates Lernangebot und steht in keiner Verbindung zur Deutschen Bahn AG oder einem anderen Eisenbahnunternehmen.'],
     ['Keine Gewähr', 'Die Inhalte werden sorgfältig aus den Unterlagen erstellt, trotzdem können Fehler enthalten sein oder Regeln sich ändern. Maßgeblich sind immer die gültigen Richtlinien, Unterlagen und Weisungen deines Unternehmens und deiner Ausbilder. Die App ersetzt weder Ausbildung noch Unterlagen und darf nicht für Entscheidungen im echten Bahnbetrieb verwendet werden.'],
-    ['Dein Konto', 'Für die App brauchst du ein Konto mit E-Mail-Adresse. Halte deine Zugangsdaten geheim. Du kannst dein Konto jederzeit löschen lassen (E-Mail an 2elo.interactive@gmail.com).'],
+    ['Dein Konto', 'Für die App brauchst du ein Konto mit E-Mail-Adresse. Halte deine Zugangsdaten geheim. Du kannst dein Konto jederzeit löschen: im Chat unter Einstellungen › Konto und Daten oder per E-Mail an 2elo.interactive@gmail.com.'],
     ['Chat und Lerngruppen', 'Sei respektvoll. Nicht erlaubt sind Beleidigungen, Belästigung, Drohungen, Hetze, Werbung, Spam und alles Rechtswidrige. Teile keine vertraulichen Unterlagen (z. B. Verschlussunterlagen deines Unternehmens) und keine persönlichen Daten anderer ohne deren Erlaubnis. Für deine Nachrichten bist du selbst verantwortlich.'],
     ['Moderation', 'Um den Chat sicher zu halten, können Admins und Moderatoren Nachrichten entfernen, verwarnen, stummschalten und Konten sperren – nur für den Chat oder für die ganze App, befristet oder dauerhaft. Wer gesperrt wird, sieht den Grund in der App.'],
     ['Kostenlos', 'Die App ist kostenlos, ohne Werbung und ohne In-App-Käufe. Es gibt keinen Anspruch darauf, dass die App oder der Chat jederzeit verfügbar ist; Funktionen können sich ändern oder eingestellt werden.'],
     ['Änderungen', 'Ändern sich diese Bedingungen wesentlich, fragt dich die App beim nächsten Start noch einmal nach deiner Zustimmung.']],
   PRIVACY: [
     ['Auf deinem Gerät', 'Lernstand, Karteikarten (auch eigene), Kalender, Ergebnisse und Einstellungen liegen auf deinem Gerät (im Speicher des Browsers bzw. der Web-App). Als Datei werden sie nur gespeichert, wenn du selbst „Speicherstand herunterladen“ wählst.'],
-    ['Sicherung im Konto', 'Bist du angemeldet, sichert die App diesen Stand zusätzlich in deinem Konto auf dem Server (Supabase, EU) – damit nach Neu-Installieren oder auf einem neuen Gerät alles wieder da ist. Nur du kannst die Sicherung sehen. Abschalten geht unter Einstellungen › Sicherung im Konto; beim Löschen des Kontos wird sie gelöscht.'],
+    ['Sicherung im Konto', 'Bist du angemeldet, sichert die App diesen Stand zusätzlich in deinem Konto auf dem Server (Supabase, EU) – damit nach Neu-Installieren oder auf einem neuen Gerät alles wieder da ist. Nur du kannst die Sicherung sehen. Abschalten geht unter Einstellungen › Sicherung und Daten; beim Löschen des Kontos wird sie gelöscht.'],
     ['Auf dem Server', 'Für Konto und Chat speichert die App bei ihrem Server-Anbieter (Supabase): deine E-Mail-Adresse, deinen Namen und dein Profilbild, deinen Kontakt-Code, deine Kontakte und Gruppen sowie deine Nachrichten. Die E-Mail-Adresse sehen andere nur, wenn du die Suche per E-Mail erlaubst; Admins sehen sie zur Verwaltung.'],
+    ['Im Chat', 'Wer schreibt oder aufnimmt, wird den anderen im selben Chat kurz angezeigt; gespeichert wird das nicht. Wer sieht, dass du online bist, legst du in den Einstellungen des Chats fest. Selbstlöschende Nachrichten entfernt der Server nach der gewählten Zeit. Die letzten Chats liegen zusätzlich auf deinem Gerät, damit sie sofort da sind; beim Abmelden werden sie dort gelöscht.'],
     ['Kein Tracking', 'Keine Werbung, keine Analyse-Werkzeuge, keine Weitergabe an Dritte. Anmelde-Codes werden per E-Mail verschickt.'],
-    ['Berechtigungen', 'Kamera nur zum Scannen von Kontakt-QR-Codes, Mikrofon nur für Sprachnachrichten – jeweils erst, wenn du es selbst antippst.'],
-    ['Deine Rechte', 'Du kannst Auskunft, Berichtigung und Löschung deiner Daten verlangen. Schreib dazu an 2elo.interactive@gmail.com. Beim Löschen des Kontos werden deine Daten auf dem Server entfernt.']],
+    ['Berechtigungen', 'Kamera nur zum Scannen von Kontakt-QR-Codes, für Fotos im Chat und für den Dokumenten-Scanner (gescannte Blätter und ihr Text bleiben auf dem Gerät), Mikrofon nur für Sprachnachrichten – jeweils erst, wenn du es selbst antippst.'],
+    ['Deine Rechte', 'Du kannst Auskunft, Berichtigung und Löschung deiner Daten verlangen. Deine Daten herunterladen und dein Konto löschen kannst du im Chat unter Einstellungen › Konto und Daten, oder schreib an 2elo.interactive@gmail.com. Beim Löschen des Kontos werden deine Daten auf dem Server entfernt.']],
   LICENSES: [
     ['Noto Emoji (Google)', 'SIL Open Font License 1.1'],
     ['Noto Emoji Animation (Google)', 'Creative Commons BY 4.0'],
+    ['PaddleOCR PP-OCRv5 (Texterkennung im Scanner)', 'Apache License 2.0'],
+    ['onnxruntime-web, Microsoft (Texterkennung im Scanner)', 'MIT License'],
     ['lottie-web (Airbnb)', 'MIT License'],
     ['Supabase (Server-Dienst)', 'Nutzung über deren Programmierschnittstelle'],
     ['Richtlinien und Unterlagen (Anlagen)', 'Auszüge aus den Lehrgangsunterlagen, nur zum Lernen']],
@@ -159,97 +162,130 @@ const OpenHint = {
   },
 };
 
-/* ---------- Einstellungen: Name, Termine, Helfer, Aussehen, Nachschlagen, Daten, Über die App ---------- */
-const SettingsSheet = {
-  // atDesign: nach einem Design-Wechsel öffnet das Blatt wieder bei den Designs statt ganz oben (wie Android, 12.12.2026)
-  open(atDesign) {
-    const inner = this.build();
-    if (atDesign) requestAnimationFrame(() => { const d = inner.querySelector('.dch'); if (d) inner.scrollTop += d.getBoundingClientRect().top - inner.getBoundingClientRect().top - 110; });
+/* ---------- Einstellungen: eigene Seite (14.12.2026). Übersicht mit wenigen Zeilen, dahinter je Thema eine Unterseite. Gegenstück: Einstellungen.kt ---------- */
+const SETTINGS = 9;
+const SETI = {   // Symbol + Farben je Thema (gleiche Farbwelt wie die Einstellungen im Chat)
+  look: ['M12 3.5c3.6 4 5.7 7.1 5.7 10a5.7 5.7 0 0 1-11.4 0c0-2.9 2.1-6 5.7-10zM9.3 13.8a2.9 2.9 0 0 0 2.4 2.7', '#f08aa6', '#d6577c'],
+  bell: ['M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.8H5zM10.3 21h3.4', '#ef6a6a', '#d84b4b'],
+  help: ['M7.5 6h9A3.5 3.5 0 0 1 20 9.5v5a3.5 3.5 0 0 1-3.5 3.5h-9A3.5 3.5 0 0 1 4 14.5v-5A3.5 3.5 0 0 1 7.5 6zM9 11v1.5M15 11v1.5M12 18v3', '#4fd0a6', '#1e9e78'],
+  cal: ['M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM4 10h16M9 3v4M15 3v4', '#f5a662', '#d97a34'],
+  chat: ['M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM5 20c.5-3.5 3.3-5.3 7-5.3s6.5 1.8 7 5.3', '#5cc6e8', '#2f95c4'],
+  save: ['M7.5 18A4.2 4.2 0 0 1 7 9.64a5.5 5.5 0 0 1 10.6.86A3.8 3.8 0 0 1 17 18M12 20v-7.5M9.3 15l2.7-2.7 2.7 2.7', '#7aa2ff', '#4a6fe0'],
+  upd: ['M12 4v11M7.5 10.8L12 15.3l4.5-4.5M5.5 19.5h13', '#8f86ee', '#6556d0'],
+  info: ['M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 11.3v4.7M12 8h.01', '#9aa6bd', '#6d7a93'],
+};
+const SettingsPage = {
+  sub: '',
+  TITLE: { look: 'Aussehen', bell: 'Mitteilungen', help: 'Helfer', save: 'Sicherung und Daten', info: 'Über Fahrt frei' },
+  open() { this.sub = ''; go(SETTINGS); },
+  to(s) { this.sub = s; render(SETTINGS); },
+  back() { if (!this.sub) return false; this.to(''); return true; },
+  build(col) {
+    Help.ctx = null;
+    const s = this.sub, head = h(`<div class="subhead"></div>`);
+    head.append(chip(s ? '‹ Einstellungen' : '‹ Start', false, () => s ? this.back() : go(0)), h(`<h1>${s ? this.TITLE[s] : 'Einstellungen'}</h1>`));
+    col.append(head); this[s || 'main'](col); stagger(col);
   },
-  build() {
-    return Sheet.open((col) => {
-      col.append(h(`<h2 class="shh">Einstellungen</h2>`));
-      const name = field('Wie soll dich die App nennen?', Store.get('name', '')); name.enterKeyHint = 'done'; name.autocomplete = 'given-name';
-      name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
-      const save = () => { const v = name.value.trim(); if (v !== Store.get('name', '')) { Store.set('name', v); Bridge.nameChanged(v); if (App.cur === 0) refreshDates(); } };
-      name.addEventListener('change', save);
-      col.append(labeled('Dein Name', name));
-      col.append(sec('Termine', 's14'), mrow('Kalender', 'Countdown, Erinnerung, Einträge aufräumen', () => { save(); CalSheet.open(true); }));
-      /* Mitteilungen bei neuen Chat-Nachrichten (wie Android „Benachrichtigungen › Chat-Nachrichten“, 10.12.2026).
-         iPhone: Push gibt es nur in der App vom Home-Bildschirm (iOS 16.4+), Erlauben nur nach Antippen. */
-      col.append(sec('Mitteilungen', 's14'));
-      const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-      const can = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
-      const info = (t, s) => h(`<div class="glass mrow" style="--r:20px"><div class="tx"><b>${esc(t)}</b><span>${esc(s)}</span></div></div>`);   // nur Hinweis, nicht antippbar
-      if (!can) col.append(info('Mitteilungen gibt es hier nicht', ios && !home ? 'Auf dem iPhone nur in der App vom Home-Bildschirm: in Safari unten „Teilen“ → „Zum Home-Bildschirm“, dann von dort öffnen' : 'Dieser Browser kann keine Mitteilungen zeigen'));
-      else if (Notification.permission === 'denied') col.append(info('Mitteilungen sind aus', ios ? 'Erlauben in den iPhone-Einstellungen → Mitteilungen → Fahrt frei' : 'Erlauben in den Website-Einstellungen des Browsers'));
-      else if (Notification.permission === 'default') col.append(mrow('Mitteilungen erlauben', 'Neue Chat-Nachrichten und Kontaktanfragen auch, wenn die App zu ist', () => {
-        Store.set('notifAsked', true);
-        Notification.requestPermission().then(p => { if (p === 'granted') { Store.set('remChat', true); pushSetup(); toast('Mitteilungen sind an'); } this.open(); }).catch(() => {});
+  row(k, title, sub, f, tag) { const [d, a, b] = SETI[k]; return listRow(tileIcon(d, a, b), title, esc(sub), f, tag); },
+  /* Schalter in einer Glas-Gruppe */
+  group(...rows) { const g = h(`<div class="glass glist swg" style="--r:22px"></div>`); g.append(...rows.filter(Boolean)); return g; },
+
+  main(col) {
+    const name = field('Wie soll dich die App nennen?', Store.get('name', '')); name.enterKeyHint = 'done'; name.autocomplete = 'given-name';
+    const av = h(`<span class="setav"></span>`), ini = () => { const n = name.value.trim(); if (n) av.textContent = [...n][0].toUpperCase(); else av.innerHTML = ico(SETI.chat[0]); }; ini();
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
+    name.addEventListener('input', () => { ini(); const v = name.value.trim(); Store.set('name', v); Bridge.nameChanged(v); });
+    const me = h(`<div class="glass setme" style="--r:22px"><label class="tx"><span>Dein Name</span></label></div>`); me.prepend(av); me.querySelector('.tx').append(name);
+    col.append(me);
+    const l1 = glassList(), l2 = glassList(), l3 = glassList();
+    const design = (Themes.choices().find(c => c[0] === Themes.mode) || ['', 'Standard'])[1], gl = Math.round((+Store.get('glasStark', 0) || 0) * 2);
+    l1.append(this.row('look', 'Aussehen', `Design ${design}` + (['papier', 'feed', 'neon', 'kreide'].includes(Themes.mode) ? '' : ` · Glas ${GLAS_WORD[gl]}`), () => this.to('look')),
+      this.row('bell', 'Mitteilungen', this.notifState(), () => this.to('bell')),
+      this.row('help', 'Helfer', [Data.openOn && 'Tagesüberblick', Data.nudgeOn && 'Hilfe bei Fragen'].filter(Boolean).join(' · ') || 'Meldet sich nicht von selbst', () => this.to('help')),
+      this.row('cal', 'Kalender', 'Countdown, Erinnerung, Aufräumen', () => CalSheet.open()));
+    l2.append(this.row('chat', 'Chat und Konto', 'Profil, Privatsphäre, Ruhezeiten', () => { ChatWeb.open(`typeof openSet==='function'&&typeof registered!=='undefined'&&registered&&(window.setVon='app',openSet('main'))`); Tabs.select('chat'); }),
+      this.row('save', 'Sicherung und Daten', Konto.signedIn() ? Konto.status() : 'Aus · dafür im Chat anmelden', () => this.to('save')));
+    l3.append(this.row('upd', 'Updates', WebUpdate.ready ? 'Neue Version ist geladen' : `Version ${VERSION} · nach Updates suchen`, () => WebUpdate.check(true), WebUpdate.ready ? 'neu' : null),
+      this.row('info', 'Über Fahrt frei', 'Herausgeber, Datenschutz, Lizenzen', () => this.to('info')));
+    [l1, l2, l3].forEach(l => { l.classList.add('setl'); col.append(l); });
+  },
+
+  /* Mitteilungen bei neuen Chat-Nachrichten. iPhone: Push gibt es nur in der App vom Home-Bildschirm (iOS 16.4+), Erlauben nur nach Antippen. */
+  can: () => 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window,
+  notifState() { return !this.can() ? 'Hier nicht möglich' : Notification.permission !== 'granted' ? 'Aus' : Store.get('remChat', true) ? 'Chat-Nachrichten' : 'Aus'; },
+  bell(col) {
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const info = (t, s) => h(`<div class="glass mrow" style="--r:20px;cursor:default"><div class="tx"><b>${esc(t)}</b><span>${esc(s)}</span></div></div>`);   // nur Hinweis, nicht antippbar
+    if (!this.can()) col.append(info('Mitteilungen gibt es hier nicht', ios && !home ? 'Auf dem iPhone nur in der App vom Home-Bildschirm: in Safari unten „Teilen“ → „Zum Home-Bildschirm“, dann von dort öffnen' : 'Dieser Browser kann keine Mitteilungen zeigen'));
+    else if (Notification.permission === 'denied') col.append(info('Mitteilungen sind aus', ios ? 'Erlauben in den iPhone-Einstellungen → Mitteilungen → Fahrt frei' : 'Erlauben in den Website-Einstellungen des Browsers'));
+    else if (Notification.permission === 'default') col.append(mrow('Mitteilungen erlauben', 'Neue Chat-Nachrichten und Kontaktanfragen auch, wenn die App zu ist', () => {
+      Store.set('notifAsked', true);
+      Notification.requestPermission().then(p => { if (p === 'granted') { Store.set('remChat', true); pushSetup(); toast('Mitteilungen sind an'); } render(SETTINGS, false); }).catch(() => {});
+    }));
+    else col.append(this.group(switchRow('Chat-Nachrichten', 'Neue Nachrichten und Kontaktanfragen, auch wenn die App zu ist', Store.get('remChat', true), (v) => {
+      Store.set('remChat', v);
+      if (v) pushSetup(); else {
+        try { const w = ChatWeb.win; if (w && w.pushOff) w.pushOff(); } catch (e) {}
+        // auch beim Browser abbestellen: dann meldet der Push-Dienst „weg“ und der Server löscht den Eintrag (auch wenn der Chat nicht geladen war)
+        navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(s => s && s.unsubscribe()).catch(() => {});
+      }
+    }, false)), h(`<p class="shnote">Ruhezeiten stellst du unter Chat und Konto ein. Einzelne Chats schaltest du stumm, indem du sie in der Übersicht gedrückt hältst.</p>`));
+  },
+
+  help(col) {
+    col.append(this.group(
+      switchRow('Tagesüberblick beim Start', 'Beim Öffnen der App kurz, was heute dran ist', Data.openOn, (v) => { Data.openOn = v; }),
+      switchRow('Hilfe anbieten', 'Wenn du 45 Sekunden an einer Karte oder Frage hängst, höchstens alle 15 Minuten', Data.nudgeOn, (v) => { Data.nudgeOn = v; }, false)));
+  },
+
+  /* Design wählen, in zwei Gruppen (12.12.2026, Vorschau glas4-vorschau.html):
+     „Besondere Looks“ = Designs ohne Glas mit eigenem Look, „Liquid Glass“ = Designs mit Glasflächen + Regler Glas-Stärke. */
+  look(col) {
+    const OWN = ['papier', 'feed', 'neon', 'kreide'];
+    const grid = h(`<div class="dgrid"></div>`), own = h(`<div class="dgrid g4own"></div>`);
+    Themes.choices().forEach(([id, lbl]) => {
+      const on = id === Themes.mode, p = Themes.byId(id);
+      const sw = id === 'auto' ? `<i style="background:linear-gradient(180deg,${Themes.byId('light').bg},${Themes.byId('dusk').accent},${Themes.byId('dark').bg});box-shadow:inset 0 0 0 1px rgba(var(--fg),.2)"></i>` : `<i style="background:${p.bg};box-shadow:inset 0 0 0 2.5px ${p.accent}"></i>`;
+      (OWN.includes(id) ? own : grid).append(press(h(`<button class="dch${on ? ' on' : ''}">${sw}<span>${esc(lbl)}</span></button>`), (e) => {
+        if (id === Themes.mode) return;
+        Store.set('theme', id); Themes.update(); setTimeout(() => restyleAll(), 160);
       }));
-      else col.append(switchRow('Chat-Nachrichten', 'Neue Nachrichten in Chats und Gruppen sowie Kontaktanfragen – auch wenn die App zu ist', Store.get('remChat', true), (v) => {
-        Store.set('remChat', v);
-        if (v) pushSetup(); else {
-          try { const w = ChatWeb.win; if (w && w.pushOff) w.pushOff(); } catch (e) {}
-          // auch beim Browser abbestellen: dann meldet der Push-Dienst „weg“ und der Server löscht den Eintrag (auch wenn der Chat nicht geladen war)
-          navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(s => s && s.unsubscribe()).catch(() => {});
-        }
-      }, false));
-      col.append(sec('Helfer', 's14'),
-        switchRow('Tagesüberblick beim Start', 'Der Helfer sagt beim Öffnen der App kurz, was heute dran ist', Data.openOn, (v) => { Data.openOn = v; }),
-        switchRow('Helfer meldet sich bei Fragen', 'Wenn du 45 Sekunden an einer Karte oder Frage hängst, bietet der Helfer eine Erklärung an – höchstens alle 15 Minuten', Data.nudgeOn, (v) => { Data.nudgeOn = v; }, false));
-      col.append(sec('Aussehen', 's14'));
-      /* Design wählen, in zwei Gruppen (12.12.2026, Vorschau glas4-vorschau.html):
-         „Liquid Glass“ = Designs mit Glasflächen (Auto über die ganze Breite, darunter drei pro Reihe) + Regler Glas-Stärke,
-         „Besondere Looks“ = Designs ohne Glas mit eigenem Look. */
-      const OWN = ['papier', 'feed', 'neon', 'kreide'];
-      const grid = h(`<div class="dgrid"></div>`), own = h(`<div class="dgrid g4own"></div>`);
-      Themes.choices().forEach(([id, lbl]) => {
-        const on = id === Themes.mode, p = Themes.byId(id);
-        const sw = id === 'auto' ? `<i style="background:linear-gradient(180deg,${Themes.byId('light').bg},${Themes.byId('dusk').accent},${Themes.byId('dark').bg});box-shadow:inset 0 0 0 1px rgba(var(--fg),.2)"></i>` : `<i style="background:${p.bg};box-shadow:inset 0 0 0 2.5px ${p.accent}"></i>`;
-        (OWN.includes(id) ? own : grid).append(press(h(`<button class="dch${on ? ' on' : ''}">${sw}<span>${esc(lbl)}</span></button>`), () => {
-          save(); Store.set('theme', id);
-          if (Themes.update()) setTimeout(() => { Sheet.close(); restyleAll(); setTimeout(() => this.open(true), 420); }, 200);
-          else { Sheet.close(); setTimeout(() => this.open(true), 420); }
-        }));
-      });
-      /* schmale Geräte: Schrift wird kleiner statt „Dämm…“ (wie setAutoSizeTextTypeUniform 9–13) */
-      requestAnimationFrame(() => [grid, own].forEach(g => g.querySelectorAll('.dch span').forEach(s => { let f = 13; while (s.scrollWidth > s.clientWidth + .5 && f > 9) { f -= .5; s.style.fontSize = f + 'px'; } })));
-      const sub = (t, s) => h(`<div class="g4sub">${esc(t)}<small>${esc(s)}</small></div>`);
-      // Besondere Looks zuerst (Wunsch 13.12.2026): unter dem großen Glas-Block mit Regler gingen sie unter
-      col.append(sub('Besondere Looks', 'ohne Glas, jeder mit eigener Handschrift'), own,
-        sub('Liquid Glass', 'Flächen aus Glas'), grid, h(`<p class="shnote">Auto: hell am Tag, Standard morgens beim Sonnenaufgang und abends beim Sonnenuntergang, Nacht dazwischen – ohne Internet und ohne Standort berechnet.</p>`),
-        glasSlider());
-      col.append(sec('Nachschlagen'), mrow('Anlagen', 'Richtlinien und Unterlagen lesen und durchsuchen', () => { save(); Sheet.close(); setTimeout(() => AnlWeb.open(), 260); }));
-      // Sicherung im Konto (konto.js, 12.12.2026) – wie Android: Schalter, „Jetzt sichern“, „Zurückholen“
-      col.append(sec('Sicherung im Konto'));
-      if (Konto.signedIn()) {
-        col.append(switchRow('Automatisch sichern', Konto.status(), Konto.on, (v) => { Konto.on = v; if (v) Konto.push(); }),
-          mrow('Jetzt sichern', 'Vor einem Handywechsel – danach ist alles im Konto', () => Konto.push(true)),
-          mrow('Aus dem Konto zurückholen', 'Stand aus deinem Konto auf dieses Gerät holen', () => { save(); Sheet.close(); setTimeout(() => Konto.check(true, true), 260); }),
-          h(`<p class="shnote" style="margin:8px 4px 0">Nur du kannst deine Sicherung sehen. Sie liegt auf dem Server in der EU und wird gelöscht, wenn du dein Konto löschst.</p>`));
-        col.children[col.children.length - 3].classList.add('mt8', 'mb8');
-      } else col.append(info('Sicherung ist aus', Konto.status()));
-      col.append(sec('Deine Daten'), mrow('Speicherstand & Zurückholen', 'Sichern und zurückholen – unter „Meine Sachen“ auf der Startseite', () => { save(); Sheet.close(); setTimeout(() => go(MINE), 260); }));
-      // Updates nachholen (11.12.2026): neue Version holen und gleich übernehmen
-      col.append(sec('Updates'), mrow(WebUpdate.ready ? 'Update verfügbar' : 'Nach Updates suchen',
-        WebUpdate.ready ? 'Neue Version ist geladen – tippen zum Übernehmen' : `Du hast ${VERSION} · tippen zum Nachsehen`,
-        () => { save(); Sheet.close(); setTimeout(() => WebUpdate.check(true), 260); }));
-      col.append(sec('Über die App'));
-      const about = h(`<div class="glass about" style="--r:22px"><div class="arow"><div class="tx"><b>Fahrt frei</b><span>Lern-App Fahrdienstleiter · Version ${VERSION}</span></div></div></div>`);
-      about.firstChild.prepend(studioLogo(56));
-      [['Herausgeber', 'Selman Düm'], ['Studio', '2Elo Interactive'], ['Kosten', 'Kostenlos · ohne Werbung'], ['Daten', 'Auf dem Gerät, gesichert im Konto · kein Tracking']].forEach(([k, v]) =>
-        about.append(h(`<div class="kv"><span>${k}</span><b>${v}</b></div>`)));
-      col.append(about);
-      const legal = (t, sub, parts) => { const m = mrow(t, sub, () => { save(); Legal.read(t, parts, () => this.open()); }); m.classList.add('mt8'); return m; };
-      col.append(legal('Nutzungsbedingungen', 'Regeln für App, Chat und Lerngruppen', Legal.TERMS), legal('Datenschutz', 'Was wo gespeichert wird und welche Rechte du hast', Legal.PRIVACY), legal('Lizenzen', 'Freie Bausteine, die in der App stecken', Legal.LICENSES));
-      col.append(btn('Fertig', 'mt20', () => { save(); Sheet.close(); }));
-      Sheet.onClosed = save;
     });
+    /* schmale Geräte: Schrift wird kleiner statt „Dämm…“ (wie setAutoSizeTextTypeUniform 9–13) */
+    requestAnimationFrame(() => [grid, own].forEach(g => g.querySelectorAll('.dch span').forEach(s => { let f = 13; while (s.scrollWidth > s.clientWidth + .5 && f > 9) { f -= .5; s.style.fontSize = f + 'px'; } })));
+    const sub = (t, s) => h(`<div class="g4sub">${esc(t)}<small>${esc(s)}</small></div>`);
+    col.append(sub('Besondere Looks', 'ohne Glas, jeder mit eigener Handschrift'), own,
+      sub('Liquid Glass', 'Flächen aus Glas'), grid, h(`<p class="shnote">Auto: hell am Tag, Standard morgens beim Sonnenaufgang und abends beim Sonnenuntergang, Nacht dazwischen – ohne Internet und ohne Standort berechnet.</p>`),
+      glasSlider());
+  },
+
+  /* Sicherung im Konto (konto.js): Schalter, „Jetzt sichern“, „Zurückholen“; darunter der Stand als Datei */
+  save(col) {
+    col.append(sec('Im Konto', 's0'));
+    if (Konto.signedIn()) {
+      const g = this.group(switchRow('Automatisch sichern', Konto.status(), Konto.on, (v) => { Konto.on = v; if (v) Konto.push(); render(SETTINGS, false); }, false));
+      const l = glassList(); l.classList.add('mt10');
+      l.append(listRow(leadIcon(SETI.save[0]), 'Jetzt sichern', 'Zum Beispiel vor einem Handywechsel', () => Konto.push(true)),
+        listRow(leadIcon(ICO.UNDO), 'Aus dem Konto zurückholen', 'Gesicherten Stand auf dieses Gerät holen', () => Konto.check(true, true)));
+      col.append(g, l, h(`<p class="shnote">Nur du kannst deine Sicherung sehen. Sie liegt auf dem Server in der EU und wird gelöscht, wenn du dein Konto löschst.</p>`));
+    } else col.append(h(`<div class="glass mrow" style="--r:20px;cursor:default"><div class="tx"><b>Sicherung ist aus</b><span>${esc(Konto.status())}</span></div></div>`));
+    const f = glassList(); f.append(listRow(leadIcon(ICO.SAVE), 'Speicherstand', 'Alles als Datei herunterladen oder hochladen', () => BackupSheet.open()));
+    col.append(sec('Als Datei'), f);
+  },
+
+  info(col) {
+    const about = h(`<div class="glass about" style="--r:22px"><div class="arow"><div class="tx"><b>Fahrt frei</b><span>Lern-App Fahrdienstleiter · Version ${VERSION}</span></div></div></div>`);
+    about.firstChild.prepend(studioLogo(56));
+    [['Herausgeber', 'Selman Düm'], ['Studio', '2Elo Interactive'], ['Kosten', 'Kostenlos · ohne Werbung'], ['Daten', 'Auf dem Gerät, gesichert im Konto · kein Tracking']].forEach(([k, v]) =>
+      about.append(h(`<div class="kv"><span>${k}</span><b>${v}</b></div>`)));
+    const l = glassList(); l.classList.add('setl');
+    [['Nutzungsbedingungen', 'Regeln für App, Chat und Lerngruppen', Legal.TERMS], ['Datenschutz', 'Was wo gespeichert wird und welche Rechte du hast', Legal.PRIVACY], ['Lizenzen', 'Freie Bausteine, die in der App stecken', Legal.LICENSES]]
+      .forEach(([t, s, p]) => l.append(listRow(leadIcon(ICO.DOC), t, s, () => Legal.read(t, p))));
+    col.append(about, l);
   },
 };
-window.SettingsSheet = SettingsSheet;
+App.pages[SETTINGS] = SettingsPage;
 /* Design gewechselt: alles neu einfärben (a.restyle) */
 function restyleAll() { render(App.cur, false); WebSheet.restyle(); if (HelpWeb.restyle) HelpWeb.restyle(); }
 
@@ -319,17 +355,12 @@ const Backup = {
   },
   /* Sicherung einspielen – vorher genau sagen, was passiert */
   confirm(txt, [saved, nCal, nCards]) {
-    Sheet.open((col) => {
-      // nur ein echtes Datum formatieren (kaputtes „saved“ ergab „Vom undefined, NaN.NaN.NaN“)
-      const d = /^\d{4}-\d\d-\d\d/.test(saved) ? Data.fmt(saved.slice(0, 10)) : 'unbekanntem Datum';
-      col.append(h(`<h2 class="shh">Speicherstand hochladen?</h2>`), h(`<p class="shtext">Vom ${esc(d)}: ${nCal} Kalender-Einträge, ${nCards > 0 ? nCards : 'die vorgegebenen'} Karteikarten, dazu Lernstand, Ergebnisse und Einstellungen.<br><br>Die App übernimmt danach alles automatisch. Dein jetziger Stand wird dadurch ersetzt – lade ihn vorher herunter, wenn du ihn behalten willst.</p>`));
-      const r = h(`<div class="row2 mt18"></div>`);
-      r.append(btn('Abbrechen', 'ghost', () => Sheet.close()), btn('Hochladen', 'danger', () => {
-        let ok = true; try { this.restore(txt); } catch (e) { ok = false; }
-        Sheet.close(); if (ok) { sessionStorage.setItem('ff.toast', 'Speicherstand übernommen'); location.reload(); } else toast('Hochladen hat nicht geklappt');
-      }));
-      col.append(r);
-    });
+    // nur ein echtes Datum formatieren (kaputtes „saved“ ergab „Vom undefined, NaN.NaN.NaN“)
+    const d = /^\d{4}-\d\d-\d\d/.test(saved) ? Data.fmt(saved.slice(0, 10)) : 'unbekanntem Datum';
+    Frage.show('Speicherstand hochladen?', `Vom ${d}: ${nCal} Kalender-Einträge, ${nCards > 0 ? nCards : 'die vorgegebenen'} Karteikarten, dazu Lernstand, Ergebnisse und Einstellungen.\n\nDein jetziger Stand wird dadurch ersetzt. Lade ihn vorher herunter, wenn du ihn behalten willst.`, { t: 'Hochladen', rot: true, f: () => {
+      let ok = true; try { this.restore(txt); } catch (e) { ok = false; }
+      Sheet.close(); if (ok) { sessionStorage.setItem('ff.toast', 'Speicherstand übernommen'); location.reload(); } else toast('Hochladen hat nicht geklappt');
+    } });
   },
 };
 window.Backup = Backup;

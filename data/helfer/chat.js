@@ -22,6 +22,8 @@ let U,C,REPORTS,RULES,me,saved,savedEv,prefs,recent,adminMode=true,cur=null,gtab
 const I={
  card:'<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="3"/><path d="M7.5 10h9M7.5 13.5h5"/></svg>',
  deck:'<svg viewBox="0 0 24 24"><rect x="3.5" y="8" width="14" height="11" rx="2.5"/><path d="M7 5h11.5A2 2 0 0 1 20.5 7v9"/></svg>',
+ userp:'<svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.600"/><path d="M3.500 20c.600-3.900 3.200-6 6.500-6 1.500 0 2.800.400 3.900 1.200M18 13.500v6M15 16.500h6"/></svg>',
+ mic:'<svg viewBox="0 0 24 24"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v2.500"/></svg>',
  photo:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4 4 3 3-2 4 3"/></svg>',
  cam:'<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  file:'<svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>',
@@ -199,9 +201,9 @@ function renderList(anim){
   const list=C.filter(c=>(archOpen||!c.archived||q)).filter(c=>lf==='all'||(lf==='unread'&&c.unread)||(lf==='grp'&&c.grp)||(lf==='dm'&&!c.grp))
     .filter(c=>!q||cName(c).toLowerCase().includes(q)).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(a.archived?1:0)-(b.archived?1:0));
   list.forEach(c=>{const b=document.createElement('button');b.className='ci'+(anim?' st':'');b.style.setProperty('--i',k++);
-    const ty=typingIn&&typingIn.c===c.id;const lrn=c.grp?learnersIn(c).size:0;
+    const ty=tippText(c);const lrn=c.grp?learnersIn(c).size:0;
     b.innerHTML=`${cAv(c,50)}<span class="tx"><span class="l1"><b>${esc(cName(c))}</b>${c.grp?`<span class="tag">${TYPES[c.type]}</span>`:''}<time class="${c.unread&&!c.muted?'u':''}">${lastTime(c)}</time></span>
-      <span class="l2"><span class="${ty||lrn?'typ':''}">${ty?esc(c.grp?U[typingIn.u].fn+' schreibt …':'schreibt …'):lrn?lrn+(lrn===1?' lernt':' lernen')+' gerade gemeinsam':last(c)}</span>${c.archived?I.arch.replace('<svg','<svg class="ico"'):''}${c.muted?I.mute.replace('<svg','<svg class="ico"'):''}${c.pinned?I.pin.replace('<svg','<svg class="ico"'):''}${c.unread?`<i class="n ${c.muted?'mut':''}">${c.unread}</i>`:''}</span></span>`;
+      <span class="l2"><span class="${ty||lrn?'typ':''}">${ty?esc(ty):lrn?lrn+(lrn===1?' lernt':' lernen')+' gerade gemeinsam':last(c)}</span>${c.archived?I.arch.replace('<svg','<svg class="ico"'):''}${c.muted?I.mute.replace('<svg','<svg class="ico"'):''}${c.pinned?I.pin.replace('<svg','<svg class="ico"'):''}${c.unread?`<i class="n ${c.muted?'mut':''}">${c.unread}</i>`:''}</span></span>`;
     longPress(b,()=>rowMenu(c),()=>openChat(c.id));L.appendChild(b)});
   if(q){const hits=[];C.forEach(c=>c.msgs.forEach(m=>{if(m.t&&m.t!=='sys'&&!m.del&&preview(m).toLowerCase().includes(q))hits.push([c,m])}));
     if(hits.length){L.insertAdjacentHTML('beforeend',`<div class="section">Nachrichten</div>`);
@@ -232,16 +234,21 @@ function rowMenu(c){openSheet(`<div class="prof">${cAv(c,60)}<b>${esc(cName(c))}
   $('rArch').onclick=()=>{c.archived=!c.archived;closeSheet();renderList(true);toast(c.archived?'Archiviert':'Zurück in der Liste')}})}
 
 /* ---------- Chat öffnen ---------- */
-function openChat(id){cur=chatOf(id);if(!cur)return;const unread=cur.unread||0;cur.unread=0;gtab=0;reply=null;editing=null;
+function openChat(id){cur=chatOf(id);if(!cur)return;const unread=cur.unread||0;cur.unread=0;gtab=0;reply=null;editing=null;RV.c=null;
   $('gseg').style.display=cur.grp?'':'none';if(cur.grp)seg($('gseg'),0,i=>{gtab=i;renderChat(true)});
   applyPrefs();renderHead();renderChat(true,unread);renderReply();go('pChat');
   setTimeout(()=>{const n=$('cbody').querySelector('.newsep');n?n.scrollIntoView({block:'center'}):scrollEnd(false)},30);home();bkCount()}
 function bkCount(){const n=C.filter(c=>c!==cur&&!c.archived&&!c.muted).reduce((s,c)=>s+(c.unread||0),0);$('bkN').textContent=n||'';$('bkN').style.display=n?'':'none'}
 function applyPrefs(){$('wall').className='wall w'+prefs.wall;$('cbody').className='cbody fs'+prefs.fs}
-function renderHead(typer){const c=cur;let sub,cls='';
+/* Wer schreibt gerade: echte Anzeige aus chat-tippt.js, in der Vorschau typingIn */
+const tipp=c=>window.tippWer&&tippWer(c).length?tippWer(c):typingIn&&typingIn.c===c.id?[typingIn.u]:[];
+function tippText(c){const L=tipp(c);if(!L.length)return '';const a=L.length===1&&window.tippArt&&tippArt(c,L[0])==='a';
+  if(!c.grp)return a?'nimmt auf …':'schreibt …';const n=u=>U[u]?U[u].fn:'?';
+  return L.length===1?n(L[0])+(a?' nimmt auf …':' schreibt …'):L.length===2?n(L[0])+' und '+n(L[1])+' schreiben …':L.length+' Personen schreiben …'}
+function renderHead(){const c=cur,typer=tipp(c)[0];let sub,cls='';
   if(c.grp){const l=learnersIn(c).size;const on=c.mem.filter(u=>U[u]&&U[u].on).length;
-    if(typer!==undefined){sub=U[typer].fn+' schreibt …';cls='typ'}else if(l){sub=l+(l===1?' lernt':' lernen')+' gerade gemeinsam';cls='typ'}else sub=`${TYPES[c.type]} · ${c.mem.length} Mitglieder · ${on} online`}
-  else{const p=U[c.with];if(typer!==undefined){sub='schreibt …';cls='typ'}else sub=!p?'':p.on?STAT[p.st][0]+(p.msg?' · '+p.msg:''):p.last}
+    if(typer!==undefined){sub=tippText(c);cls='typ'}else if(l){sub=l+(l===1?' lernt':' lernen')+' gerade gemeinsam';cls='typ'}else sub=`${TYPES[c.type]} · ${c.mem.length} Mitglieder · ${on} online`}
+  else{const p=U[c.with];if(typer!==undefined){sub=tippText(c);cls='typ'}else sub=!p?'':p.on?STAT[p.st][0]+(p.msg?' · '+p.msg:''):p.last}
   $('cWho').innerHTML=`${cAv(c,40)}<span class="tx"><b>${esc(cName(c))}</b><span class="${cls}">${esc(sub)}</span></span>`;
   $('gsK').textContent=c.grp?'Karten ('+groupCards(c).length+')':'Karten';
   const pm=c.pin&&msgOf(c,c.pin);
@@ -256,15 +263,61 @@ function renderChat(anim,unread=0){const B=$('cbody');B.innerHTML='';
   renderHead();
   if(!isChat){[null,renderGCards,renderMedia,renderInfo][gtab](B);return}
   const real=cur.msgs.filter(m=>m.id);const sepAt=unread?real[real.length-unread]?.id:null;
-  cur.msgs.forEach((m,i)=>{if(m.id&&m.id===sepAt)B.insertAdjacentHTML('beforeend',`<div class="newsep">${unread} ungelesene Nachricht${unread>1?'en':''}</div>`);
+  const ab=abWo(unread);
+  cur.msgs.forEach((m,i)=>{if(i<ab)return;if(m.id&&m.id===sepAt)B.insertAdjacentHTML('beforeend',`<div class="newsep">${unread} ungelesene Nachricht${unread>1?'en':''}</div>`);
     B.appendChild(msgEl(m,cur.msgs[i-1],cur.msgs[i+1],anim?Math.max(0,i-cur.msgs.length+9):-1))});
-  if(typingIn&&typingIn.c===cur.id)showTyping(true)}
-function scrollEnd(smooth){const B=$('cbody');B.scrollTo({top:B.scrollHeight,behavior:smooth?'smooth':'auto'})}
+  if(tipp(cur).length)showTyping(true)}
+/* Lange Gespräche (14.12.2026): Es stehen nur die neuesten Nachrichten im Bild, beim Hochblättern kommen ältere stückweise dazu.
+   500 Nachrichten auf einmal aufzubauen dauerte auf dem Handy spürbar, und jede neue Nachricht ließ alle neu ausrichten. */
+const VIEL=70,STUECK=50,RV={c:null,id:0};let aelter=false;
+function abWo(unread){const M=cur.msgs;let i=RV.c===cur&&RV.id?M.findIndex(m=>m.id===RV.id):-1;
+  if(i<0)i=Math.max(0,M.length-Math.max(VIEL,unread+20));if(i&&M[i-1].d)i--;const f=M.slice(i).find(m=>m.id);RV.c=cur;RV.id=f?f.id:0;return i}
+function mehrOben(){if(!cur||aelter||gtab!==0||shown!=='pChat'||RV.c!==cur||!RV.id)return;const B=$('cbody'),M=cur.msgs;let i=M.findIndex(m=>m.id===RV.id);if(i<0)return;
+  if(i&&M[i-1].d)i--;
+  if(i<=0){if(window.aeltereHolen){aelter=true;const c=cur;aeltereHolen(c).then(da=>{aelter=false;if(da&&cur===c)mehrOben()}).catch(()=>aelter=false)}return}
+  let a=Math.max(0,i-STUECK);if(a&&M[a-1].d)a--;const f=document.createDocumentFragment();for(let k=a;k<i;k++)f.appendChild(msgEl(M[k],M[k-1],M[k+1],-1));
+  const h=B.scrollHeight,y=B.scrollTop;B.style.overflowAnchor='none';B.insertBefore(f,B.firstChild);B.scrollTop=y+B.scrollHeight-h;B.style.overflowAnchor='';
+  const e=M.slice(a).find(m=>m.id);RV.id=e.id}
+/* ---------- Unten bleiben (14.12.2026) ----------
+   Wer unten steht, BLEIBT unten: egal ob die Tastatur kommt, das Eingabefeld schrumpft, eine Blase ausgetauscht wird oder ein Bild fertig lädt.
+   Vorher rollte der Browser selbst („smooth“) und wurde von genau diesen Dingen abgebrochen – die eigene Nachricht blieb halb abgeschnitten.
+   Jetzt fährt eine Feder und misst das Ende in jedem Bild neu. Wer selbst scrollt, übernimmt sofort. */
+let UNTEN=true,FAHRT=null;
+const bEnde=()=>{const B=$('cbody');return Math.max(0,B.scrollHeight-B.clientHeight)};
+function scrollEnd(smooth){const B=$('cbody');UNTEN=true;
+  if(FAHRT&&FAHRT.c===cur){B.scrollTop=Math.min(FAHRT.y,bEnde());return}          // fährt schon: läuft einfach weiter zum neuen Ende
+  FAHRT=null;const e=bEnde(),y=B.scrollTop,H=B.clientHeight;
+  if(!smooth||document.hidden||e-y<1||matchMedia('(prefers-reduced-motion:reduce)').matches){B.scrollTop=e;return}
+  const F=FAHRT={c:cur,y:Math.max(y,e-H*1.5),v:0,t:0};B.scrollTop=F.y;              // weit oben: das meiste überspringen, nur das letzte Stück fahren
+  const bild=t=>{if(FAHRT!==F)return;if(F.c!==cur||!B.clientHeight){FAHRT=null;return}
+    const dt=F.t?Math.min(.034,(t-F.t)/1000):.016;F.t=t;const z=bEnde(),w=17;for(let i=0;i<4;i++){const h=dt/4;F.v+=(w*w*(z-F.y)-2*w*F.v)*h;F.y+=F.v*h}
+    if(z-F.y<.4&&Math.abs(F.v)<6){B.scrollTop=z;FAHRT=null;return}
+    B.scrollTop=F.y;requestAnimationFrame(bild)};
+  requestAnimationFrame(bild);setTimeout(()=>{if(FAHRT===F){FAHRT=null;if(F.c===cur&&UNTEN)B.scrollTop=bEnde()}},1500)}   // Sicherheitsnetz, falls keine Bilder kommen
+const kleben=()=>{if(UNTEN&&!FAHRT&&gtab===0){const B=$('cbody'),e=bEnde();if(Math.abs(e-B.scrollTop)>.5)B.scrollTop=e}};
+/* Tastatur oder Emoji-Feld geht auf/zu: der Verlauf schiebt sich mit, die unterste sichtbare Nachricht bleibt unten stehen */
+{const B=$('cbody');let H=0,y=0,W=0,ANK=null,aT=0;
+ /* Gedreht, aufgeklappt, geteilter Bildschirm: Zeilen brechen anders um, die Höhen ändern sich. Wer mitten im Verlauf liest, behält
+    dieselbe Nachricht an derselben Stelle (14.12.2026, vorher rutschte der Verlauf bis zu 900 px weg). */
+ const anker=()=>{ANK=null;if(UNTEN||gtab!==0||!B.clientHeight||B.clientWidth!==W)return;const q=B.getBoundingClientRect().bottom;for(const e of B.querySelectorAll('.m[data-id]')){const r=e.getBoundingClientRect();if(r.bottom>q+1)break;ANK={c:cur,id:e.dataset.id,ab:q-r.bottom}}};
+ const halt=()=>{const e=ANK&&ANK.c===cur&&[...B.querySelectorAll('.m[data-id]')].find(x=>x.dataset.id===ANK.id);if(!e)return false;B.scrollTop+=e.getBoundingClientRect().bottom-(B.getBoundingClientRect().bottom-ANK.ab);return true};
+ B.addEventListener('scroll',()=>{clearTimeout(aT);aT=setTimeout(anker,80)},{passive:true});
+ addEventListener('resize',()=>{const w=innerWidth;if(w===B._w)return;B._w=w;if($('ctx').classList.contains('on'))closeCtx(true);if(window.pmClose)pmClose()});   // Menüs hängen an einer Stelle, die es nach dem Drehen nicht mehr gibt
+ const selbst=()=>{FAHRT=null;UNTEN=bEnde()-B.scrollTop<60};
+ B.addEventListener('scroll',()=>{if(B.clientHeight!==H||B.clientWidth!==W)return;y=B.scrollTop;if(!FAHRT)UNTEN=bEnde()-y<60},{passive:true});
+ B.addEventListener('touchmove',selbst,{passive:true});B.addEventListener('wheel',selbst,{passive:true});
+ B.addEventListener('load',kleben,true);B.addEventListener('loadedmetadata',kleben,true);
+ new ResizeObserver(()=>{const h=B.clientHeight,w=B.clientWidth;if(!h)return;if(W&&w!==W&&!UNTEN&&gtab===0){W=w;if(halt()){H=h;y=B.scrollTop;return}}W=w;if(H&&h!==H){if(UNTEN&&gtab===0){if(FAHRT)FAHRT.y+=H-h;else B.scrollTop=bEnde()}else if(gtab===0)B.scrollTop=y+H-h}else kleben();H=h;y=B.scrollTop}).observe(B);
+ /* Stelle von außen gesetzt (Rückkehr aus Regal, Medien, Gruppeninfo): Maße gleich mitnehmen, sonst schiebt der Ausgleich mit alten Werten */
+ window.stelleGesetzt=unten=>{FAHRT=null;UNTEN=!!unten;H=B.clientHeight;W=B.clientWidth;y=B.scrollTop}}
 let downN=0;
-$('cbody').addEventListener('scroll',()=>{const B=$('cbody');const far=B.scrollHeight-B.scrollTop-B.clientHeight>180;$('down').classList.toggle('on',far&&gtab===0);if(!far){downN=0;$('downN').textContent=''}});
+$('cbody').addEventListener('scroll',()=>{const B=$('cbody');const far=B.scrollHeight-B.scrollTop-B.clientHeight>180;$('down').classList.toggle('on',far&&gtab===0);if(!far){downN=0;$('downN').textContent=''}if(B.scrollTop<1200&&gtab===0)mehrOben()});
 $('down').onclick=()=>{scrollEnd(true);downN=0;$('downN').textContent=''};
-function jump(id){const el=$('cbody').querySelector(`[data-id="${id}"]`);if(!el){toast('Nachricht nicht mehr da');return}
-  el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+function jump(id){let el=$('cbody').querySelector(`[data-id="${id}"]`);
+  // ältere Nachricht, die noch nicht im Bild steht: den Verlauf bis kurz davor aufbauen
+  if(!el&&cur&&gtab===0){const i=cur.msgs.findIndex(m=>m.id===id);if(i>=0){const f=cur.msgs.slice(Math.max(0,i-15)).find(m=>m.id);RV.c=cur;RV.id=f.id;renderChat(false);el=$('cbody').querySelector(`[data-id="${id}"]`)}}
+  if(!el){toast('Nachricht nicht mehr da');return}
+  FAHRT=null;UNTEN=false;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 
 /* ---------- Eine Nachricht bauen ---------- */
 function same(a,b){return a&&b&&a.f===b.f&&a.id&&b.id&&a.t!=='sys'&&b.t!=='sys'}
@@ -279,16 +332,17 @@ function msgEl(m,prev,next,delay){
   w.innerHTML=`<span class="swipe">${I.reply}</span>`+(cur.grp?`<span class="sp-av">${showAv&&lastOf?av(m.f,28,false):''}</span>`:'')+`<div class="col">${showAv&&first?`<span class="from" style="color:${NCOL[(U[m.f]?.c||6)%NCOL.length]}">${esc(U[m.f]?.fn||'?')}${U[m.f]?.teacher?'<small>Ausbilderin</small>':''}</span>`:''}${body(m,mine,lastOf)}${reacts(m)}</div>`;
   wire(w,m);gest(w,m);return w}
 function meta(m,mine){const st=!mine?'':m.r===-1?I.clock:m.r===undefined||m.r===0?I.tick1:I.tick2(m.r===2);
-  return `<span class="meta">${m.edited?'bearbeitet · ':''}${m.time||''}${st}</span>`}
+  return `<span class="meta">${m.edited&&!m.del?'bearbeitet · ':''}${m.time||''}${st}</span>`}
 function quote(m){if(!m.reply)return '';const q=msgOf(cur,m.reply);if(!q)return '';
   return `<button class="quote" data-j="${q.id}" style="--qc:${NCOL[(U[q.f]?.c||0)%NCOL.length]}"><b>${q.f===0?'Du':esc(U[q.f]?.fn)}</b><span>${esc(preview(q))}</span></button>`}
 function body(m,mine,tail){const T=tail?' tail':'';const fw=m.fwd?`<span class="fwd">${I.fwd}Weitergeleitet</span>`:'';
   if(m.del)return `<div class="bub del${T}">🚫 ${mine?'Du hast diese Nachricht gelöscht':'Diese Nachricht wurde gelöscht'}${meta(m,false)}</div>`;
   switch(m.t){
   case 'text':{const big=!m.reply&&!m.fwd&&BIG.test(m.text.trim());return `<div class="bub${T}${big?' big':''}">${fw}${quote(m)}${esc(m.text)}${meta(m,mine)}</div>`}
-  case 'photo':return `<div class="bub photo${T}">${fw}${quote(m)}<div class="ph">${m.src?`<img src="${m.src}" style="width:100%;height:100%;object-fit:cover">`:PHOTO}</div>${m.text?`<div class="cap">${esc(m.text)}${meta(m,mine)}</div>`:`<div class="cap" style="padding:0 6px 2px">${meta(m,mine)}</div>`}</div>`;
+  case 'photo':return `<div class="bub photo${T}">${fw}${quote(m)}<div class="ph"${m.w&&m.h?` style="height:${Math.round(224*Math.max(.56,Math.min(1.34,m.h/m.w)))}px"`:''}>${m.src?`<img alt="" decoding="async" src="${m.src}" style="width:100%;height:100%;object-fit:cover">`:m.path?'':PHOTO}${mine&&m.r===-1&&!(m.failed&&!m.offline)?'<i class="dreh"></i>':''}</div>${m.text?`<div class="cap">${esc(m.text)}${meta(m,mine)}</div>`:`<div class="cap solo">${meta(m,mine)}</div>`}</div>`;
   case 'file':return `<div class="bub${T}">${fw}${quote(m)}<div class="file"><span class="fi">PDF</span><span><b>${esc(m.text)}</b><small>${m.size||''}</small></span></div>${meta(m,mine)}</div>`;
-  case 'voice':return `<div class="bub voice${T}">${!mine?av(m.f,36,false).replace('class="av"','class="av" style="--s:36px;margin-right:-4px!important"'):''}<button class="play">${I.play}</button><span class="wv">${m.wave.map(h=>`<i style="height:${Math.round(h*100)}%"></i>`).join('')}</span><span class="vm"><button class="spd">1×</button><span class="vt">${fmtDur(m.dur)}</span></span></div>${metaOut(m,mine)}`;
+  case 'voice':return `<div class="bub voice${T}"><button class="play" aria-label="Abspielen">${I.play}</button><span class="wv">${m.wave.map(h=>`<i style="height:${Math.round(h*100)}%"></i>`).join('')}</span><button class="spd">1×</button><span class="vm"><span class="vt">${fmtDur(m.dur)}</span>${meta(m,mine)}</span></div>`;
+  
   case 'card':return cardHTML(CARDS[m.card],mine)+metaOut(m,mine);
   case 'deck':return deckHTML(m,mine)+metaOut(m,mine);
   case 'poll':return pollHTML(m)+metaOut(m,mine);
@@ -328,7 +382,7 @@ function pollHTML(m){const p=m.poll;const tot=p.opts.reduce((s,o)=>s+o.v.length,
   ${p.opts.map((o,i)=>`<button class="opt ${o.v.includes(0)?'on':''}" data-o="${i}"><span class="ol"><i>${I.chk}</i><span>${esc(o.t)}</span><span class="av-st">${o.v.slice(0,3).map(u=>av(u,18,false)).join('')}</span><b>${o.v.length}</b></span><span class="tr"><i style="width:${tot?o.v.length/tot*100:0}%"></i></span></button>`).join('')}
   <div class="pf"><span>${voters} ${voters===1?'Stimme':'Stimmen'}</span><button class="pvw" style="color:var(--accent);font-weight:650;font-size:12px">Ergebnis ansehen</button></div></div>`}
 function quizHTML(m){const q=m.quiz;const rs=Object.entries(q.res).sort((a,b)=>b[1]-a[1]);const n=q.cards.length;const done=q.res[0]!==undefined;
-  return `<div class="quiz"><div class="pt">${I.quiz}Gruppen-Quiz</div><div class="pq">${esc(q.title)}</div><div class="qs">${n} Karten · ${rs.length} ${rs.length===1?'hat':'haben'} mitgemacht</div>
+  return `<div class="quiz"><div class="pt">${I.quiz}Gruppen-Quiz</div><div class="pq">${esc(q.title)}</div><div class="qs">${n===1?'1 Karte':n+' Karten'} · ${rs.length?rs.length+(rs.length===1?' hat':' haben')+' mitgemacht':'noch offen'}</div>
   ${rs.slice(0,5).map(([u,s],i)=>`<div class="lbrow"><span class="pl ${i===0?'g1':''}">${i===0?'🏆':i+1}</span>${av(+u,24,false)}<b>${+u===0?'Du':esc(U[u]?.fn)}</b><span>${s}/${n}</span></div>`).join('')}
   <button class="btn ${done?'ghost':'pri'} sm go">${done?'Nochmal spielen':'Mitmachen'}</button></div>`}
 function eventHTML(m){const e=m.ev;const d=new Date(e.date+'T12:00');const dt=daysTo(e.date);const s=savedEv.has(m.id);const r=e.rsvp;const mineR=['yes','maybe','no'].find(k=>r[k].includes(0));
@@ -362,7 +416,10 @@ function wireCard(el,c){el.querySelector('.fl').onclick=e=>{e.stopPropagation();
     const B=el.closest('.cbody');if(el.classList.contains('open')&&B)setTimeout(()=>{const r=el.getBoundingClientRect(),b=B.getBoundingClientRect();if(r.bottom>b.bottom)B.scrollBy({top:r.bottom-b.bottom+14,behavior:'smooth'})},220)};
   const sv=el.querySelector('.sv');if(sv)sv.onclick=e=>{e.stopPropagation();if(saved.has(c.id))return;saved.add(c.id);sv.classList.add('done');sv.textContent='✓ Gespeichert';toast('In deinen Karten gespeichert – Stapel „'+c.deck+'“')}}
 function saveMany(ids){let n=0;ids.forEach(i=>{if(!saved.has(i)){saved.add(i);n++}});return n}
-function refresh(m){const el=$('cbody').querySelector(`.m[data-id="${m.id}"]`);if(!el||!cur)return;const i=cur.msgs.indexOf(m);const n=msgEl(m,cur.msgs[i-1],cur.msgs[i+1],-1);el.replaceWith(n)}
+/* Austausch einer Blase (gesendet → zugestellt → gelesen): läuft ihr Hereinfliegen noch, macht die neue genau dort weiter statt ins Ziel zu springen */
+function refresh(m){const el=$('cbody').querySelector(`.m[data-id="${m.id}"]`);if(!el||!cur)return;const i=cur.msgs.indexOf(m);
+  const an=el.getAnimations().find(a=>a.animationName==='min'&&a.playState==='running'),n=msgEl(m,cur.msgs[i-1],cur.msgs[i+1],an?0:-1);el.replaceWith(n);
+  if(an&&an.currentTime!==null){const z=n.getAnimations().find(a=>a.animationName==='min');if(z)z.currentTime=an.currentTime}kleben()}
 
 /* ---------- Gesten: lang drücken, wischen, doppelt tippen ---------- */
 function gest(w,m){const col=w.querySelector('.col'),sw=w.querySelector('.swipe');let sx=null,sy,t,moved=false,lp=false,dx=0,lastTap=0;
@@ -381,7 +438,7 @@ function setReact(m,e,only){m.react=m.react||{};const had=(m.react[e]||[]).inclu
   if(!had||only){(m.react[e]=m.react[e]||[]).push(0)}refresh(m)}
 function reactWho(m,e){const L=Object.entries(m.react).flatMap(([k,us])=>us.map(u=>[k,u]));
   openSheet(`<div class="stitle">Reaktionen</div><div class="group glass" style="margin-top:10px">${L.map(([k,u])=>`<button class="row" data-u="${u}" data-k="${esc(k)}">${av(u,36)}<span class="tx"><b>${u===0?'Du':esc(name(u))}</b>${u===0?'<span>Tippen zum Entfernen</span>':''}</span><span style="font-size:24px">${esc(k)}</span></button>`).join('')}</div>`,()=>{
-    document.querySelectorAll('#sb [data-u="0"]').forEach(b=>b.onclick=()=>{m.react[b.dataset.k]=m.react[b.dataset.k].filter(u=>u!==0);closeSheet();refresh(m)})})}
+    document.querySelectorAll('#sb [data-u="0"]').forEach(b=>b.onclick=()=>{closeSheet();setReact(m,b.dataset.k)})})}
 
 /* Lang-drücken-Menü */
 function openCtx(m,w){if(m.del&&m.f!==0)return;emo(false);const ctx=$('ctx'),P=$('ph').getBoundingClientRect(),col=w.querySelector('.col'),R=col.getBoundingClientRect();
@@ -398,19 +455,27 @@ function openCtx(m,w){if(m.del&&m.f!==0)return;emo(false);const ctx=$('ctx'),P=$
   if(!mine&&!m.del)items.push(['Melden',I.flag,()=>reportSheet(m.f,null,m),'red']);
   if(adminMode&&!mine&&!m.del&&cur.grp)items.push(['Für alle löschen (Admin)',I.trash,()=>{m.del=true;delete m.react;refresh(m);log('Nachricht in „'+cur.name+'“ gelöscht');toast('Für alle gelöscht')},'red']);
   items.push(['Löschen',I.trash,()=>delSheet(m),'red']);
-  if(window.ctxItems)window.ctxItems(items,m);   // App: Einträge an den Server anbinden oder ausblenden
+  if(window.ctxItems)window.ctxItems(items,m);items.sort((x,y)=>(x[3]==='red')-(y[3]==='red'));   // Gefährliches immer unten, abgesetzt   // App: Einträge an den Server anbinden oder ausblenden
   ctx.querySelectorAll('.lift,.rbar,.menu').forEach(x=>x.remove());
-  const lift=col.cloneNode(true);lift.className='col lift';lift.style.cssText=`left:${R.left-P.left}px;top:${R.top-P.top}px;width:${R.width}px;display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'}`;
-  const H=P.height,W=P.width,mh=items.length*44+4,top0=R.top-P.top;
-  let tgt=Math.min(Math.max(top0,112),H-mh-34-R.height);if(R.height>H-mh-180)tgt=Math.max(112,H-mh-34-Math.min(R.height,H-mh-180));const shift=tgt-top0;
-  const rb=document.createElement('div');rb.className='rbar';const rw=QUICK.length*42+12+42;
+  // Die Kopie bleibt in einer .m-Hülle: sonst verliert sie Farbe, Schriftgröße und Ecken der eigenen Nachricht
+  const lift=document.createElement('div');lift.className='lift';lift.style.cssText=`left:${R.left-P.left}px;top:${R.top-P.top}px;width:${Math.ceil(R.width)}px`;lift.style.setProperty('--fs',getComputedStyle(col).getPropertyValue('--fs'));
+  {const h=document.createElement('div');h.className='m'+(mine?' mine':'');h.style.cssText='max-width:none;animation:none;margin:0';const k=col.cloneNode(true);k.style.width='100%';h.appendChild(k);lift.appendChild(h)}
+  const H=P.height,W=P.width,rand=k=>parseFloat(getComputedStyle($('ph')).getPropertyValue(k))||0,oben=rand('--top')+8,unten=rand('--bot')+8,mz=H<720?44:48,nr=items.findIndex(x=>x[3]==='red'),mh=items.length*mz+16+(nr>0?13:0),top0=R.top-P.top;
+  // Quer gehalten oder sehr niedrig: Menü NEBEN die Nachricht statt darunter (sonst liegt es darüber); notfalls rollt es
+  const quer=W>H&&H<mh+Math.min(R.height,120)+64+oben+unten,o1=Math.max(112,oben+60);
+  let tgt=Math.min(Math.max(top0,o1),H-mh-unten-26-R.height);if(R.height>H-mh-180)tgt=Math.max(o1,H-mh-unten-26-Math.min(R.height,H-mh-180));if(tgt<oben+60)tgt=oben+60;
+  if(quer)tgt=Math.max(oben+60,Math.min(top0,H-unten-R.height));const shift=tgt-top0;
+  const rb=document.createElement('div');rb.className='rbar';const rw=Math.min(W-16,QUICK.length*42+12+40);rb.style.setProperty('--rb',Math.min(40,(rw-12-QUICK.length*2)/(QUICK.length+1))+'px');
   const mineR=m.react&&Object.keys(m.react).find(k=>m.react[k].includes(0));
   rb.innerHTML=QUICK.map(e=>`<button class="${mineR===e?'mine':''}">${e}</button>`).join('')+'<button class="more">＋</button>';
-  let rl=mine?R.right-P.left-rw:R.left-P.left;rl=Math.max(8,Math.min(rl,W-rw-8));rb.style.cssText=`left:${rl}px;top:${tgt-56}px;--ox:${mine?'90%':'10%'}`;
-  const mn=document.createElement('div');mn.className='menu';let ml=mine?R.right-P.left-214:R.left-P.left;ml=Math.max(8,Math.min(ml,W-222));
-  mn.style.cssText=`left:${ml}px;top:${tgt+Math.min(R.height,H-mh-180)+8}px;--ox:${mine?'90%':'10%'}`;
-  mn.innerHTML=items.map((it,i)=>`<button data-i="${i}" class="${it[3]||''}">${it[0]}${it[1]}</button>`).join('');
+  let rl=mine?R.right-P.left-rw:R.left-P.left;rl=Math.max(8,Math.min(rl,W-rw-8));rb.style.cssText+=`;left:${rl}px;top:${tgt-56}px;--ox:${mine?'90%':'10%'}`;
+  const mn=document.createElement('div');mn.className='menu';let ml=mine?R.right-P.left-248:R.left-P.left;if(quer)ml=mine?R.left-P.left-260:R.right-P.left+12;ml=Math.max(8,Math.min(ml,W-256));// mindestens 60 px der Nachricht bleiben sichtbar; auf sehr niedrigen Handys rollt dafür das Menü (320×568: Menü lag auf der Nachricht, 14.12.2026)
+  const mt=quer?Math.max(oben,Math.min(tgt-56,H-unten-mh)):tgt+Math.min(R.height,Math.max(60,H-mh-180))+8;
+  mn.style.cssText=`left:${ml}px;top:${mt}px;max-height:${H-unten-mt}px;--mz:${mz}px;--ox:${mine?'90%':'10%'}`;
+  mn.innerHTML=items.map((it,i)=>`${i===nr&&i?'<div class="trenn"></div>':''}<button data-i="${i}" class="${it[3]||''}">${it[1]}${it[0]}</button>`).join('');
   if(m.del){rb.style.display='none'}
+  // Lange Nachricht auf kleinem Bildschirm: oben zeigen und weich ausblenden, statt unter das Menü zu rutschen (gehoben wird sie 3 % größer)
+  if(!quer){const frei=(mt-tgt-4)/1.03;if(R.height>frei+1)lift.style.cssText+=`;max-height:${Math.max(40,frei)}px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)`}
   ctx.append(lift,rb,mn);w.style.visibility='hidden';ctx._w=w;
   requestAnimationFrame(()=>{ctx.classList.add('on');lift.style.transform=`translateY(${shift}px) scale(1.03)`});
   rb.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(b.classList.contains('more')){closeCtx();setTimeout(()=>emo(true,e2=>{setReact(m,e2,true)}),250);return}closeCtx();setTimeout(()=>setReact(m,QUICK[i]),200)});
@@ -439,8 +504,8 @@ function sendText(){const t=$('msg').value.trim();if(!t)return;clearMsg();syncCo
   if(editing){editing.text=t;editing.edited=true;refresh(editing);editing=null;renderReply();toast('Bearbeitet');return}
   const r=reply?reply.id:undefined;reply=null;renderReply();sendMine({t:'text',text:t,reply:r})}
 function push(m,c=cur){m.id=m.id||mid++;c.msgs.push(m);if(c!==cur||shown!=='pChat'||(cur.grp&&gtab!==0)){if(c===cur)renderHead();return}
-  const B=$('cbody');const near=B.scrollHeight-B.scrollTop-B.clientHeight<200||m.f===0;
-  const prev=c.msgs[c.msgs.length-2];if(prev&&prev.id){const pe=B.querySelector(`.m[data-id="${prev.id}"]`);if(pe)pe.replaceWith(msgEl(prev,c.msgs[c.msgs.length-3],m,-1))}
+  const B=$('cbody');const near=UNTEN||bEnde()-B.scrollTop<200||m.f===0;
+  const prev=c.msgs[c.msgs.length-2];if(prev&&prev.id){const pe=B.querySelector(`.m[data-id="${prev.id}"]`);if(pe)refresh(prev)}
   const ty=B.querySelector('.typing');B.insertBefore(msgEl(m,prev,null,0),ty);
   if(near)scrollEnd(true);else{downN++;$('downN').textContent=downN;$('down').classList.add('on')}renderHead()}
 function sendMine(m){m.f=0;m.time=now();m.r=-1;push(m);
@@ -450,7 +515,9 @@ $('act').onclick=()=>{if($('comp').classList.contains('typing-on'))sendText()};
 $('cam').onclick=()=>pickPhoto(true);
 $('clip').onclick=attachSheet;
 $('cBack').onclick=()=>{stopVoice();renderList(false);go('pList')};
-$('cMenu').onclick=()=>chatMenu();   // nicht chatMenu direkt: sonst kommen spätere Ergänzungen (chat-live, chat-gruppe) nie an
+// Dasselbe kleine Menü wie beim Gedrückthalten, direkt am Knopf; das Blatt bleibt die Quelle der Einträge
+$('cMenu').onclick=()=>{const b=$('cMenu'),r=b.getBoundingClientRect();emo(false);
+  if(!window.pmFromSheet||!pmFromSheet(()=>{chatMenu();const n=$('pMsg');if(n)n.remove()},{x:r.right,y:r.bottom+6,right:true}))chatMenu()};   // nicht chatMenu direkt: sonst kommen spätere Ergänzungen (chat-live, chat-gruppe) nie an
 $('cWho').onclick=()=>{if(cur.grp){seg($('gseg'),3,i=>{gtab=i;renderChat(true)});gtab=3;renderChat(true)}else profileSheet(cur.with)};
 $('cSearch').onclick=chatSearch;
 $('unblock').onclick=()=>{U[cur.with].blocked=false;renderChat(false);toast(U[cur.with].fn+' ist nicht mehr blockiert')};
@@ -468,6 +535,8 @@ function drawEmo(){EMO[0].e=recent.slice(0,24);const Cc=$('emoC');Cc.querySelect
   else G.innerHTML=EMO.map((c,i)=>c.e.length?`<div class="et" data-c="${i}">${c.t}</div>`+c.e.map(e=>`<button>${e}</button>`).join(''):'').join('');
   G.querySelectorAll('button').forEach(b=>b.onclick=()=>pickEmo(b.textContent,b));setCat(q?-1:emoCat)}
 function setCat(i){emoCat=Math.max(i,0);const bs=[...$('emoC').querySelectorAll('button')];bs.forEach((b,j)=>b.classList.toggle('on',j===i));const b=bs[i],L=$('emoL');if(b){L.style.opacity=1;L.style.left=b.offsetLeft+'px';L.style.width=b.offsetWidth+'px'}else L.style.opacity=0}
+/* Gerät gedreht oder Fenster geändert: Markierung rutscht mit */
+new ResizeObserver(()=>{const b=$('emoC').querySelector('button.on'),L=$('emoL');if(b&&b.offsetWidth){L.style.left=b.offsetLeft+'px';L.style.width=b.offsetWidth+'px'}}).observe($('emoC'));
 $('emoG').addEventListener('scroll',()=>{if($('emoQ').value)return;const G=$('emoG');let k=0;G.querySelectorAll('.et').forEach(t=>{if(t.offsetTop-G.scrollTop<30)k=+t.dataset.c});if(k!==emoCat)setCat(k)});
 $('emoQ').oninput=drawEmo;
 function pickEmo(e,b){recent=[e,...recent.filter(x=>x!==e)].slice(0,24);
@@ -507,7 +576,7 @@ function paint(){const s=SP.s.x;
   if(landing||rec){RC.act.style.scale=s.toFixed(4);const ic=(1+(s-1)*.22)/s;RC.act.querySelectorAll('svg').forEach(g=>g.style.scale=ic.toFixed(4))}
   $('recHalo').style.transform=`scale(${Math.max(0,SP.h.x).toFixed(4)})`;
   const lk=Math.max(0,Math.min(1.2,SP.lk.x)),L=$('recLock');L.style.opacity=Math.min(1,lk);L.style.transform=`translateY(${((1-lk)*36).toFixed(2)}px) scale(${(.85+.15*lk).toFixed(4)})`;
-  const sl=$('recSl');sl.style.transform=`translateX(${SP.px.x.toFixed(2)}px)`;sl.style.opacity=Math.max(0,1+SP.px.x/120).toFixed(3)}
+  const sl=$('recSl').firstElementChild||$('recSl');sl.style.transform=`translateX(${SP.px.x.toFixed(2)}px)`;sl.style.opacity=Math.max(0,1+SP.px.x/120).toFixed(3)}
 function recEl(){return rec?(rec.acc+(rec.go?Date.now()-rec.go:0))/1000:0}
 function recTick(){const r=rec,t=recEl(),s=Math.floor(t);
   $('recbar').classList.toggle('wait',!r.go&&!r.paused);
@@ -518,7 +587,7 @@ function recTick(){const r=rec,t=recEl(),s=Math.floor(t);
   if(t>=(window.VMAX||300)){recSend();return}
   if(!r.locked){
     const dx=Math.min(0,r.dx),dy=Math.min(0,r.dy);const dd=Math.hypot(dx,dy);if(dd<10)r.axis=null;else if(!r.axis)r.axis=-dx>-dy?'x':'y';   // zurück zur Mitte = Richtung neu wählen
-    const W=RC.comp.querySelector('.field').getBoundingClientRect().width,CAN=-Math.min(170,W*.5);
+    const CAN=r.can;
     SP.px.t=r.axis==='x'?dx:0;SP.py.t=r.axis==='y'?Math.max(dy,-120):0;
     SP.h.t=BIG*(1.06+.55*r.lv);SP.lk.t=1;
     $('recLock').querySelector('.up').style.opacity=r.axis==='y'?Math.max(0,1+dy/80):'';
@@ -542,7 +611,7 @@ window.recSend=function(){const r=rec;if(!r)return;const t=recEl(),held=(Date.no
   recHook.stop(r).then(b=>{if(b&&b.size>800)go(b);else toast('Die Aufnahme war leer – bitte nochmal')})};
 RC.act.addEventListener('pointerdown',e=>{if(rec&&rec.locked){e.preventDefault();recSend();return}
   if(rec||RC.comp.classList.contains('typing-on')||RC.comp.classList.contains('weg')||blocked())return;e.preventDefault();RC.act.setPointerCapture(e.pointerId);
-  rec={t0:Date.now(),x:e.clientX,y:e.clientY,dx:0,dy:0,lv:0,k:0,sec:-1,wave:[],locked:false,acc:0,go:window.recHook?0:Date.now(),paused:false,
+  rec={can:-Math.min(170,RC.comp.querySelector('.field').offsetWidth*.5),t0:Date.now(),x:e.clientX,y:e.clientY,dx:0,dy:0,lv:0,k:0,sec:-1,wave:[],locked:false,acc:0,go:window.recHook?0:Date.now(),paused:false,
     onGo(){if(rec===this&&!this.go){this.go=Date.now();if(navigator.vibrate)navigator.vibrate(12)}}};   // Zeit zählt erst, wenn das Mikro wirklich läuft
   if(window.recHook)recHook.start(rec);
   if(window.landPress&&RC.act._lp){cancelAnimationFrame(RC.act._lp);RC.act._lp=0}RC.act.style.transform='';
@@ -587,14 +656,14 @@ function pickPhoto(cam){closeSheet();const i=document.createElement('input');i.t
 /* Karteikarten wählen: einzeln, mehrere, suchen, ganzes Modul */
 function pickCards(){let deck='',q='';const sel=new Set();
   const decks=DECKS();
-  openSheet(`<div class="stitle">Karteikarten teilen</div><div class="stext">Wähle einzelne Karten, mehrere oder ein ganzes Modul. Wer sie bekommt, kann sie in seine eigenen Karten speichern.</div>
+  openSheet(`<div class="stitle">Karteikarten teilen</div><div class="stext">Wähle einzelne Karten, mehrere oder einen ganzen Stapel. Wer sie bekommt, kann sie in seine eigenen Karten speichern.</div>
    <div class="search glass" style="margin:6px 0 8px">${I.search}<input id="pq" placeholder="In deinen Karten suchen"></div>
    <div class="filt" id="pdf" style="margin:0 -16px 8px;padding:0 16px"><button class="on" data-d="">Alle (${CARDS.length})</button>${decks.map(x=>`<button data-d="${esc(x)}">${esc(x)}</button>`).join('')}</div>
    <div id="pwhole"></div><div id="pcl"></div><div class="pick-bar glass" id="pbar"><span id="pn">Tippe Karten an</span><button class="btn pri sm" id="pgo" disabled>Schicken</button></div>`,()=>{
     const draw=()=>{const list=CARDS.filter(c=>(!deck||c.deck===deck)&&(!q||plain(c.q+' '+c.a).toLowerCase().includes(q)));
-      $('pwhole').innerHTML=deck&&!q?`<button class="whole glass" id="pW"><span class="stk">${I.deck}</span><span class="tx"><b>Ganzes Modul schicken</b><span>${esc(deck)} · ${list.length} Karten als Stapel</span></span><span class="go">${I.send}</span></button>`:'';
+      $('pwhole').innerHTML=deck&&!q?`<button class="whole glass" id="pW"><span class="stk">${I.deck}</span><span class="tx"><b>Ganzen Stapel schicken</b><span>${esc(deck)} · ${list.length} Karten</span></span><span class="go">${I.send}</span></button>`:'';
       if($('pW'))$('pW').onclick=()=>{closeSheet();sendMine({t:'deck',deck:{name:deck,ids:list.map(c=>c.id)}})};
-      $('pcl').innerHTML=list.slice(0,80).map(c=>`<button class="pc2 ${sel.has(c.id)?'on':''}" data-i="${c.id}"><i>${I.chk}</i><span class="tx"><small>${esc(c.deck)} · ${kindName(c.kind)}</small><b>${esc(plain(c.q))}</b></span></button>`).join('')+(list.length>80?`<div class="hint">… und ${list.length-80} weitere. Such genauer oder schick das ganze Modul.</div>`:'')+(!list.length?'<div class="empty">Keine Karte gefunden.</div>':'');
+      $('pcl').innerHTML=list.slice(0,80).map(c=>`<button class="pc2 ${sel.has(c.id)?'on':''}" data-i="${c.id}"><i>${I.chk}</i><span class="tx"><small>${esc(c.deck)} · ${kindName(c.kind)}</small><b>${esc(plain(c.q))}</b></span></button>`).join('')+(list.length>80?`<div class="hint">… und ${list.length-80} weitere. Such genauer oder schick den ganzen Stapel.</div>`:'')+(!list.length?'<div class="empty">Keine Karte gefunden.</div>':'');
       $('pcl').querySelectorAll('.pc2').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;sel.has(i)?sel.delete(i):sel.add(i);b.classList.toggle('on',sel.has(i));bar()})};
     const bar=()=>{$('pn').textContent=sel.size?sel.size+(sel.size===1?' Karte':' Karten')+' ausgewählt':'Tippe Karten an';$('pgo').disabled=!sel.size;$('pgo').textContent=sel.size>1?'Als Stapel schicken':'Schicken';$('pbar').classList.toggle('on',sel.size>0)};
     $('pq').oninput=()=>{q=$('pq').value.trim().toLowerCase();draw()};
@@ -639,7 +708,7 @@ function quizMaker(){const gc=cur.grp?groupCards(cur):[];let src=gc.length?'g':'
     document.querySelectorAll('#qzS button').forEach(b=>b.onclick=()=>{src=b.dataset.s;deck=b.dataset.d||deck;document.querySelectorAll('#qzS button').forEach(x=>x.classList.toggle('on',x===b))});
     seg($('qzN'),0,i=>n=[5,10,20][i]);
     $('qzGo').onclick=()=>{const pool=src==='g'?gc:CARDS.filter(c=>c.deck===deck).map(c=>c.id);const ids=pool.slice().sort(()=>Math.random()-.5).slice(0,n);
-      const m={t:'quiz',quiz:{title:(src==='g'?'Karten der Gruppe':deck)+' · '+ids.length+' Fragen',cards:ids,res:{}}};closeSheet();sendMine(m)}})}
+      const m={t:'quiz',quiz:{title:(src==='g'?'Karten der Gruppe':deck)+' · '+(ids.length===1?'1 Frage':ids.length+' Fragen'),cards:ids,res:{}}};closeSheet();sendMine(m)}})}
 function playQuiz(m){const ids=m.quiz.cards;let k=0,ok=0;const res=[];
   const step=()=>{const c=CARDS[ids[k]];$('sb').innerHTML=`<div class="qz"><div class="qp">${ids.map((_,i)=>`<i class="${i<k?(res[i]?'d':'w'):''}"></i>`).join('')}</div>
     <div class="qc glass"><div class="deck">${esc(c.deck)} · Frage ${k+1} von ${ids.length}</div><div class="q">${red(c.q)}</div><div id="qa"></div></div>
@@ -649,8 +718,8 @@ function playQuiz(m){const ids=m.quiz.cards;let k=0,ok=0;const res=[];
   const next=v=>{res.push(v);if(v)ok++;k++;k<ids.length?step():fin()};
   const fin=()=>{m.quiz.res[0]=ok;const pct=ok/ids.length;const rank=Object.values(m.quiz.res).filter(s=>s>ok).length+1;
     $('sb').innerHTML=`<div class="qz"><div class="qp">${ids.map((_,i)=>`<i class="${res[i]?'d':'w'}"></i>`).join('')}</div><div class="score"><b>${ok}/${ids.length}</b><span>${pct>=.8?'Stark! ':pct>=.5?'Gut gemacht. ':'Dranbleiben – '}Platz ${rank} in der Gruppe</span></div>
-      <div class="hint" style="text-align:center">Karten, die du nicht wusstest, kannst du direkt speichern und üben.</div>
-      <div class="btns"><button class="btn ghost" id="qSave">Falsche speichern (${res.filter(x=>!x).length})</button><button class="btn pri" id="qEnd">Fertig</button></div></div>`;
+      ${res.every(x=>x)?'':'<div class="hint" style="text-align:center">Karten, die du nicht wusstest, kannst du direkt speichern und üben.</div>'}
+      <div class="btns"><button class="btn ghost" id="qSave" ${res.every(x=>x)?'hidden':''}>Falsche speichern (${res.filter(x=>!x).length})</button><button class="btn pri" id="qEnd">Fertig</button></div></div>`;
     if(pct>=.8)confetti();
     $('qSave').onclick=()=>{const n=saveMany(ids.filter((_,i)=>!res[i]));toast(n?n+' Karten zum Üben gespeichert':'Nichts zu speichern');$('qSave').disabled=true};
     $('qEnd').onclick=()=>{closeSheet();refresh(m)}};
@@ -672,7 +741,7 @@ function eventMaker(){openSheet(`<div class="stitle">Termin teilen</div><div cla
    jeder sieht, wie weit die anderen sind (Fortschritt über „score“ am Server, keine neue Tabelle nötig). */
 function focusMaker(){let min=25,src='';const gc=cur&&cur.grp?groupCards(cur):[];const decks=DECKS();
   const nOf=d=>CARDS.filter(c=>c.deck===d).length;
-  openSheet(`<div class="stitle">Gemeinsam lernen</div><div class="stext">Wählt ein Modul – alle arbeiten dieselben Karten ab und sehen, wie weit die anderen sind. Wer mitmacht, bekommt den Status „Lernt gerade“.</div>
+  openSheet(`<div class="stitle">Gemeinsam lernen</div><div class="stext">Wählt einen Stapel – alle arbeiten dieselben Karten ab und sehen, wie weit die anderen sind. Wer mitmacht, bekommt den Status „Lernt gerade“.</div>
   <div class="lbl">Welche Karten?</div><div class="chips" id="foS"><button data-s="" class="on">Ohne Karten</button>${gc.length?`<button data-s="g">Karten dieser Gruppe (${gc.length})</button>`:''}${decks.map(d=>`<button data-s="d:${esc(d)}">${esc(d)} (${nOf(d)})</button>`).join('')}</div>
   <div class="lbl">Was lernt ihr?</div><input class="inp" id="foT" placeholder="z. B. Signale wiederholen" value="">
   <div class="lbl">Wie lange?</div><div class="seg in" id="foM"><div class="lens"></div><button>25 Min</button><button>45 Min</button><button>60 Min</button></div>
@@ -705,21 +774,25 @@ function studyFocus(m){const f=m.focus,ids=(f.cards||[]).filter(i=>CARDS[i]);if(
     $('qSave').onclick=()=>{const n=saveMany([...wrong]);toast(n?n+' Karten zum Üben gespeichert':'Schon gespeichert');$('qSave').disabled=true};
     $('qEnd').onclick=()=>{closeSheet();refresh(m)}};
   openSheet('<div></div>',step)}
-setInterval(()=>{if(shown!=='pChat'||!cur)return;cur.msgs.forEach(m=>{if(m.t==='focus'){const el=$('cbody').querySelector(`[data-focus="${m.id}"]`);if(el){const n=document.createElement('div');n.innerHTML=focusHTML(m);el.replaceWith(n.firstChild);const w=$('cbody').querySelector(`.m[data-id="${m.id}"]`);w&&wire(w,m)}}})},1000);
+/* Laufende Lernzeit: jede Sekunde nur Uhr und Ring weiterstellen. Ganz neu gezeichnet wird erst am Ende – sonst ginge ein Tipp verloren, der genau auf die Sekunde fällt. */
+setInterval(()=>{if(shown!=='pChat'||!cur||document.hidden)return;$('cbody').querySelectorAll('[data-focus]').forEach(el=>{const m=cur.msgs.find(x=>String(x.id)===el.dataset.focus);if(!m||m.t!=='focus')return;
+  const f=m.focus,left=f.start+f.min*60000-Date.now(),b=el.querySelector('.fr b'),s=el.querySelector('.ft>span');if(left<=0){if(el.querySelector('.fj'))refresh(m);return}
+  const L=fmtDur(Math.ceil(left/1000));b.textContent=L.replace(/:\d+$/,'')+'′';s.textContent=f.min+' Min · noch '+L;el.querySelector('.fg').style.strokeDashoffset=2*Math.PI*21*left/(f.min*60000)})},1000);
 
 /* ---------- Gruppen-Reiter ---------- */
 function renderGCards(B){const ids=groupCards(cur);const left=ids.filter(i=>!saved.has(i));
   B.insertAdjacentHTML('beforeend',`<div class="ghead"><span>${ids.length===1?'1 Karte':ids.length+' Karten'} in dieser Gruppe geteilt</span>${left.length?`<button class="pill acc press" id="saveAll">Alle speichern (${left.length})</button>`:''}</div>`);
-  if(!ids.length){B.insertAdjacentHTML('beforeend','<div class="empty">Noch keine Karten geteilt.<br>Über die Büroklammer kannst du Karten oder ganze Module schicken.</div>');return}
+  if(!ids.length){B.insertAdjacentHTML('beforeend','<div class="empty">Noch keine Karten geteilt.<br>Über die Büroklammer kannst du Karten oder ganze Stapel schicken.</div>');return}
   const by={};ids.forEach(i=>(by[CARDS[i].deck]=by[CARDS[i].deck]||[]).push(i));let k=0;
   Object.entries(by).forEach(([d,list])=>{B.insertAdjacentHTML('beforeend',`<div class="section">${esc(d)} · ${list.length}</div>`);const g=document.createElement('div');g.className='gcards';B.appendChild(g);
     list.forEach(i=>{const x=document.createElement('div');x.className='st';x.style.setProperty('--i',Math.min(k++,14));x.innerHTML=cardHTML(CARDS[i],false);g.appendChild(x);wireCard(x.querySelector('.kc'),CARDS[i])})});
   const sa=$('saveAll');if(sa)sa.onclick=()=>{const n=saveMany(left);toast(n+' Karten in deinen Karten gespeichert');renderChat(false)}}
-function renderMedia(B){const ph=cur.msgs.filter(m=>m.t==='photo'&&!m.del),fi=cur.msgs.filter(m=>m.t==='file'&&!m.del),vo=cur.msgs.filter(m=>m.t==='voice'&&!m.del);
-  B.insertAdjacentHTML('beforeend',`<div class="section">Fotos · ${ph.length}</div><div class="mgrid">${ph.map(m=>`<button class="ph" data-j="${m.id}">${m.src?`<img src="${m.src}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`:PHOTO}</button>`).join('')||'<span class="hint">Keine Fotos</span>'}</div>
-  <div class="section">Dateien · ${fi.length}</div><div class="mlist">${fi.map(m=>`<button class="bub" data-j="${m.id}"><div class="file"><span class="fi">PDF</span><span><b>${esc(m.text)}</b><small>${m.size} · ${esc(U[m.f]?.fn)} · ${m.time}</small></span></div></button>`).join('')||'<span class="hint">Keine Dateien</span>'}</div>
-  <div class="section">Sprachnachrichten · ${vo.length}</div><div class="mlist">${vo.map(m=>`<button class="bub" data-j="${m.id}" style="text-align:left">${esc(m.f===0?'Du':U[m.f]?.fn)} · ${fmtDur(m.dur)} · ${m.time}</button>`).join('')||'<span class="hint">Keine Sprachnachrichten</span>'}</div>`);
-  B.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const id=+b.dataset.j;seg($('gseg'),0,i=>{gtab=i;renderChat(true)});gtab=0;renderChat(false);setTimeout(()=>jump(id),60)})}
+function renderMedia(B){const L=t=>cur.msgs.filter(m=>m.t===t&&!m.del).reverse(),ph=L('photo'),fi=L('file'),vo=L('voice'),wer=m=>(m.f===0?'Du':esc(U[m.f]?.fn||''))+' · '+(m.at?dayLabel(m.at)+', ':'')+m.time;
+  if(!ph.length&&!fi.length&&!vo.length){B.insertAdjacentHTML('beforeend',`<div class="mleer st"><i>${I.photo}</i><b>Noch keine Medien</b><span>Fotos, Dateien und Sprachnachrichten aus diesem Chat stehen hier gesammelt.</span></div>`);return}
+  const teil=(n,L,h)=>L.length?`<div class="section">${n} · ${L.length}</div>${h}`:'',zeile=(m,ic,k,t)=>`<button class="row" data-j="${m.id}"><span class="ic ${k}">${ic}</span><span class="tx"><b>${t}</b><span>${wer(m)}</span></span><span class="chev">›</span></button>`;
+  B.insertAdjacentHTML('beforeend',teil('Fotos',ph,`<div class="mgrid">${ph.map(m=>`<button class="ph" data-j="${m.id}">${m.src?`<img src="${m.src}" loading="lazy" decoding="async">`:PHOTO}</button>`).join('')}</div>`)
+   +teil('Dateien',fi,`<div class="group glass">${fi.map(m=>zeile(m,I.file,'o',esc(m.text)+(m.size?` <small>${m.size}</small>`:''))).join('')}</div>`)
+   +teil('Sprachnachrichten',vo,`<div class="group glass">${vo.map(m=>zeile(m,I.mic,'g',fmtDur(m.dur)+' Minuten')).join('')}</div>`));  B.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const id=+b.dataset.j;seg($('gseg'),0,i=>{gtab=i;renderChat(true)});gtab=0;renderChat(false);setTimeout(()=>jump(id),60)})}
 function renderInfo(B){const c=cur;const isAdm=c.admins.includes(0);
   B.insertAdjacentHTML('beforeend',`<div class="ginfo glass st" style="--i:0"><b>${TYPES[c.type]}</b> · erstellt am ${c.created||'heute'}<br>${esc(c.desc||'Keine Beschreibung')}</div>
    <div class="group glass st" style="--i:1">${row('iInv',I.link,'','Einladungslink','fahrtfrei.app/g/'+c.id)}${row('iMute',I.mute,'g',c.muted?'Ton wieder an':'Stummschalten','')}</div>
@@ -771,10 +844,17 @@ function infoSheet(m){const c=cur;const others=c.grp?c.mem.filter(u=>u!==0):[c.w
   openSheet(`<div class="stitle">Nachrichteninfo</div><div class="stext">Gesendet um ${m.time}</div><div class="section">Gelesen</div><div class="group glass">${read.map(u=>`<div class="row">${av(u,32)}<span class="tx"><b>${esc(name(u))}</b></span><span class="val">${m.time}</span></div>`).join('')||'<div class="row"><span class="tx"><span>Noch von niemandem</span></span></div>'}</div>
    <div class="section">Zugestellt</div><div class="group glass">${got.map(u=>`<div class="row">${av(u,32)}<span class="tx"><b>${esc(name(u))}</b></span></div>`).join('')||'<div class="row"><span class="tx"><span>–</span></span></div>'}</div>
    <div class="hint">Wer Lesebestätigungen ausgeschaltet hat, taucht hier nicht auf.</div>`)}
-function delSheet(m){const mine=m.f===0;openSheet(`<div class="stitle">Nachricht löschen?</div><div class="btns" style="flex-direction:column">${mine&&!m.del?'<button class="btn red" id="dAll">Für alle löschen</button>':''}<button class="btn ghost" id="dMe">Nur für mich löschen</button><button class="btn ghost" id="dNo">Abbrechen</button></div>`,()=>{
-  if($('dAll'))$('dAll').onclick=()=>{m.del=true;delete m.react;closeSheet();refresh(m);if(cur.pin===m.id){cur.pin=null;renderHead()}};
-  $('dMe').onclick=()=>{closeSheet();const el=$('cbody').querySelector(`.m[data-id="${m.id}"]`);if(el){el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.9)'}],{duration:260,easing:'ease-in'}).onfinish=()=>{cur.msgs=cur.msgs.filter(x=>x!==m);renderChat(false)}}};
-  $('dNo').onclick=closeSheet})}
+/* Nachfragen: ein Dialog in der Mitte wie bei WhatsApp – Titel, ein Satz, Antworten als Textknöpfe rechts.
+   L = [[Text, Aktion, rot?], …]; „Abbrechen“ kommt von selbst dazu. Ab zwei Antworten untereinander. Ein offenes Blatt bleibt darunter stehen. */
+{const d=document.createElement('div');d.id='frg';d.innerHTML='<div class="frg-k" role="alertdialog" aria-modal="true"></div>';$('ph').appendChild(d);
+ d.onclick=e=>{if(e.target===d)fragZu()};addEventListener('keydown',e=>{if(e.key==='Escape'&&d.classList.contains('on')){e.stopPropagation();fragZu()}},true)}
+function fragZu(){$('frg').classList.remove('on')}
+function frage(t,x,L){const K=$('frg').firstElementChild;K.innerHTML=`<b class="frg-t">${esc(t)}</b>${x?`<p>${esc(x)}</p>`:''}<div class="frg-a${L.length>1?' viele':''}"></div>`;const A=K.lastElementChild;
+  const knopf=(s,f,rot)=>{const b=document.createElement('button');b.textContent=s;if(rot)b.className='rot';b.onclick=()=>{fragZu();f&&f()};return b};
+  const L2=L.map(([s,f,rot])=>knopf(s,f,rot)),ab=knopf('Abbrechen');(L.length>1?[...L2,ab]:[ab,...L2]).forEach(b=>A.appendChild(b));$('frg').classList.add('on')}
+function loesche(m,alle){if(alle){m.del=true;delete m.react;refresh(m);if(cur.pin===m.id){cur.pin=null;renderHead()}return}
+  const el=$('cbody').querySelector(`.m[data-id="${m.id}"]`);if(el){el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.9)'}],{duration:260,easing:'ease-in'}).onfinish=()=>{cur.msgs=cur.msgs.filter(x=>x!==m);renderChat(false)}}}
+function delSheet(m){frage('Nachricht löschen?','',[...(m.f===0&&!m.del&&!(window.isTmp&&isTmp(m.id))?[['Für alle löschen',()=>loesche(m,true),1]]:[]),['Für mich löschen',()=>loesche(m,false),1]])}
 function chatSearch(){openSheet(`<div class="stitle">Im Chat suchen</div><div class="search glass" style="margin-top:8px">${I.search}<input id="csq" placeholder="Wort eingeben"></div><div id="csr" class="group glass" style="margin-top:10px;display:none"></div>`,()=>{
   setTimeout(()=>$('csq').focus(),300);$('csq').oninput=()=>{const q=$('csq').value.trim().toLowerCase();const R=$('csr');if(!q){R.style.display='none';return}
    const hits=cur.msgs.filter(m=>m.t&&m.t!=='sys'&&!m.del&&preview(m).toLowerCase().includes(q));R.style.display='';
@@ -807,7 +887,7 @@ function reportSheet(u,grp,m){const R=['Spam oder Betrug','Beleidigung oder Mobb
     $('rN').onclick=closeSheet;
     $('rY').onclick=()=>{const t=m?preview(m):u!==null?([...cur.msgs].reverse().find(x=>x.f===u&&x.t==='text')||{text:'(Profil)'}).text:'(ganze Gruppe)';
       REPORTS.push({id:Date.now(),by:0,about:u,where:grp||cName(cur),text:t,why:R[pick],when:'gerade eben'});closeSheet();toast('Danke – die Meldung ist beim Admin')}})}
-function confirm2(t,x,yes,cb){openSheet(`<div class="stitle">${esc(t)}</div><div class="stext">${esc(x)}</div><div class="btns"><button class="btn ghost" id="cN">Abbrechen</button><button class="btn red" id="cY">${yes}</button></div>`,()=>{$('cN').onclick=closeSheet;$('cY').onclick=()=>{closeSheet();cb()}})}
+function confirm2(t,x,yes,cb){frage(t,x,[[yes,()=>{closeSheet();cb()},1]])}
 function newSheet(){openSheet(`<div class="stitle">Neu</div><div class="group glass" style="margin-top:10px">${row('nD',I.user,'','Neuer Chat','Mit einer Person schreiben')}${row('nG',I.grp,'u','Neue Gruppe','Klasse, Lerngruppe, Ausbildung oder Kurs')}${row('nJ',I.link,'b','Mit Link beitreten','Einladungslink oder Code')}</div>`,()=>{
   $('nD').onclick=pickPerson;$('nG').onclick=newGroup;$('nJ').onclick=()=>{openSheet(`<div class="stitle">Mit Link beitreten</div><input class="inp" id="jl" placeholder="Link oder Code einfügen" style="margin-top:8px"><button class="btn pri" id="jGo" style="margin-top:14px">Beitreten</button>`,()=>{$('jGo').onclick=()=>{closeSheet();toast($('jl').value.trim()?'In der echten App trittst du jetzt bei':'Bitte Link einfügen')}})}})}
 const people=()=>Object.keys(U).map(Number).filter(u=>u!==0&&!U[u].pend&&!U[u].ban&&!U[u].blocked);
@@ -836,12 +916,7 @@ function statusSheet(){const ex=['Nie','Heute','1 Woche'];
    <div class="section">Status</div><div class="group glass">${['av','busy','dnd','away','off'].map(k=>`<button class="row ${me.st===k?'sel':''}" data-st="${k}"><span class="dot" style="background:${STAT[k][1]}"></span><span class="tx"><b style="font-weight:500">${STAT[k][0]}</b>${k==='dnd'?'<span>Keine Benachrichtigungen</span>':k==='off'?'<span>Andere sehen dich als offline</span>':''}</span>${I.ok}</button>`).join('')}</div>
    <div class="section">Statusnachricht</div><input class="inp" id="smsg" maxlength="60" placeholder="z. B. Lerne gerade Modul 4" value="${esc(me.msg)}">
    <div class="lbl">Löschen nach</div><div class="seg in" id="exSeg"><div class="lens"></div>${ex.map(x=>`<button>${x}</button>`).join('')}</div>
-   <div class="section">Privatsphäre</div><div class="group glass">
-     <div class="row"><span class="tx"><b>Online-Status zeigen</b><span>Sonst sieht niemand, ob du da bist</span></span><span class="tog ${me.show?'on':''}" data-o="show"></span></div>
-     <div class="row"><span class="tx"><b>Lesebestätigungen</b><span>Grüne Haken, wenn du gelesen hast</span></span><span class="tog ${me.receipts?'on':''}" data-o="receipts"></span></div>
-     <div class="row"><span class="tx"><b>Lernzeit in Gruppen zeigen</b><span>„Gelernt diese Woche“ bei den Mitgliedern</span></span><span class="tog ${me.learn?'on':''}" data-o="learn"></span></div></div>
-   <div class="group glass" style="margin-top:12px">${row('sSet',I.edit,'b','Chat-Einstellungen','Hintergrund, Schriftgröße, Enter-Taste')}</div>
-   <button class="btn ghost" style="margin-top:16px" id="sDone">Fertig</button><button class="link" style="width:100%;color:#e25555" id="logout">Abmelden</button>`,()=>{
+   <button class="btn ghost" style="margin-top:16px" id="sDone">Fertig</button>`,()=>{   // Privatsphäre, Aussehen, Abmelden: alles unter Einstellungen (chat-einst.js)
     document.querySelectorAll('#sb [data-st]').forEach(b=>b.onclick=()=>{me.st=b.dataset.st;document.querySelectorAll('#sb [data-st]').forEach(x=>x.classList.toggle('sel',x===b));
       const big=document.querySelector('#sb .prof .sd');if(big){big.style.background=STAT[me.st][1];big.classList.toggle('dnd',me.st==='dnd')}renderList(false)});
     seg($('exSeg'),0);document.querySelectorAll('#sb .tog').forEach(t=>t.onclick=()=>{const o=t.dataset.o;me[o]=!me[o];t.classList.toggle('on',me[o])});
@@ -849,15 +924,13 @@ function statusSheet(){const ex=['Nie','Heute','1 Woche'];
     const nm=()=>{const f=$('meFn').value.trim();if(!f)return;me.fn=f;me.ln=$('meLn').value.trim();const b=document.querySelector('#sb .prof b');if(b)b.textContent=name(0);renderList(false)};
     $('meFn').oninput=nm;$('meLn').oninput=nm;
     $('meImg').onchange=e=>readImg(e.target.files[0],src=>{me.img=src;statusSheet();renderList(false)});
-    $('sSet').onclick=chatSettings;$('sDone').onclick=closeSheet;
-    $('logout').onclick=()=>confirm2('Abmelden?','Deine Chats bleiben auf dem Server. Deine Karten und dein Lernstand bleiben auf dem Handy.','Abmelden',()=>{registered=false;home();go('pHome')})})}
+    $('sDone').onclick=closeSheet})}
 function chatSettings(){const W=window.WALLS||[{n:'Standard'}];
-  openSheet(`<div class="stitle">Chat-Einstellungen</div><div class="section">Farbe deiner Blasen</div><div class="own-sw" id="ownS">${(window.OWNC||[]).map((o,i)=>`<button class="${(prefs.bub|0)===i?'on':''}" data-o="${i}"><i style="--c:${ownCss(o)}"></i>${o.n}</button>`).join('')}</div>
+  openSheet(`<div class="stitle">Aussehen und Tippen</div><div class="section">Farbe deiner Blasen</div><div class="own-sw" id="ownS">${(window.OWNC||[]).map((o,i)=>`<button class="${(prefs.bub|0)===i?'on':''}" data-o="${i}"><i style="--c:${ownCss(o)}"></i>${o.n}</button>`).join('')}</div>
    <div class="section">Hintergrund</div><div class="wp" id="wpG">${W.map((w,i)=>`<button class="${(prefs.wall|0)===i?'on':''}" data-w="${i}"><div class="wall" style="background:${window.wallCss?wallCss(i):'none'}"></div><span>${w.n}</span></button>`).join('')}</div>
    <div class="section">Schriftgröße</div><div class="seg in" id="fsS"><div class="lens"></div><button>Klein</button><button>Normal</button><button>Groß</button></div>
    <div class="section">Bedienung</div><div class="group glass">
-    <div class="row"><span class="tx"><b>Enter-Taste sendet</b><span>Sonst macht Enter eine neue Zeile</span></span><span class="tog ${prefs.enter?'on':''}" data-p="enter"></span></div>
-    <div class="row"><span class="tx"><b>Fotos automatisch laden</b><span>Im WLAN immer, sonst nur auf Tippen</span></span><span class="tog ${prefs.auto?'on':''}" data-p="auto"></span></div></div>
+    <div class="row"><span class="tx"><b>Enter-Taste sendet</b><span>Sonst macht Enter eine neue Zeile</span></span><span class="tog ${prefs.enter?'on':''}" data-p="enter"></span></div></div>
    <button class="btn ghost" style="margin-top:16px" id="csDone">Fertig</button>`,()=>{
    document.querySelectorAll('#ownS button').forEach(b=>b.onclick=()=>{prefs.bub=+b.dataset.o;document.querySelectorAll('#ownS button').forEach(x=>x.classList.toggle('on',x===b));window.paintOwn&&paintOwn();window.landPress&&landPress(b.querySelector('i'))});
    document.querySelectorAll('#wpG button').forEach(b=>b.onclick=()=>{prefs.wall=+b.dataset.w;document.querySelectorAll('#wpG button').forEach(x=>x.classList.toggle('on',x===b));if(cur)applyPrefs()});
@@ -1012,15 +1085,16 @@ function PAGES(k){const blockedN=Object.values(U).filter(p=>p.blocked).length;sw
  case 'storage':return [{html:`<div class="stor glass"><div class="sbar"><i style="flex:62;background:#5b8cff"></i><i style="flex:21;background:#34c77b"></i><i style="flex:11;background:#f2b25c"></i><i style="flex:6;background:#a98bf2"></i><i style="flex:76;background:rgba(var(--fg),.08)"></i></div>
      <div class="slg"><span><i style="background:#5b8cff"></i>Fotos 62 MB</span><span><i style="background:#34c77b"></i>Sprache 21 MB</span><span><i style="background:#f2b25c"></i>Dateien 11 MB</span><span><i style="background:#a98bf2"></i>Karten 6 MB</span></div></div>`},
    {h:'Nach Chat',items:C.map(c=>['chatsize',c])},{foot:'Antippen = alles von diesem Chat vom Handy löschen. Nachrichten bleiben auf dem Server und im Chat sichtbar, Fotos laden bei Bedarf neu.'}];
- case 'learn':return [{h:'Karteikarten aus Chats',items:[['choice','cardsTo','Gespeicherte Karten landen in',['Eigener Stapel „Aus Chats“','Im Original-Modul (z. B. Modul 4)','Jedes Mal fragen']]]},
+ case 'learn':return [{h:'Karteikarten aus Chats',items:[['choice','cardsTo','Gespeicherte Karten landen in',['Eigener Stapel „Aus Chats“','Im ursprünglichen Stapel','Jedes Mal fragen']]]},
    {h:'Gemeinsam',items:[['choice','quizFrom','Quiz-Einladungen von',['Alle aus meinen Gruppen','Nur meine Lerngruppen','Niemand']],['tog',null,'Lernzeit in Gruppen zeigen','„Gelernt diese Woche“','learn'],['tog','focusDnd','Beim gemeinsamen Lernen „Lernt gerade“ zeigen','']]}];
  case 'help':return [{items:[['act','contact','Hilfe und Kontakt','2elo.interactive@gmail.com'],['act','dse','Datenschutzerklärung',''],['act','terms','Nutzungsbedingungen und Regeln','']]},{items:[['info','App','Fahrt frei 0.6 · Vorschau'],['info','Von','2Elo Interactive'],['info','Kosten','Kostenlos, ohne Werbung, ohne Tracking']]}];}}
 function getS(k){return k.split('.').reduce((o,x)=>o[x],SET)}
 function setS(k,v){const p=k.split('.');const l=p.pop();p.reduce((o,x)=>o[x],SET)[l]=v}
-function openSet(page,push=true){if(push){if(page==='main')SP=['main'];else SP.push(page)}
-  $('sTitle').textContent=TITLE[page];$('sBack').textContent='‹ '+(SP.length>1?TITLE[SP[SP.length-2]]:'Chats');drawSet(page);$('setScroll').scrollTop=0;if(shown!=='pSet')go('pSet')}
-$('sBack').onclick=()=>{if(SP.length>1){SP.pop();const B=$('sbody');B.animate([{transform:'translateX(-30px)',opacity:.3},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.9,.25,1)'});openSet(SP[SP.length-1],false)}else{renderList(false);go('pList')}};
-$('setBtn').onclick=()=>openSet('main');
+/* setVon='app': aus den Einstellungen der App geöffnet – Zurück führt dorthin, nicht in die Chat-Liste. setY: Scroll-Stelle je Seite */
+const setY={};function openSet(page,push=true){const da=$('sTitle').dataset.p;if(da&&shown==='pSet')setY[da]=$('setScroll').scrollTop;$('sTitle').dataset.p=page;if(push){if(page==='main')SP=['main'];else SP.push(page)}
+  $('sTitle').textContent=TITLE[page];$('sBack').textContent='‹ '+(SP.length>1?TITLE[SP[SP.length-2]]:window.setVon==='app'?'Einstellungen':'Chats');drawSet(page);$('setScroll').scrollTop=push?0:setY[page]||0;if(shown!=='pSet')go('pSet')}
+$('sBack').onclick=()=>{if(SP.length>1){SP.pop();const B=$('sbody');B.animate([{transform:'translateX(-30px)',opacity:.3},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.9,.25,1)'});openSet(SP[SP.length-1],false)}else{const l=()=>{renderList(false);go('pList')};if(window.setVon==='app'&&window.Android&&Android.close){window.setVon='';Android.close();setTimeout(l,500)}else l()}};
+$('setBtn').onclick=()=>{window.setVon='';openSet('main')};
 function drawSet(page){const B=$('sbody');let k=0,h='';
   PAGES(page).forEach(s=>{if(s.html){h+=`<div class="st" style="--i:${k++}">${s.html}</div>`;return}
     if(s.foot){h+=`<div class="hint st" style="--i:${k++};margin:10px 6px">${s.foot}</div>`;return}
@@ -1076,7 +1150,13 @@ function setAct(a,page){const say=t=>toast(t);switch(a){
   default:return say('Kommt mit dem Einbau in die App')}}
 
 /* ---------- Leben in der Vorschau (die anderen antworten) ---------- */
-function showTyping(on){const B=$('cbody');B.querySelector('.typing')?.remove();if(on&&shown==='pChat'&&cur&&typingIn&&typingIn.c===cur.id&&gtab===0){const t=document.createElement('div');t.className='typing';t.innerHTML='<i></i><i></i><i></i>';B.appendChild(t);scrollEnd(true)}}
+/* In der Gruppe mit Bild und Name der Person, zu zweit nur die Punkte; bei einer Aufnahme ein Mikrofon */
+function showTyping(on){const B=$('cbody'),alt=B.querySelector('.typing'),L=on&&shown==='pChat'&&cur&&gtab===0?tipp(cur):[];
+  const art=u=>window.tippArt?tippArt(cur,u):'t',sig=L.map(u=>u+art(u)).join();if(alt&&alt.dataset.s===sig)return;
+  const unten=B.scrollHeight-B.scrollTop-B.clientHeight<160;if(!L.length){alt&&alt.remove();return}
+  const t=alt||document.createElement('div');t.className='typing';t.dataset.s=sig;const auf=L.length===1&&art(L[0])==='a';
+  t.innerHTML=(cur.grp?`<span class="tpa">${L.slice(0,3).map(u=>av(u,28,false)).join('')}</span>`:'')+`<span class="tpc">${cur.grp?`<span class="from" style="color:${L.length>1?'var(--muted)':NCOL[(U[L[0]]?.c||6)%NCOL.length]}">${esc(L.length>2?L.length+' Personen':L.map(u=>U[u]?.fn||'?').join(', '))}</span>`:''}<span class="tpb${auf?' auf':''}">${auf?I.mic:'<i></i><i></i><i></i>'}</span></span>`;
+  if(!alt)B.appendChild(t);if(unten)scrollEnd(true)}
 async function otherTypes(cid,u,ms,m){typingIn={c:cid,u};if(cur&&cur.id===cid){renderHead(u);showTyping(true)}renderListIfShown();await wait(ms);typingIn=null;
   if(cur&&cur.id===cid&&shown==='pChat'){showTyping(false);renderHead()}incoming(cid,{f:u,time:now(),...m})}
 function renderListIfShown(){if(shown==='pList')renderList(false)}
@@ -1100,7 +1180,10 @@ let bT=null;function banner(c,m){const B=$('banner');B.innerHTML=`${cAv(c,40)}<s
 function seg(el,i,cb){const bs=[...el.querySelectorAll('button')],l=el.querySelector('.lens');
   const put=k=>{bs.forEach((b,j)=>b.classList.toggle('on',j===k));const b=bs[k];if(!b)return;l.style.left=b.offsetLeft+'px';l.style.width=b.offsetWidth+'px'};
   requestAnimationFrame(()=>put(i));bs.forEach((b,j)=>b.onclick=()=>{put(j);cb&&cb(j)})}
-let tT=null;function toast(m){$('tt').textContent=m;$('toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('toast').classList.remove('on'),2600)}
+let tT=null;
+/* Kurze Meldung oben unter der Kopfzeile (Kapsel in webapp/kapsel.js): im Chat unter Titel, Umschalter und Angeheftetem, damit nie eine Nachricht verdeckt ist */
+function toast(m,zurueck){const P=$('ph'),B=$('cbody'),im=shown==='pChat'&&!$('sh').classList.contains('on')&&B.offsetWidth;
+  Kapsel.zeig(m,{host:P,oben:im?Math.round(B.getBoundingClientRect().top-P.getBoundingClientRect().top)+8:null,zurueck})}
 $('theme').onclick=()=>{document.body.dataset.theme=document.body.dataset.theme==='dark'?'':'dark'};
 $('asUser').onclick=()=>{adminMode=!adminMode;$('asUser').textContent=adminMode?'Als normaler Nutzer ansehen':'Als Admin ansehen';if(shown==='pAdmin')go('pList');renderList(false);toast(adminMode?'Du siehst die App als Admin':'Du siehst die App wie alle anderen')};
 $('incoming').onclick=()=>{if(!registered){toast('Erst registrieren');return}otherTypes('d1',1,1400,{t:'card',card:cardBy('Signale in Kleinstadt: P1')})};

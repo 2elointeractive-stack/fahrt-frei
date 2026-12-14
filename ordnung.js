@@ -124,14 +124,14 @@ const MinePage = {
     col.append(sec('Lernen', 's16'));
     const decks = Content.decks(), own = decks.filter(d => !DECKS.includes(d)).length, docs = window.OwnDocs ? OwnDocs.list().length : 0;
     const l1 = glassList();
-    l1.append(listRow(leadIcon(ICON.TAB[1]), 'Module &amp; Karten', `${decks.length} Module · ${Content.cards.length} Karten` + (own > 0 ? ` · ${own} ${own === 1 ? 'eigenes' : 'eigene'}` : ''), () => { Cards.openManage(); go(1); }));
+    l1.append(listRow(leadIcon(ICON.TAB[1]), 'Stapel &amp; Karten', `${decks.length} Stapel · ${Content.cards.length} Karten` + (own > 0 ? ` · ${own} ${own === 1 ? 'eigenes' : 'eigene'}` : ''), () => { Cards.openManage(); go(1); }));
     l1.append(listRow(leadIcon(ICO.DOC), 'Meine Unterlagen', window.OwnDocs ? (docs === 0 ? 'Eigene PDFs hinzufügen' : `${docs} ${docs === 1 ? 'PDF' : 'PDFs'} · nur auf diesem Gerät`) : 'Eigene PDFs gibt es nur in der Android-App',
       () => window.OwnDocs ? OwnWeb.open() : toast('Eigene PDFs gibt es nur in der Android-App')));
     col.append(l1);
     /* Mit dir geteilt (aus Chats übernommen) */
     col.append(sec('Mit dir geteilt'));
     const rv = Recv.list();
-    if (!rv.length) col.append(h(`<div class="glass mineempty" style="--r:22px">Noch nichts. Karten, Module und Termine, die dir jemand im Chat schickt und du übernimmst, stehen dann hier.</div>`));
+    if (!rv.length) col.append(h(`<div class="glass mineempty" style="--r:22px">Noch nichts. Karten, Stapel und Termine, die dir jemand im Chat schickt und du übernimmst, stehen dann hier.</div>`));
     else {
       const l2 = glassList();
       rv.slice(0, 10).forEach(r => {
@@ -146,7 +146,7 @@ const MinePage = {
     col.append(sec('Sichern'));
     const l3 = glassList();
     l3.append(listRow(leadIcon(ICO.SAVE), 'Speicherstand', 'Sichern oder aufs neue Gerät holen', () => BackupSheet.open()));
-    if (Content.hasDeletedBuiltin()) l3.append(listRow(leadIcon(ICO.UNDO), 'Mitgelieferte Karten zurückholen', 'Gelöschte Karten und Module wiederherstellen', () => {
+    if (Content.hasDeletedBuiltin()) l3.append(listRow(leadIcon(ICO.UNDO), 'Mitgelieferte Karten zurückholen', 'Gelöschte Karten und Stapel wiederherstellen', () => {
       const n = Content.restoreBuiltin(); render(MINE, false); toast(n > 0 ? `${n} ${n === 1 ? 'Karte' : 'Karten'} zurückgeholt ✓` : 'Alles wieder da ✓'); }));
     col.append(l3);
     stagger(col);

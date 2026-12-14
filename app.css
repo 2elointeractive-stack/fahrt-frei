@@ -9,7 +9,7 @@
   --kick1:#ffc6a3;--kick2:#e7a0ff;--hero-a:#ff9e6e;--hero-b:#b27ae6;
   --fire1:#ff9f5a;--fire2:#ff6b8b;
   --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
-  --ease:cubic-bezier(.2,.9,.25,1);
+  --ease:cubic-bezier(.2,.9,.25,1);--spring:cubic-bezier(.22,1,.36,1);--spring2:cubic-bezier(.22,1,.36,1);--zu:cubic-bezier(.4,0,.2,1);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}/* versteckt bleibt versteckt – auch bei Knöpfen mit display:block */
@@ -59,6 +59,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* Auf den Seiten liegt hinter dem Glas nur der weiche Farbhintergrund (#bg, schon unscharf) – Weichzeichnen ändert dort fast nichts,
    kostete aber bei jedem Seitenwechsel und beim Scrollen die meiste Zeit (gemessen 12.12.2026: ~40 % mehr flüssige Bilder ohne).
    Wie in der Android-App (Frost, Backdrop.kt) und im Chat (chat-live.css). Leiste, Blätter und Hinweise über dem Inhalt behalten es. */
+/* Überblenden beim Neuaufbau derselben Seite (Weich in app.js) */
+.wgeist{position:absolute;left:0;right:0;top:0;overflow:hidden;pointer-events:none;animation:wgeist .19s ease-out forwards}
+@keyframes wgeist{to{opacity:0}}
+.wneu{animation:wneu .3s var(--ease) backwards}
+@keyframes wneu{from{opacity:0}}
 #pages *{-webkit-backdrop-filter:none;backdrop-filter:none}
 
 /* Drücken: Fläche wölbt sich leicht (JS-Feder) */
@@ -185,7 +190,7 @@ html[data-bar=vD] #tabs .bar{height:64px;max-width:410px;border-radius:34px;over
   -webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);
   box-shadow:0 18px 40px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.11),inset 0 1px 0 rgba(255,255,255,.16)}
 html[data-bar=vD] #tabs .tab{color:rgba(235,230,255,.62);gap:2px;font-size:10.5px;font-weight:700;letter-spacing:.01em}
-html[data-bar=vD] #tabs .tab>span:not(.badge){max-height:0;opacity:0;transform:translateY(5px);transition:opacity .25s,transform .45s cubic-bezier(.2,.9,.25,1.2),max-height .3s}
+html[data-bar=vD] #tabs .tab>span:not(.badge){max-height:0;opacity:0;transform:translateY(5px);transition:opacity .25s,transform .45s var(--spring),max-height .3s}
 html[data-bar=vD] #tabs .tab.on{color:#fff}
 html[data-bar=vD] #tabs .tab.on>span:not(.badge){max-height:14px;opacity:1;transform:none}
 html[data-bar=vD] #tabs .tab svg{width:25px;height:25px;stroke-width:2}
@@ -274,17 +279,22 @@ html.blattglas[data-gl="1"]{--sh-a:54%;--sh-b:12px}
 .shh{margin:0 0 14px;font-size:20px}
 .btn.upl{margin-top:10px}   /* Update-Blatt: „Später“ unter „Jetzt aktualisieren“ */
 .sh-q{font-size:18px;font-weight:700;margin:6px 0 14px}
-.confirm{margin-top:6px;padding:14px;border-radius:18px;background:color-mix(in srgb,var(--red) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red) 40%,transparent)}
-.confirm p{margin:4px 0 12px;font-size:13px;color:var(--muted)}
-.dots{display:flex;gap:10px;padding:4px 0;overflow-x:auto}
-.cdot{width:34px;height:34px;border-radius:17px;flex:none}
+/* Nachfrage in der Mitte (Frage in ui.js) – gleiche Maße wie #frg in chat.css und Frage.kt */
+.frg{position:fixed;inset:0;z-index:230;display:grid;place-items:center;padding:24px;background:rgba(10,14,24,.42);opacity:0;pointer-events:none;transition:opacity .22s}
+.frg.on{opacity:1;pointer-events:auto}
+.frg-k{width:100%;max-width:340px;max-height:100%;overflow-y:auto;border-radius:28px;padding:26px 14px 14px;background:linear-gradient(var(--sheet),var(--sheet)),var(--bg);color:var(--text);outline:none;
+  box-shadow:0 24px 60px rgba(0,0,0,.3),inset 0 0 0 1px rgba(var(--fg),.07);transform:translateY(14px) scale(.94);transition:transform .2s ease-in}
+.frg.on .frg-k{transform:none;transition:transform .5s cubic-bezier(.2,1.25,.3,1)}
+.frg-t{display:block;padding:0 12px;font-size:20px;line-height:1.28;letter-spacing:-.01em;overflow-wrap:anywhere}
+.frg p{margin:10px 0 0;padding:0 12px;font-size:15.5px;line-height:1.5;color:var(--muted);white-space:pre-line}
+.frg-a{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;margin-top:22px}
+.frg-a.viele{flex-direction:column;align-items:flex-end;margin-top:16px}
+.frg-a button{flex:none;min-height:48px;padding:0 14px;border-radius:15px;font-size:16px;font-weight:650;color:var(--accent);transition:background .25s,transform .5s cubic-bezier(.2,1.25,.3,1)}
+.frg-a button:active{background:rgba(var(--fg),.08);transform:scale(1.03);transition:background .05s,transform .12s ease-out}
+.frg-a .rot{color:#ff7b80}[data-theme="light"] .frg-a .rot{color:#d6393f}
+.fdots{display:grid;grid-template-columns:repeat(8,minmax(0,46px));row-gap:12px;padding:4px 0}
+.cdot{width:min(34px,calc(100% - 4px));aspect-ratio:1;border-radius:50%}
 .cdot.on{box-shadow:0 0 0 2.5px var(--text) inset}
-#undo{position:fixed;left:50%;bottom:calc(var(--sab) + 110px);z-index:25;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 16px;border-radius:16px;
-  background:var(--sheet);box-shadow:0 10px 30px rgba(0,0,0,.35);transform:translate(-50%,24px);opacity:0;pointer-events:none;transition:opacity .25s,transform .45s var(--ease);font-size:14px}
-#undo.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-#undo button{color:var(--accent);font-weight:700;padding:8px 10px;flex:none}
-#undo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 180px)}
-#undo{width:max-content;max-width:calc(100vw - 32px)}
 
 /* Gedrückt halten wie bei Apple (ui.js holdMenu, 12.12.2026) */
 .hm-s{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,0);transition:background .35s var(--ease),backdrop-filter .35s,-webkit-backdrop-filter .35s}
@@ -293,22 +303,22 @@ html.blattglas[data-gl="1"]{--sh-a:54%;--sh-b:12px}
   box-shadow:0 0 0 rgba(0,0,0,0);transition:scale .45s cubic-bezier(.3,1.35,.45,1),box-shadow .45s var(--ease),translate .45s cubic-bezier(.3,1.25,.45,1)}
 .hm-lift.up{scale:1.03;box-shadow:0 24px 60px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14)}
 .hm-lift.line{border-top:0}
-.hm{position:fixed;z-index:42;width:250px;max-width:calc(100vw - 24px);border-radius:20px;overflow:hidden;
-  background:linear-gradient(180deg,rgba(var(--fg),.08),rgba(var(--fg),.03)),var(--sheet);box-shadow:0 18px 50px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(var(--fg),.08);
-  transform-origin:var(--ox,50%) var(--oy,0%);scale:.2;opacity:0;filter:blur(6px);pointer-events:none;
+/* Gleiche Maße wie .ctx .menu und .pm5 im Chat und HoldMenu.kt */
+.hm{position:fixed;z-index:42;width:258px;max-width:calc(100vw - 24px);padding:8px;border-radius:26px;overflow:hidden;
+  background:linear-gradient(var(--sheet),var(--sheet)),var(--bg);box-shadow:0 24px 60px rgba(0,0,0,.30),inset 0 0 0 1px rgba(var(--fg),.07);
+  transform-origin:var(--ox,50%) var(--oy,0%);scale:.2;opacity:0;pointer-events:none;
   transition:scale .5s cubic-bezier(.3,1.35,.45,1),opacity .22s var(--ease),filter .3s}
 .hm.on{scale:1;opacity:1;filter:none;pointer-events:auto}
-.hm.out{transition:scale .28s var(--ease),opacity .2s,filter .2s}
-.hmi{display:flex;align-items:center;gap:12px;width:100%;padding:11px 16px;text-align:left;font-size:15px;color:var(--text);opacity:0;translate:0 -6px;
+.hm.out{transition:scale .24s var(--zu),opacity .2s var(--zu)}
+.hmi{position:relative;display:flex;align-items:center;gap:15px;width:100%;min-height:48px;padding:6px 14px;border-radius:18px;text-align:left;font-size:16px;color:var(--text);opacity:0;translate:0 -6px;
   transition:opacity .25s var(--d,0ms),translate .4s cubic-bezier(.3,1.35,.45,1) var(--d,0ms),background .15s}
 .hm.on .hmi{opacity:1;translate:0 0}
-.hmi+.hmi{box-shadow:inset 0 .5px 0 rgba(var(--fg),.12)}
-.hmi.sep{box-shadow:inset 0 6px 0 rgba(0,0,0,.14)!important;padding-top:17px}
+.hmi.sep{margin-top:13px}.hmi.sep::before{content:"";position:absolute;left:14px;right:14px;top:-7px;height:1px;background:rgba(var(--fg),.1)}
 .hmi.hot,.hmi:active,.hmi:focus-visible{background:rgba(var(--fg),.1);outline:0}
-.hmi b{flex:1;font-weight:600}
-.hic{width:30px;height:30px;border-radius:9px;flex:none;display:grid;place-items:center;color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
-.hic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.hmi.red{color:var(--red)}.hmi.red .hic{color:var(--red);background:color-mix(in srgb,var(--red) 16%,transparent)}
+.hmi b{flex:1;font-weight:500}
+.hic{width:22px;height:22px;flex:none;display:grid;place-items:center;opacity:.72}
+.hic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hmi.red{color:#ff7b80}.hmi.red .hic{opacity:1}[data-theme="light"] .hmi.red{color:#d6393f}
 
 /* ---------- Karteikarten (cards.js) ---------- */
 .cnt{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 10px 4px}
@@ -573,10 +583,6 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 .zbar{padding:12px 18px calc(18px + var(--sab));background:rgba(8,12,22,.9)}
 .zbar b{display:block;font-size:14px;font-weight:600}.zbar span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 
-#toast{position:fixed;left:50%;bottom:calc(var(--sab) + 110px);transform:translate(-50%,20px);opacity:0;z-index:220;pointer-events:none;
-  background:var(--sheet);color:var(--text);padding:10px 16px;border-radius:14px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3);
-  transition:opacity .25s,transform .4s var(--ease);max-width:86vw;text-align:center}
-#toast.on{opacity:1;transform:translate(-50%,0)}
 
 @media not all /* Animationen immer an wie Android (10.12.2026) */{*{animation:none!important;transition:none!important}.in{opacity:1;transform:none}}
 
@@ -687,7 +693,7 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 #helpdock .fig{display:block;pointer-events:none}
 #helpdock .hdot{position:absolute;top:-3px;right:-3px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg);transform:scale(0);transition:transform .22s cubic-bezier(.4,0,1,1)}
 #helpdock.ctx .hdot{transform:scale(1);transition:transform .48s cubic-bezier(.34,2,.64,1)}
-#helpchip{position:fixed;z-index:40;padding:6px 10px;font-size:12px;font-weight:650;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none}
+#helpchip{position:fixed;z-index:40;padding:6px 10px;font-size:12px;font-weight:650;max-width:270px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none}
 .hwbox{position:fixed;inset:0;z-index:55}
 .hwscrim{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0}
 [data-theme=light] .hwscrim{background:rgba(0,0,0,.22)}
@@ -844,7 +850,7 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 .g4st .t b{font-size:13px;color:var(--accent);font-weight:700}
 .g4st input{-webkit-appearance:none;appearance:none;width:100%;height:30px;margin:6px 0 0;background:none;cursor:pointer;touch-action:pan-y}
 .g4st input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--p),rgba(var(--fg),.14) var(--p))}
-.g4st input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3),inset 0 0 0 .5px rgba(0,0,0,.08);transition:scale .3s cubic-bezier(.2,.9,.25,1.35)}
+.g4st input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3),inset 0 0 0 .5px rgba(0,0,0,.08);transition:scale .3s var(--spring2)}
 .g4st input:active::-webkit-slider-thumb{scale:1.18}
 .g4st .lb{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint);margin-top:2px}
 .g4st .lb span{cursor:pointer}.g4st .lb span.on{color:var(--text);font-weight:600}
@@ -898,3 +904,22 @@ em.hit{font-style:normal;font-weight:700;color:var(--text);background:color-mix(
 .cbanner.glass{background:var(--sheet);box-shadow:0 12px 34px rgba(0,0,0,.32),inset 0 0 0 1px rgba(255,255,255,.12)}
 .cbanner b{font-size:14.5px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cbanner span{font-size:13.5px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- Seite „Einstellungen“ (einstellungen.js, Android: Einstellungen.kt) ---------- */
+.lirow .tilei{width:38px;height:38px;border-radius:12px;margin:0}
+.setl{margin-top:14px}
+.mt10{margin-top:10px}
+.swg{padding:2px 14px}
+.setme{display:flex;align-items:center;gap:14px;padding:14px 16px 14px 14px}
+.setav{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;color:var(--on-accent);background:linear-gradient(180deg,var(--acc-top),var(--acc-bot))}
+.setav svg{width:26px;height:26px;stroke:currentColor}
+.setme .tx{flex:1;min-width:0}.setme .tx>span{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.setme .fld{background:none;box-shadow:none;border:0;border-radius:0;padding:2px 0;min-height:0;height:30px;font-size:18px;font-weight:650}
+.setme .fld:focus{box-shadow:inset 0 -2px 0 var(--accent)}
+.lrow+.lrow{position:relative}
+.lrow+.lrow::before{content:"";position:absolute;left:62px;right:14px;top:0;height:1px;background:rgba(var(--fg),.08)}
+/* Lange Woerter (Reisegeschwindigkeiten/Personenverkehr) umbrechen statt am Rand abschneiden */
+body{overflow-wrap:break-word}
+/* Federn (14.12.2026): echte gedämpfte Schwingung, fein abgetastet – läuft ohne Knick aus. --spring = Standard (gleitet aus, ohne zurückzufallen),
+   --spring2 = etwas lebhafter für kleine Symbole. Keine Kurven mit Endwert über 1 (cubic-bezier(…,1.3)): die bremsen nicht, sondern stoppen hart. */
+@supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,0.0107,0.0388,0.0794,0.1284,0.1828,0.2401,0.2984,0.3562,0.4125,0.4666,0.5178,0.5659,0.6107,0.6521,0.6901,0.7248,0.7564,0.7849,0.8106,0.8337,0.8543,0.8727,0.889,0.9034,0.9162,0.9274,0.9373,0.946,0.9536,0.9602,0.9659,0.9709,0.9752,0.9789,0.9822,0.9849,0.9873,0.9893,0.9911,0.9926,0.9938,0.9949,0.9958,0.9965,0.9972,0.9977,0.9982,0.9985,0.9988,0.9991,0.9993,1,1,1,1,1,1,1,1,1);--spring2:linear(0,0.0112,0.0412,0.0848,0.1381,0.1976,0.2606,0.325,0.389,0.4513,0.511,0.5675,0.6202,0.6689,0.7134,0.7538,0.7902,0.8226,0.8514,0.8767,0.8988,0.918,0.9345,0.9486,0.9605,0.9706,0.9789,0.9858,0.9914,0.9958,0.9994,1.0021,1.0041,1.0056,1.0066,1.0073,1.0076,1.0077,1.0076,1.0074,1.0071,1.0066,1.0062,1.0057,1.0052,1.0047,1.0042,1.0038,1.0033,1.0029,1.0025,1.0022,1,1,1,1,1,1,1,1,1)}}

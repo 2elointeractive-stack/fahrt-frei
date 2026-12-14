@@ -1,0 +1,4 @@
+Texterkennung des Scanners
+
+PP-OCRv5 (det.onnx, rec.onnx, zeichen.json): PaddleOCR, Copyright PaddlePaddle Authors, Apache License 2.0, https://github.com/PaddlePaddle/PaddleOCR
+onnxruntime-web (ort.wasm.min.js, ort-wasm-simd-threaded.*): Copyright Microsoft Corporation, MIT License, https://github.com/microsoft/onnxruntime

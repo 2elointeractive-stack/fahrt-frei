@@ -29,6 +29,11 @@ window.mediaUrl=signed;
 function wantSrc(m){if(!m.path||m.src)return;const s=SIGN[m.path];if(s&&s.exp>Date.now()){m.src=s.u;return}
   signed(m.path).then(u=>{m.src=u;if(cur&&cur.msgs.includes(m)&&shown==='pChat'&&gtab===0)refresh(m)}).catch(()=>{})}
 
+/* Die Adressen des Speichers gelten 6 Stunden. Bleibt die App länger offen, lädt ein Bild sonst nicht mehr: einmal neu holen. */
+document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||!/\/object\/sign\//.test(im.src))return;
+  const p=Object.keys(SIGN).find(p=>im.src===SIGN[p].u)||decodeURIComponent(im.src.split('/object/sign/'+BUCKET+'/')[1]||'').split('?')[0];if(!p||im._neu>1)return;im._neu=(im._neu||0)+1;delete SIGN[p];
+  signed(p).then(u=>{im.src=u;C.forEach(c=>c.msgs.forEach(m=>{if(m.path===p&&m.t==='photo')m.src=u}))}).catch(()=>{})},true);
+
 /* ---------- Mitmachen (Stimmen, Zusagen, Punkte, Lernzeit) ---------- */
 const AX={};   // message_id → [{u,k,v}]
 async function loadActs(ids,replace){ids=ids.filter(i=>!isTmp(i));const changed=new Set();
@@ -54,7 +59,7 @@ const act=(m,k,v)=>{if(isTmp(m.id)){toast('Kurz warten, bis die Nachricht gesend
 
 /* ---------- Nachrichten vom Server lesen ---------- */
 const _toMsg=toMsg;toMsg=function(r){const m=_toMsg(r),d=r.data||{};
-  if(r.kind==='photo'&&r.file_path){m.t='photo';m.path=r.file_path;m.text=r.body||'';wantSrc(m)}
+  if(r.kind==='photo'&&r.file_path){m.t='photo';m.path=r.file_path;m.text=r.body||'';m.w=+d.w||0;m.h=+d.h||0;wantSrc(m)}
   else if(r.kind==='file'&&r.file_path){m.t='file';m.path=r.file_path;m.text=r.file_name||r.body||'Datei';m.size=r.file_size?fmtSize(r.file_size):''}
   else if(r.kind==='voice'&&r.file_path){m.t='voice';m.path=r.file_path;m.dur=Math.max(1,+d.dur||1);m.wave=Array.isArray(d.wave)&&d.wave.length?d.wave.map(Number):Array(34).fill(.4);m.text=''}
   else if(r.kind==='poll'&&d.q&&Array.isArray(d.opts)){m.t='poll';m.poll={q:d.q,multi:!!d.multi,opts:d.opts.map(t=>({t:String(t),v:[]}))}}
@@ -105,15 +110,8 @@ const _sendRow=sendRow;sendRow=async function(c,m){
   catch(e){m.failed=true;m.offline=!!e.offline;toast(e.offline?'Nicht gesendet – keine Verbindung. Wird nachgeholt.':'Nicht gesendet: '+e.message)}};
 
 /* Fotos: verkleinern, gleich zeigen, dann hochladen */
-function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),img=new Image();
-  img.onload=()=>{const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
-    const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);URL.revokeObjectURL(u);
-    cv.toBlob(b=>b?res({blob:b,w,h,src:cv.toDataURL('image/jpeg',.6)}):rej(new Error('Foto ging nicht')),'image/jpeg',.8)};
-  img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Das ist kein Foto'))};img.src=u})}
 function pick(accept,cam){return new Promise(r=>{const i=document.createElement('input');i.type='file';i.accept=accept;if(cam)i.capture='environment';i.style.display='none';
   document.body.appendChild(i);i.onchange=()=>{r(i.files&&i.files[0]);i.remove()};i.click()})}
-pickPhoto=async function(cam){closeSheet();const f=await pick('image/*',cam);if(!f)return;
-  try{const s=await shrink(f);sendMine({t:'photo',src:s.src,blob:s.blob,w:s.w,h:s.h,text:''})}catch(e){toast(e.message)}};
 async function pickFile(){closeSheet();const f=await pick('application/pdf,.pdf');if(!f)return;
   if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast('Bitte eine PDF-Datei wählen');return}
   if(f.size>maxMB()*1048576){toast('Zu groß – höchstens '+maxMB()+' MB');return}
@@ -160,21 +158,44 @@ window.recHook={
     st.stream&&st.stream.getTracks().forEach(t=>t.stop());st.ac&&st.ac.close().catch(()=>{})}};
 
 /* Abspielen: echte Tonspur (eigene noch nicht hochgeladene direkt aus dem Speicher des Geräts) */
-let AU=null;
-const _wv=wireVoice;wireVoice=function(w,m){if(!m.path&&!(m.blob&&!m.blob.then))return _wv(w,m);
-  const pb=w.querySelector('.play'),bars=[...w.querySelectorAll('.wv i')],vt=w.querySelector('.vt'),sp=w.querySelector('.spd');
-  const draw=p=>{const k=Math.floor(p*bars.length);bars.forEach((b,i)=>b.classList.toggle('on',i<k));vt.textContent=fmtDur(p>0?m.dur*(1-p):m.dur)};
-  if(AU&&AU.m===m){AU.draw=draw;pb.innerHTML=I.pause}
-  sp.textContent=(m.spd||1)+'×';
-  sp.onclick=e=>{e.stopPropagation();m.spd=m.spd===1.5?2:m.spd===2?1:1.5;sp.textContent=m.spd+'×';if(AU&&AU.m===m)AU.a.playbackRate=m.spd};
-  const stop=()=>{if(!AU)return;const o=AU;AU=null;o.a.pause();o.draw(0);const el=$('cbody').querySelector(`.m[data-id="${o.m.id}"] .play`);if(el)el.innerHTML=I.play};
-  pb.onclick=async e=>{e.stopPropagation();if(AU&&AU.m===m){stop();return}stop();if(typeof stopVoice==='function')stopVoice();
-    const a=new Audio();AU={m,a,draw};pb.innerHTML=I.pause;
-    try{a.src=m.path?await signed(m.path):URL.createObjectURL(m.blob)}catch(er){toast('Abspielen ging nicht');stop();return}
-    a.playbackRate=m.spd||1;a.ontimeupdate=()=>{if(AU&&AU.a===a)AU.draw(Math.min(1,a.currentTime/(isFinite(a.duration)&&a.duration?a.duration:m.dur)))};
-    a.onended=stop;a.onerror=()=>{toast('Abspielen ging nicht');stop()};a.play().catch(()=>{toast('Abspielen ging nicht');stop()})};
-  w.querySelector('.wv').onclick=e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect(),p=(e.clientX-r.left)/r.width;
-    if(!(AU&&AU.m===m)){pb.click();return}const d=isFinite(AU.a.duration)&&AU.a.duration?AU.a.duration:m.dur;AU.a.currentTime=Math.max(0,Math.min(.99,p))*d}};
+/* 14.12.2026: läuft im Bildtakt statt in 34 Stufen, Punkt zum Ziehen, Pause merkt sich die Stelle, die nächste Aufnahme kommt von
+   selbst, Tempo gilt für alle, blauer Punkt = noch nicht gehört. Bewegt werden nur clip-path und transform, nichts wird neu aufgebaut. */
+let AU=null,TEMPO=+localStorage.getItem('ff_tempo')||1;
+const GEH=(()=>{let o;try{o=JSON.parse(localStorage.getItem('ff_gehoert'))}catch(e){}if(!o){o={ab:Date.now(),ids:[]};localStorage.setItem('ff_gehoert',JSON.stringify(o))}return o})();
+const ungehoert=m=>m.f!==0&&!isTmp(m.id)&&Date.parse(m.at)>GEH.ab&&!GEH.ids.includes(m.id);
+const gehoert=m=>{if(!ungehoert(m))return;GEH.ids.push(m.id);GEH.ids=GEH.ids.slice(-400);try{localStorage.setItem('ff_gehoert',JSON.stringify(GEH))}catch(e){}};
+const vw=m=>{const e=$('cbody').querySelector('.m[data-id="'+m.id+'"]');return e&&e._vo};
+const laenge=a=>isFinite(a.duration)&&a.duration?a.duration:0;
+function vPause(){const o=AU;if(!o)return;AU=null;cancelAnimationFrame(o.raf);clearTimeout(o.lt);o.a.pause();const v=vw(o.m);v&&v.stand(false)}
+window.stimmePause=vPause;
+function vLauf(){const o=AU;if(!o)return;const d=laenge(o.a)||o.m.dur;o.m.pos=Math.min(1,o.a.currentTime/d);const v=vw(o.m);v&&v.mal(o.m.pos);o.raf=requestAnimationFrame(vLauf)}
+async function vSpiel(m){vPause();if(typeof stopVoice==='function')stopVoice();const a=new Audio(),o=AU={m,a};a.preservesPitch=true;const v0=vw(m);v0&&v0.stand(true);
+  o.lt=setTimeout(()=>{const v=vw(m);if(AU===o&&a.readyState<3&&v)v.laedt(true)},200);const geht=()=>{const v=vw(m);v&&v.laedt(false)};
+  const aus=t=>{if(AU!==o)return;vPause();geht();if(t)toast(t)};
+  try{a.src=m.path?await signed(m.path):URL.createObjectURL(m.blob)}catch(e){aus('Abspielen ging nicht');return}
+  if(AU!==o)return;a.playbackRate=a.defaultPlaybackRate=TEMPO;const ab=m.pos&&m.pos<.98?m.pos:0;if(ab)a.addEventListener('loadedmetadata',()=>{a.currentTime=ab*(laenge(a)||m.dur)},{once:true});
+  a.onplaying=()=>{geht();if(AU===o){cancelAnimationFrame(o.raf);vLauf()}};a.onerror=()=>aus('Abspielen ging nicht');
+  a.onended=()=>{if(AU!==o)return;m.pos=0;vPause();const v=vw(m);v&&v.mal(0);const c=cur,i=c?c.msgs.indexOf(m):-1,n=i>=0&&c.msgs[i+1];if(n&&n.t==='voice'&&n.f!==0&&!n.del&&m.f!==0&&ungehoert(n))setTimeout(()=>{if(!AU&&cur===c&&shown==='pChat')vSpiel(n)},350)};
+  a.play().then(()=>{gehoert(m);const w=vw(m);w&&w.neu(false)}).catch(()=>aus('Abspielen ging nicht'))}
+wireVoice=function(w,m){const pb=w.querySelector('.play'),wv=w.querySelector('.wv'),vt=w.querySelector('.vt'),sp=w.querySelector('.spd');
+  wv.insertAdjacentHTML('beforeend','<span class="wvf">'+wv.innerHTML+'</span><b class="wvk"></b>');const f=wv.querySelector('.wvf'),kn=wv.querySelector('.wvk');let br=0,sek=-1;
+  const v=w._vo={mal(p){if(!br)br=wv.offsetWidth;f.style.clipPath='inset(0 '+(100-p*100).toFixed(2)+'% 0 0)';kn.style.transform='translate('+(p*br).toFixed(1)+'px,-50%)';
+      const s=Math.round(p>0?m.dur*p:m.dur);if(s!==sek){sek=s;vt.textContent=fmtDur(s)}},
+    stand(an){pb.innerHTML=an?I.pause:I.play;pb.setAttribute('aria-label',an?'Pause':'Abspielen');wv.classList.toggle('an',an||!!m.pos);const g=pb.firstElementChild;g&&g.animate&&g.animate([{transform:'scale(.5)',opacity:.3},{transform:'scale(1.12)',opacity:1,offset:.6},{transform:'none'}],{duration:260,easing:'ease-out'})},
+    laedt(j){pb.classList.toggle('laedt',j)},neu(j){w.querySelector('.bub.voice').classList.toggle('neu',j)}};
+  if(AU&&AU.m===m){pb.innerHTML=I.pause;wv.classList.add('an')}else if(m.pos)wv.classList.add('an');
+  if(m.pos)requestAnimationFrame(()=>v.mal(m.pos));v.neu(ungehoert(m));
+  const tempo=()=>{sp.textContent=String(TEMPO).replace('.',',')+'×'};tempo();
+  sp.onclick=e=>{e.stopPropagation();TEMPO=TEMPO===1.5?2:TEMPO===2?1:1.5;try{localStorage.setItem('ff_tempo',TEMPO)}catch(x){}if(AU)AU.a.playbackRate=TEMPO;$('cbody').querySelectorAll('.spd').forEach(x=>x.textContent=String(TEMPO).replace('.',',')+'×')};
+  pb.onclick=e=>{e.stopPropagation();if(!m.path&&!(m.blob&&!m.blob.then))return toast('Wird noch vorbereitet …');AU&&AU.m===m?vPause():vSpiel(m)};
+  // Ziehen oder Antippen setzt die Stelle; beim Ziehen läuft der Ton erst nach dem Loslassen weiter
+  let zieht=false;const setz=e=>{const r=wv.getBoundingClientRect();br=r.width;m.pos=Math.max(0,Math.min(.99,(e.clientX-r.left)/r.width));v.mal(m.pos)};
+  wv.addEventListener('pointerdown',e=>{e.stopPropagation();zieht=true;try{wv.setPointerCapture(e.pointerId)}catch(x){}if(AU&&AU.m===m)cancelAnimationFrame(AU.raf);wv.classList.add('an','zieh');setz(e)});
+  wv.addEventListener('pointermove',e=>{if(zieht){e.stopPropagation();setz(e)}});
+  ['pointerup','pointercancel'].forEach(t=>wv.addEventListener(t,e=>{if(!zieht)return;e.stopPropagation();zieht=false;wv.classList.remove('zieh');if(AU&&AU.m===m){AU.a.currentTime=m.pos*(laenge(AU.a)||m.dur);cancelAnimationFrame(AU.raf);vLauf()}}))};
+// Gespräch verlassen oder selbst aufnehmen: Wiedergabe hält an, die Stelle bleibt
+const _goV=go;go=function(p,...a){if(p!=='pChat')vPause();return _goV(p,...a)};
+{const s=recHook.start;recHook.start=function(r){vPause();return s.call(this,r)}}
 
 /* ---------- Knöpfe in Nachrichten mit dem Server verbinden ---------- */
 const _vote=vote;vote=function(m,i){_vote(m,i);const mine=m.poll.opts.map((o,k)=>o.v.includes(0)?k:-1).filter(k=>k>=0);act(m,'vote',mine.length?mine:null)};

@@ -83,7 +83,7 @@ async function dropAvatar(){const old=myRow&&myRow.avatar_path;if(!old)return;
     toast('Profilbild entfernt')}catch(e){toast('Entfernen ging nicht')}}
 let myRow=null;
 function putProfile(p){const i=ux(p.id);const o=U[i]||(U[i]={});delete o.ghost;  // echtes Profil da: kein Platzhalter mehr (sonst bleibt ein angenommener Kontakt unsichtbar)
-  Object.assign(o,{fn:p.first_name||(i===0?'':'?'),ln:p.last_name||'',c:hashC(p.id)%10,st:p.status||'av',on:i===0||PRES.has(p.id),msg:p.status_msg||'',admin:!!p.is_admin,teacher:!!p.teacher,
+  Object.assign(o,{fn:p.first_name||(i===0?'':'?'),ln:p.last_name||'',c:hashC(p.id)%10,st:p.status||'av',on:i===0||istDa(p.id,o),msg:p.status_msg||'',admin:!!p.is_admin,teacher:!!p.teacher,
     pend:!p.approved||undefined,ban:p.banned_until&&new Date(p.banned_until)>new Date()?'gesperrt':undefined,
     show:p.show_online!==false,receipts:p.read_receipts!==false,learn:p.show_learn!==false,blocked:BLK.has(p.id)||undefined});
   if('avatar_path' in p)o.img=avUrl(p.avatar_path);
@@ -96,12 +96,16 @@ function dayLabel(iso){const d=new Date(iso),t=new Date();const n=Math.round((ne
   return d.toLocaleDateString('de-DE',n>300?{day:'2-digit',month:'2-digit',year:'numeric'}:{day:'2-digit',month:'2-digit'})}
 
 /* ---------- Daten vom Server ---------- */
-const MSEL='id,chat_id,sender,kind,body,card,data,file_path,file_name,file_size,reply_to,forwarded,edited_at,deleted,created_at';
+let MSEL='id,chat_id,sender,kind,body,card,data,file_path,file_name,file_size,reply_to,forwarded,edited_at,deleted,created_at';
 // „*“: neue Spalten (Teil 13: Gruppenbild, Gruppeneinstellungen) kommen mit, sobald der Server sie hat – vorher kein Fehler
 const CSEL='*,chat_members(user_id,role,last_read_at,muted,extra,joined_at)';
 let RAW={},RX={},PEND={},BLK=new Set(),lastId=0,lastFull=0,visible=!APP,polling=false,pollT=null,tmpId=1e12;
 let LOC=LS.get('loc',{chats:{},hidden:[]});const saveLoc=()=>LS.set('loc',LOC);
 const isTmp=id=>id>=1e12;
+/* Selbstlöschende Nachrichten (Teil 17): die Spalte expires_at erst abfragen, wenn der Server sie hat (erkennbar an chats.ttl_secs) */
+let ablaufNeu=false;const ablauf17=rows=>{if(!MSEL.includes('expires_at')&&rows.some(r=>'ttl_secs' in r)){MSEL+=',expires_at';ablaufNeu=true}};
+const vorbei=r=>!!(r&&r.expires_at&&Date.parse(r.expires_at)<=Date.now());
+const TTL={86400:'24 Stunden',604800:'7 Tagen',7776000:'90 Tagen'};
 
 /* Systemzeilen in Gruppen (server/supabase-chat-teil5-gruppen.sql): created · joined · left · added:<ids> · removed:<id> · admin:<id> · renamed */
 function sysText(r){const du=r.sender===S.uid,who=du?'Du':((U[ux(r.sender)]||{}).fn||'Jemand'),hat=du?' hast ':' hat ';
@@ -121,9 +125,10 @@ function sysText(r){const du=r.sender===S.uid,who=du?'Du':((U[ux(r.sender)]||{})
     return k==='role+'?who+hat+nm(id)+' die Rolle „'+RL+'“ gegeben':who+hat+nm(id)+' die Rolle „'+RL+'“ genommen'}
   if(k==='pin')return who+hat+'eine Nachricht angeheftet';
   if(k==='unpin')return who+hat+'die angeheftete Nachricht gelöst';
+  if(k==='ttl')return +v?who+hat+'eingestellt: Neue Nachrichten verschwinden nach '+(TTL[v]||'einiger Zeit'):who+hat+'selbstlöschende Nachrichten ausgeschaltet';
   return b}
 function toMsg(r){const m={id:r.id,f:r.sender?ux(r.sender):-1,t:'text',text:r.body||'',time:hm(r.created_at),at:r.created_at};
-  if(r.reply_to)m.reply=r.reply_to;if(r.forwarded)m.fwd=true;if(r.edited_at)m.edited=true;
+  if(r.reply_to)m.reply=r.reply_to;if(r.forwarded)m.fwd=true;if(r.edited_at)m.edited=true;if(r.expires_at)m.exp=Date.parse(r.expires_at);
   if(r.kind==='sys'&&String(r.body||'').startsWith('ann:')){m.t='ann';m.text=String(r.body).slice(4)}
   else if(r.kind==='sys'){m.t='sys';m.text=sysText(r)}
   else if(r.kind==='card'&&r.card&&r.card.q){m.t='card';m.card=addMC(r.card,r.id+':0')}
@@ -159,6 +164,7 @@ function putChat(r){let c=chatOf(r.id);if(!c){c={id:r.id,msgs:[],unread:0};C.pus
   // Rollen (Teil 6): ks1, ks2, material, pate, clown · „Neu dabei“ aus dem Beitrittsdatum
   c.roles={};c.joinedAt={};mem.forEach(x=>{const i=ux(x.user_id);c.roles[i]=x.extra||[];c.joinedAt[i]=x.joined_at?Date.parse(x.joined_at):0});
   if(!c.grp)c.with=c.mem.find(u=>u!==0);
+  c.ttl=r.ttl_secs||0;c.srv17='ttl_secs' in r;
   c.pin=r.pinned_message||null;c.muted=!!(mine&&mine.muted);
   // Teil 13: Gruppenbild + Gruppeneinstellungen (fehlen die Spalten, gilt der alte Stand: nur Admins ändern die Info)
   c.picPath=r.avatar_path||null;c.pic=avUrl(r.avatar_path);c.srv13=('only_admins_info' in r);
@@ -166,7 +172,7 @@ function putChat(r){let c=chatOf(r.id);if(!c){c={id:r.id,msgs:[],unread:0};C.pus
   const sr=mine&&mine.last_read_at;if(!c.myRead||(sr&&Date.parse(sr)>Date.parse(c.myRead)))c.myRead=sr||c.myRead||null;
   c.others=mem.filter(x=>x.user_id!==S.uid).map(x=>({u:ux(x.user_id),t:x.last_read_at?Date.parse(x.last_read_at):0}));
   const lp=LOC.chats[c.id]||{};c.pinned=!!lp.pinned;c.archived=!!lp.archived;return c}
-function syncChats(rows){const ids=new Set(rows.map(r=>r.id));C=C.filter(c=>ids.has(c.id));rows.forEach(putChat);
+function syncChats(rows){ablauf17(rows);const ids=new Set(rows.map(r=>r.id));C=C.filter(c=>ids.has(c.id));rows.forEach(putChat);
   if(cur&&!ids.has(cur.id)){cur=null;if(shown==='pChat'){renderList(false);go('pList')}}}
 async function loadReacts(ids,replace){ids=ids.filter(i=>!isTmp(i));
   for(let k=0;k<ids.length;k+=150){const part=ids.slice(k,k+150);
@@ -179,18 +185,22 @@ async function loadAll(){
   /* Nur die neuesten 600 kommen neu – ältere, schon geladene Nachrichten behalten (sonst standen sie nach 5 min als „gelöscht“ da, 10.12.2026) */
   const minId=ms.length>=600?Math.min(...ms.map(r=>r.id)):0,OLD=RAW;RAW={};
   if(minId)for(const k in OLD)for(const [id,r] of OLD[k])if(id<minId)(RAW[k]=RAW[k]||new Map()).set(id,r);
-  syncChats(ch);ms.forEach(r=>{(RAW[r.chat_id]=RAW[r.chat_id]||new Map()).set(r.id,r);lastId=Math.max(lastId,r.id)});
+  syncChats(ch);if(ablaufNeu){ablaufNeu=false;return loadAll()}   // Nachrichten noch einmal, jetzt mit Ablaufzeit
+  ms.forEach(r=>{(RAW[r.chat_id]=RAW[r.chat_id]||new Map()).set(r.id,r);lastId=Math.max(lastId,r.id)});
   await loadReacts(ms.map(r=>r.id),true);lastFull=Date.now();await loadState();seenNow()}
 
 /* Nachrichtenliste eines Chats aus den Server-Zeilen bauen (mit Tages-Trennern, Reaktionen, Haken) */
 function buildList(c){const hid=new Set(LOC.hidden),clr=(LOC.chats[c.id]||{}).clr||0;
-  const rows=[...(RAW[c.id]||new Map()).values()].filter(r=>!hid.has(r.id)&&r.id>clr).sort((a,b)=>a.id-b.id);
+  const rows=[...(RAW[c.id]||new Map()).values()].filter(r=>!hid.has(r.id)&&r.id>clr&&!vorbei(r)).sort((a,b)=>a.id-b.id);
   const L=[];let last='';
   for(const r of rows){const d=dayLabel(r.created_at);if(d!==last){L.push({d});last=d}const m=toMsg(r);if(RX[r.id])m.react=RX[r.id];L.push(m)}
   for(const m of PEND[c.id]||[])L.push(m);
   const others=(c.others||[]).filter(o=>U[o.u]&&U[o.u].receipts!==false);
   for(const m of L)if(m.f===0&&m.id&&!isTmp(m.id)){const t=Date.parse(m.at);m.r=me.receipts!==false&&others.length&&others.length===(c.others||[]).length&&others.every(o=>o.t>=t)?2:1}
   return L}
+/* Von Hand als ungelesen markiert: bleibt bis zum Oeffnen, auch nach dem Abgleich und einem Neustart */
+const hand=c=>!!(LOC.chats[c.id]||{}).un;
+function alsUngelesen(c){LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{un:1});saveLoc();c.unread=1}
 function countUnread(c){const t=c.myRead?Date.parse(c.myRead):0;return c.msgs.filter(m=>m.id&&m.f!==0&&m.t!=='sys'&&!isTmp(m.id)&&Date.parse(m.at)>t).length}
 const sig=m=>[m.text,m.edited?1:0,m.r,JSON.stringify(m.react||{}),m.del?1:0].join('|');
 function openNow(c){return c===cur&&shown==='pChat'&&gtab===0&&visible}
@@ -200,20 +210,28 @@ function applyChat(c,first){
     const old=new Map(c.msgs.filter(m=>m.id).map(m=>[m.id,m]));const nids=new Set(nl.filter(m=>m.id).map(m=>m.id));const add=[];let full=false;
     for(const m of nl){if(!m.id)continue;const o=old.get(m.id);
       if(o){if(!o.del&&sig(o)!==sig(m)){Object.assign(o,m);refresh(o)}}else add.push(m)}
-    for(const [id,o] of old)if(!nids.has(id)&&!isTmp(id)&&!o.del){if(LOC.hidden.includes(id))full=true;else{o.del=true;delete o.react;refresh(o)}}
+    for(const [id,o] of old)if(!nids.has(id)&&!isTmp(id)&&!o.del){if(LOC.hidden.includes(id)||(o.exp&&o.exp<=Date.now()+60000))full=true;else{   /* abgelaufen: verschwindet ganz, kein „gelöscht“ */o.del=true;delete o.react;refresh(o)}}
+    // Gespräch steht offen, die App ist aber nicht zu sehen (Handy gesperrt, anderer Reiter): bleibt ungelesen und wird gemeldet (14.12.2026)
+    const neuDa=()=>{const f=add.filter(m=>m.f!==0&&m.t!=='sys');if(visible){if(f.length)markRead(c);c.unread=0}else{c.unread=countUnread(c);if(f.length&&!c.muted)melde(c,f[f.length-1])}};
     const lastDay=(c.msgs.slice().reverse().find(m=>m.d)||{}).d;
     if(add.some(m=>dayLabel(m.at)!==lastDay))full=true;
-    if(full){c.msgs=nl;renderChat(false);scrollEnd(false);return}
+    if(add.length>4)full=true;   // viele auf einmal (App war länger zu): in einem Rutsch statt einzeln (14.12.2026)
+    if(full){const B=$('cbody'),unten=B.scrollHeight-B.scrollTop-B.clientHeight<200,y=B.scrollTop;c.msgs=nl;renderChat(false);
+      if(unten)scrollEnd(false);else{B.scrollTop=y;const n=add.filter(m=>m.f!==0).length;if(n){downN+=n;$('downN').textContent=downN;$('down').classList.add('on')}}
+      neuDa();return}
     add.forEach(m=>push(m,c));
-    if(add.some(m=>m.f!==0)&&visible)markRead(c);
-    c.unread=0;return}
+    neuDa();return}
   const before=new Set(c.msgs.filter(m=>m.id).map(m=>m.id));
   const fresh=nl.filter(m=>m.id&&!before.has(m.id)&&m.f!==0&&m.t!=='sys');
-  c.msgs=nl;c.unread=openNow(c)?0:countUnread(c);
+  c.msgs=nl;c.unread=openNow(c)?0:countUnread(c)||(hand(c)?1:0);
   // Erste Nachricht in einem offenen, noch leeren Chat: ganz aufbauen (sonst bliebe er leer)
   if(!first&&c===cur&&shown==='pChat'&&gtab===0&&!before.size&&nl.some(m=>m.id)){renderChat(false);scrollEnd(false);if(fresh.length&&visible)markRead(c)}
   if(!first&&fresh.length&&!c.muted&&!openNow(c)){const m=fresh[fresh.length-1];banner(c,m);
-    if(APP&&!visible&&me.st!=='dnd')try{const who=(U[m.f]||{}).fn||'Jemand';Android.notify(String(c.id),c.grp?cName(c):who,(c.grp?who+': ':'')+preview(m))}catch(e){}}}
+    melde(c,m)}}
+function melde(c,m){if(APP&&!visible&&me.st!=='dnd'&&!(window.ruheZeit&&ruheZeit()))try{const who=(U[m.f]||{}).fn||'Jemand';Android.notify(String(c.id),c.grp?cName(c):who,(c.grp?who+': ':'')+preview(m))}catch(e){}}
+/* Mitteilungen wegräumen (14.12.2026): Was gelesen ist – hier, beim Antippen oder auf einem anderen Gerät – verschwindet aus der Leiste des Handys.
+   Vorher ging nur die angetippte weg; wer die App selbst öffnete, behielt alle. */
+function offen(){if(APP)try{Android.offen(JSON.stringify(C.filter(c=>c.unread>0).map(c=>String(c.id)).concat(Object.values(U).some(p=>p&&p.rel==='in'&&!p.blocked)?['kontakt']:[])))}catch(e){}}
 
 /* ---------- Abgleich: neue Nachrichten, Lesestand, Bearbeitungen ---------- */
 /* Takt (10.12.2026, „Nachricht kam verzögert, Zahl am Chat-Knopf fehlte oder kam sehr spät“):
@@ -255,10 +273,13 @@ let PW=null,presRef=0,presHb=0,presAt='',presRetry=0,presRT=0,presDraw=0,presWan
 const PTOP='realtime:online';
 function presSend(ev,payload,topic){if(PW&&PW.readyState===1)PW.send(JSON.stringify({topic:topic||PTOP,event:ev,payload,ref:String(++presRef),join_ref:'1'}))}
 function presRedraw(){clearTimeout(presDraw);presDraw=setTimeout(()=>{
-  let ch=false;Object.keys(U).forEach(k=>{const i=+k;if(i===0)return;const id=UIDR[i];if(id&&U[i]){const on=PRES.has(id);if(U[i].on!==on){U[i].on=on;ch=true}}});
+  let ch=false;Object.keys(U).forEach(k=>{const i=+k;if(i===0)return;const id=UIDR[i];if(id&&U[i]){const on=istDa(id,U[i]);if(U[i].on!==on){U[i].on=on;ch=true}}});
   if(!ch)return;   // nur neu zeichnen, wenn sich wirklich jemand an-/abgemeldet hat (sonst Ruckler beim Zurückkommen)
   try{if(typeof renderListIfShown==='function')renderListIfShown();if(cur&&shown==='pChat'&&typeof renderHead==='function')renderHead()}catch(e){}},250)}
-function presMerge(m,add){Object.keys(m||{}).forEach(k=>{const s=PRES.get(k)||new Set();(m[k].metas||[]).forEach(x=>add?s.add(x.phx_ref):s.delete(x.phx_ref));if(s.size)PRES.set(k,s);else PRES.delete(k)})}
+/* „Nur Kontakte“ (k:1 in der Anmeldung): Leute ohne Kontakt zu dir sehen dich nicht als online */
+const NURK=new Set(),istDa=(id,p)=>PRES.has(id)&&(!NURK.has(id)||!!(p&&p.rel==='contact'));
+const presLoad=()=>({t:Date.now(),...(window.onlineWer&&onlineWer()==='kontakte'?{k:1}:{})});
+function presMerge(m,add){Object.keys(m||{}).forEach(k=>{const s=PRES.get(k)||new Set();(m[k].metas||[]).forEach(x=>{if(add){s.add(x.phx_ref);x.k?NURK.add(k):NURK.delete(k)}else s.delete(x.phx_ref)});if(s.size)PRES.set(k,s);else PRES.delete(k)})}
 function presClose(){presWant=false;clearInterval(presHb);clearTimeout(presRT);if(PW){const w=PW;PW=null;w.onclose=null;try{w.close()}catch(e){}}if(PRES.size){PRES.clear();presRedraw()}}
 async function presOpen(){
   if(PW||!S||!registered)return;presWant=true;
@@ -270,8 +291,10 @@ async function presOpen(){
     clearInterval(presHb);presHb=setInterval(()=>{presSend('heartbeat',{},'phoenix');   // Herzschlag; neues Anmelde-Token gleich nachreichen
       if(S&&S.at&&S.at!==presAt){presAt=S.at;presSend('access_token',{access_token:S.at})}},25000)};
   w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(window.tpDa&&tpDa(m))return;   // Kanäle der einzelnen Chats (chat-tippt.js)
     if(m.topic!==PTOP)return;
-    if(m.event==='phx_reply'&&m.ref==='1'&&m.payload&&m.payload.status==='ok'){if(me.show!==false)presSend('presence',{type:'presence',event:'track',payload:{t:Date.now()}})}
+    if(m.event==='phx_reply'&&m.ref==='1'&&m.payload&&m.payload.status==='ok'){if(window.tpJoin)tpJoin();if(me.show!==false)presSend('presence',{type:'presence',event:'track',payload:presLoad()})}
+    else if(m.event==='broadcast'&&m.payload&&m.payload.event==='kt'){if(window.ktDa&&m.payload.payload)window.ktDa(m.payload.payload.to)}   // Kontaktanfrage für mich: gleich nachsehen
     else if(m.event==='presence_state'){PRES.clear();presMerge(m.payload,true);presRedraw()}
     else if(m.event==='presence_diff'){presMerge(m.payload.joins,true);presMerge(m.payload.leaves,false);presRedraw()}
     else if(m.event==='phx_error'||m.event==='phx_close'){try{w.close()}catch(x){}}};
@@ -279,7 +302,9 @@ async function presOpen(){
   w.onerror=()=>{}}
 function presLater(){clearTimeout(presRT);if(!presWant)return;presRetry=Math.min(presRetry+1,6);presRT=setTimeout(()=>{if(presWant&&fg())presOpen()},1000*Math.pow(2,presRetry))}
 /* „Online anzeigen“ umgeschaltet: sofort an- oder abmelden, ohne die Leitung neu aufzubauen */
-window.presShow=on=>presSend('presence',on?{type:'presence',event:'track',payload:{t:Date.now()}}:{type:'presence',event:'untrack'});
+window.presShow=on=>presSend('presence',on?{type:'presence',event:'track',payload:presLoad()}:{type:'presence',event:'untrack'});
+/* Der anderen Person Bescheid geben, dass sich bei den Kontakten etwas getan hat (sie fragt dann selbst beim Server nach) */
+window.ktSag=to=>{if(to)presSend('broadcast',{type:'broadcast',event:'kt',payload:{to}})};
 function presTick(){if(S&&registered&&fg()){if(!PW)presOpen()}else if(PW||presWant)presClose();seenTick()}
 /* „Zuletzt online“ (nur der Admin sieht es, server/supabase-chat-teil11): solange die App offen ist, höchstens 1× pro Minute melden,
    beim Wechsel in den Hintergrund noch einmal – unabhängig von „Online anzeigen“ (das gilt nur für andere Nutzer) */
@@ -292,6 +317,16 @@ window.addEventListener('pagehide',presClose);
 setInterval(presTick,3000);   // Android meldet Vordergrund über window.APPFG (kein Ereignis) – deshalb zusätzlich nachsehen
 /* Mitteilungen in den Einstellungen ausgeschaltet: Gerät beim Server abmelden */
 window.pushOff=()=>{const p=window.PUSH;window.PUSH=null;pushDone='';window.pushOk=false;if(APP)try{Android.pushOk(false)}catch(e){}if(p&&S)rpc('push_unsub',{ep:p.ep}).catch(()=>{})};
+/* Chatliste nur neu zeichnen, wenn sich darin etwas geändert hat (vorher bei jedem Abgleich, alle 4 s – Ruckler beim Blättern) */
+let listAlt='';
+const listSig=()=>dayLabel(new Date().toISOString())+JSON.stringify(C.map(c=>{const m=c.msgs[c.msgs.length-1]||{};return [c.id,c.name,c.type,c.pic,c.unread,c.muted,c.pinned,c.archived,(c.mem||[]).length,m.id,m.text,m.del,m.r,m.edited]}))+JSON.stringify(Object.values(U).map(p=>p&&[p.fn,p.ln,p.img,p.st,p.msg,p.on,p.rel,p.focusing,p.blocked]));
+/* Ältere Nachrichten nachladen, wenn man bis ganz nach oben geblättert hat (beim Start kommen nur die neuesten 600 aus allen Chats) */
+const ALTE=new Set();
+window.aeltereHolen=async c=>{if(!S||ALTE.has(c.id))return false;const R=RAW[c.id]||(RAW[c.id]=new Map());if(!R.size)return false;
+  const rows=await api('messages?select='+MSEL+'&chat_id=eq.'+c.id+'&id=lt.'+Math.min(...R.keys())+'&order=id.desc&limit=100');
+  if(rows.length<100)ALTE.add(c.id);if(!rows.length)return false;rows.forEach(r=>R.set(r.id,r));await loadReacts(rows.map(r=>r.id),true).catch(()=>{});
+  c.msgs=buildList(c);return true};
+const NOPROF=new Set();
 async function poll(){
   if(!S||!registered||polling)return;polling=true;
   try{
@@ -302,8 +337,12 @@ async function poll(){
       const tasks=[api('chats?select='+CSEL),api('messages?select='+MSEL+'&id=gt.'+Math.max(0,lastId-30)+'&order=id.asc&limit=300')];
       if(oc)tasks.push(api('messages?select=id,edited_at&chat_id=eq.'+oc.id+'&order=id.desc&limit=80'));
       const [ch,nm,win]=await Promise.all(tasks);
+      const ms=c=>c&&c.grp?c.mem.join()+'|'+c.admins.join():'',vorM=ms(cur);
       syncChats(ch);
-      if(nm.some(r=>!U[ux(r.sender)]))(await api('profiles?select='+PSEL)).forEach(putProfile);
+      // Neues Mitglied (gescannt oder hinzugefügt): Profil gleich holen und die offene Gruppeninfo nachziehen – jede Kennung nur einmal versuchen
+      const neuM=[...new Set(C.flatMap(c=>c.mem))].filter(u=>u>0&&(!U[u]||U[u].ghost)&&!NOPROF.has(u));neuM.forEach(u=>NOPROF.add(u));
+      if(neuM.length||nm.some(r=>!U[ux(r.sender)]))(await api('profiles?select='+PSEL)).forEach(putProfile);
+      if(cur&&window.infoNeu&&(ms(cur)!==vorM||neuM.length))infoNeu(cur);   // erst zeichnen, wenn die Profile da sind
       const fresh=nm.filter(r=>!(RAW[r.chat_id]&&RAW[r.chat_id].has(r.id)));   // wegen der Überlappung: Reaktionen nur für wirklich neue (sonst doppelt gezählt)
       nm.forEach(r=>{(RAW[r.chat_id]=RAW[r.chat_id]||new Map()).set(r.id,r);lastId=Math.max(lastId,r.id)});
       if(fresh.length)await loadReacts(fresh.map(r=>r.id));
@@ -314,11 +353,11 @@ async function poll(){
         if(ed.length)(await api('messages?select='+MSEL+'&id=in.('+ed.join(',')+')')).forEach(r=>R.set(r.id,r));
         await loadReacts(win.map(w=>w.id),true)}
       C.forEach(c=>applyChat(c))}
-    retryPending();seenNow();
-    if(shown==='pList')renderList(false);home();
+    retryPending();seenNow();offen();lagern();
+    if(shown==='pList'){const s=listSig();if(s!==listAlt){listAlt=s;renderListIfShown()}}else listAlt='';home();
   }catch(e){if(!e.auth&&!e.offline)console.warn(e)}
   finally{polling=false;schedule()}}
-function markRead(c){if(!c||!S)return;const t=new Date().toISOString();c.myRead=t;c.unread=0;
+function markRead(c){if(!c||!S)return;const t=new Date().toISOString();c.myRead=t;c.unread=0;if(hand(c)){delete LOC.chats[c.id].un;saveLoc()}if(APP)try{Android.gelesen(String(c.id))}catch(e){}
   api('chat_members?chat_id=eq.'+c.id+'&user_id=eq.'+S.uid,{method:'PATCH',body:{last_read_at:t}}).catch(()=>{})}
 
 /* ---------- Senden ---------- */
@@ -351,7 +390,7 @@ sendText=function(){const t=$('msg').value.trim();if(!t||!cur)return;clearMsg();
   const r=reply?reply.id:undefined;reply=null;renderReply();sendMine({t:'text',text:t,reply:r})};
 fwdSheet=function(m){const list=C.filter(c=>c!==cur&&!c.archived&&!(c.with!==undefined&&U[c.with]&&U[c.with].blocked));
   openSheet('<div class="stitle">Weiterleiten an …</div>'+(list.length?'<div class="group glass" style="margin-top:10px">'+list.map(c=>'<button class="row" data-c="'+c.id+'">'+cAv(c,36)+'<span class="tx"><b>'+esc(cName(c))+'</b></span><span class="chev">›</span></button>').join('')+'</div>':'<div class="stext">Du hast noch keinen anderen Chat.</div>'),()=>{
-  document.querySelectorAll('#sb [data-c]').forEach(b=>b.onclick=()=>{const c=chatOf(b.dataset.c);closeSheet();sendTo(c,m.t==='evs'?{t:'evs',evs:m.evs,range:m.range,fwd:true}:m.t==='card'?{t:'card',card:m.card,fwd:true}:m.t==='deck'?{t:'deck',deck:{name:m.deck.name,ids:m.deck.ids.slice()},fwd:true}:{t:'text',text:m.text,fwd:true});toast('Weitergeleitet an '+cName(c))})})};
+  document.querySelectorAll('#sb [data-c]').forEach(b=>b.onclick=()=>{const c=chatOf(b.dataset.c);closeSheet();sendTo(c,fwdCopy(m));toast('Weitergeleitet an '+cName(c))})})};
 
 /* Lang-drücken-Menü: mit dem Server verbinden, was es schon gibt; den Rest ausblenden */
 window.ctxItems=(items,m)=>{
@@ -374,15 +413,12 @@ reactWho=function(m,e){const L=Object.entries(m.react||{}).flatMap(([k,us])=>us.
   document.querySelectorAll('#sb [data-u="0"]').forEach(b=>b.onclick=()=>{closeSheet();setReact(m,b.dataset.k)})})};
 
 /* Löschen: für alle (zurückziehen) oder nur auf diesem Handy ausblenden */
-delSheet=function(m){const mine=m.f===0;
-  openSheet('<div class="stitle">Nachricht löschen?</div><div class="btns" style="flex-direction:column">'+(mine&&!m.del&&!isTmp(m.id)?'<button class="btn red" id="dAll">Für alle löschen</button>':'')+'<button class="btn ghost" id="dMe">Nur für mich löschen</button><button class="btn ghost" id="dNo">Abbrechen</button></div>',()=>{
-  if($('dAll'))$('dAll').onclick=()=>{closeSheet();const c=cur;
-    api('messages?id=eq.'+m.id,{method:'PATCH',body:{deleted:true}}).then(()=>{m.del=true;delete m.react;if(cur===c)refresh(m);
-      if(c.pin===m.id)rpc('pin_message',{cid:c.id,mid:null}).then(()=>{c.pin=null;if(cur===c)renderHead()}).catch(()=>{})}).catch(e=>toast('Ging nicht: '+e.message))};
-  $('dMe').onclick=()=>{closeSheet();if(!isTmp(m.id)){LOC.hidden.push(m.id);LOC.hidden=LOC.hidden.slice(-2000);saveLoc()}
-    const el=$('cbody').querySelector('.m[data-id="'+m.id+'"]');const gone=()=>{cur.msgs=cur.msgs.filter(x=>x!==m);renderChat(false)};
-    if(el)el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.9)'}],{duration:260,easing:'ease-in'}).onfinish=gone;else gone()};
-  $('dNo').onclick=closeSheet})};
+loesche=function(m,alle){const c=cur;
+  if(alle)return api('messages?id=eq.'+m.id,{method:'PATCH',body:{deleted:true}}).then(()=>{m.del=true;delete m.react;if(cur===c)refresh(m);
+    if(c.pin===m.id)rpc('pin_message',{cid:c.id,mid:null}).then(()=>{c.pin=null;if(cur===c)renderHead()}).catch(()=>{})}).catch(e=>toast('Ging nicht: '+e.message));
+  if(!isTmp(m.id)){LOC.hidden.push(m.id);LOC.hidden=LOC.hidden.slice(-2000);saveLoc()}
+  const el=$('cbody').querySelector('.m[data-id="'+m.id+'"]');const gone=()=>{c.msgs=c.msgs.filter(x=>x!==m);if(cur===c)renderChat(false)};
+  if(el)el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.9)'}],{duration:260,easing:'ease-in'}).onfinish=gone;else gone()};
 
 /* Melden: geht an den Admin; mitgeschickt wird nur die gemeldete Nachricht */
 reportSheet=function(u,grp,m){const R=['Spam oder Betrug','Beleidigung oder Mobbing','Unangemessene Inhalte','Etwas anderes'],K=['spam','insult','content','other'];let pick=-1;
@@ -419,12 +455,12 @@ rowMenu=function(c){openSheet('<div class="prof">'+cAv(c,60)+'<b>'+esc(cName(c))
   const keep=()=>{LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{pinned:c.pinned,archived:c.archived});saveLoc()};
   $('rDel').onclick=()=>delChat(c);
   $('rPin').onclick=()=>{c.pinned=!c.pinned;keep();closeSheet();renderList(false);toast(c.pinned?'Oben angeheftet':'Nicht mehr angeheftet')};
-  $('rRead').onclick=()=>{closeSheet();if(c.unread)markRead(c);else c.unread=1;renderList(false);home()};
+  $('rRead').onclick=()=>{closeSheet();if(c.unread)markRead(c);else alsUngelesen(c);renderList(false);home()};
   $('rMute').onclick=()=>{closeSheet();setMute(c,!c.muted)};
   $('rArch').onclick=()=>{c.archived=!c.archived;keep();closeSheet();renderList(true);toast(c.archived?'Archiviert':'Zurück in der Liste')}})};
 /* Wischen in der Chatliste (chat-liste.js): dasselbe wie im Menü, ohne Menü */
 window.quickPin=(c,draw)=>{c.pinned=!c.pinned;LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{pinned:c.pinned,archived:c.archived});saveLoc();(draw||renderList)(false)};
-window.quickRead=(c,draw)=>{if(c.unread)markRead(c);else c.unread=1;(draw||renderList)(false);home()};
+window.quickRead=(c,draw)=>{if(c.unread)markRead(c);else alsUngelesen(c);(draw||renderList)(false);home()};
 
 /* ---------- Chat löschen (Wunsch 10.12.2026) ----------
    Direkt-Chat: nur bei mir – alle Nachrichten bis jetzt werden ausgeblendet (LOC.chats[id].clr = höchste Nummer),
@@ -476,7 +512,7 @@ newGroup=function(){const sel=new Set();let type='lern';const P=people().sort((a
     document.querySelectorAll('#sb [data-u]').forEach(b=>b.onclick=()=>{const u=+b.dataset.u;sel.has(u)?sel.delete(u):sel.add(u);b.classList.toggle('sel',sel.has(u))});
     $('gGo').onclick=async()=>{const g=$('gGo');busy(g,true,'Erstelle …');
       try{const id=await rpc('create_group2',{gname:$('gName').value.trim(),gkind:type,gdesc:$('gDesc').value.trim(),members:[...sel].map(uu)});
-        closeSheet();await regroup(id);toast('Gruppe erstellt')}catch(e){busy(g,false);gfail(e)}}})};
+        closeSheet();await regroup(id);toast('Gruppe erstellt');setTimeout(()=>{if(cur&&String(cur.id)===String(id))inviteSheet()},500)}catch(e){busy(g,false);gfail(e)}}})};
 /* Beitreten: Code eintippen → Gruppe wird angezeigt → bestätigen */
 function joinSheet(pre){openSheet('<div class="stitle">Gruppe beitreten</div><div class="stext">Tipp den Code aus der Einladung ein. Du siehst erst, welche Gruppe es ist, dann trittst du bei.</div>'+
   '<input class="inp" id="jl" placeholder="z. B. 3F9A2-C71B0" autocomplete="off" autocapitalize="characters" style="margin-top:4px;text-transform:uppercase;letter-spacing:.08em"><div id="jHit"></div>',()=>{
@@ -552,9 +588,7 @@ statusSheet=function(){_statusSheet();
   const sn=()=>{clearTimeout(nameT);const f=$('meFn').value.trim();if(!f)return;nameT=setTimeout(()=>api('profiles?id=eq.'+S.uid,{method:'PATCH',body:{first_name:f.slice(0,40),last_name:$('meLn').value.trim().slice(0,40)}})
     .then(()=>{if(APP)try{Android.setName(f)}catch(e){}}).catch(()=>toast('Name nicht gespeichert')),700)};
   $('meFn').addEventListener('input',sn);$('meLn').addEventListener('input',sn);
-  $('logout').onclick=()=>confirm2('Abmelden?','Deine Chats bleiben auf dem Server. Deine Karten und dein Lernstand bleiben auf dem Handy.','Abmelden',signOut);
-  if(!$('delAcc')&&!isAdm()){const d=document.createElement('button');d.id='delAcc';d.className='link';d.textContent='Konto löschen';
-    d.style.cssText='width:100%;font-size:13.5px;color:#e25555;margin-top:6px';d.onclick=deleteAccount;$('logout').after(d)}};
+};
 /* Konto selbst löschen (12.12.2026, Server Teil 12): zuerst die eigenen Dateien beim Speicher-Dienst, dann Konto und Nachrichten */
 function deleteAccount(){
   confirm2('Konto wirklich löschen?','Dein Konto, Profilbild, deine Nachrichten, Fotos und Sprachnachrichten werden vom Server gelöscht. Karten und Lernstand auf dem Handy bleiben. Das geht nicht rückgängig.','Konto löschen',async()=>{
@@ -578,7 +612,7 @@ function signedOut(msg){
   // auch bei Zwangsabmeldung (abgelaufen, gesperrt): Gerät beim Server austragen, solange das Token noch gilt – sonst kämen weiter Vorschauen des alten Kontos
   {const pp=window.PUSH;if(pp&&S&&S.at&&S.exp>Date.now())fetch(SB.url+'/rest/v1/rpc/push_unsub',{method:'POST',keepalive:true,headers:{apikey:SB.key,Authorization:'Bearer '+S.at,'Content-Type':'application/json'},body:JSON.stringify({ep:pp.ep})}).catch(()=>{});
    pushDone='';window.pushOk=false;if(APP)try{Android.pushOk(false)}catch(e){}}
-  presClose();S=null;LS.del('sess');if(APP)try{Android.signedIn(false)}catch(e){}registered=false;clearTimeout(pollT);C=[];cur=null;RAW={};RX={};PEND={};lastId=0;
+  presClose();S=null;LS.del('sess');LS.del('lager');lagerSig='';ROH.p.clear();ROH.c.clear();lastFull=0;if(APP)try{Android.signedIn(false)}catch(e){}registered=false;clearTimeout(pollT);C=[];cur=null;RAW={};RX={};PEND={};lastId=0;
   U={0:U[0]};me=U[0];UIDR=[null];UID={};
   regTo(0);go('pReg');if(msg)setTimeout(()=>toast(msg),400);home()}
 
@@ -588,9 +622,9 @@ const _pickEmo=pickEmo;pickEmo=function(e,b){_pickEmo(e,b);LS.set('recent',recen
 
 /* Kopfzeile im Chat zu zweit: Statusnachricht statt „Verfügbar“ (Online-Anzeige kommt mit Teil 4) */
 const _renderHead=renderHead;renderHead=function(t){_renderHead(t);
-  if(cur&&!cur.grp){const s=$('cWho').querySelector('.tx>span');const p=U[cur.with];if(s){s.className='';s.textContent=p?(p.blocked?'blockiert':p.msg||''):''}}};
-const _openChat=openChat;openChat=function(id){_openChat(id);if(cur){markRead(cur);home();schedule()}};
-const _home=home;home=function(){_home();if(APP)try{Android.unread(registered?unreadAll():0)}catch(e){}};
+  if(cur&&!cur.grp&&!tipp(cur).length){const s=$('cWho').querySelector('.tx>span');const p=U[cur.with];if(s){s.className='';s.textContent=p?(p.blocked?'blockiert':p.msg||''):''}}};
+const _openChat=openChat;openChat=function(id){const z=chatOf(id);if(z&&hand(z))z.unread=countUnread(z);_openChat(id);if(cur){markRead(cur);home();schedule()}};
+const _home=home;home=function(){_home();if(APP)try{Android.unread(registered?unreadAll()+Object.values(U).filter(p=>p&&p.rel==='in'&&!p.blocked).length:0)}catch(e){}};
 
 /* ---------- Registrieren und Anmelden: E-Mail → Code → Name → (Freischaltung) ---------- */
 let regMail='',vBusy=false;
@@ -612,7 +646,27 @@ async function afterLogin(){await loadAll();
   if(!myRow.first_name){$('fn').value='';$('ln').value='';$('dsg').classList.remove('on');chk3();if(shown!=='pReg')go('pReg');regTo(3);return}
   if(U[0].ban){waitStep(true);return}
   if(!myRow.approved){waitStep(false);return}
-  done()}
+  if(registered){C.forEach(c=>applyChat(c,true));renderListIfShown();home()}else done();lagern()}
+
+/* ---------- Letzter Stand auf dem Gerät (14.12.2026) ----------
+   Wie bei WhatsApp sind die Chats beim Öffnen sofort da, auch ohne Netz; der Server ergänzt danach. Gespeichert werden je Chat die
+   neuesten Nachrichten, beim Abmelden wird alles gelöscht. Sehr große Nachrichten (Kartenstapel) kommen erst vom Server. */
+let lagerT=0,lagerSig='';
+function lagern(sofort){if(!S||!registered||!lastFull)return;if(!sofort){if(!lagerT)lagerT=setTimeout(()=>{lagerT=0;lagern(true)},4000);return}
+  clearTimeout(lagerT);lagerT=0;const sg=lastId+'|'+C.map(c=>c.id+c.unread+(c.name||'')+c.msgs.length).join();if(sg===lagerSig)return;lagerSig=sg;
+  const pr=Object.keys(U).map(Number).filter(i=>U[i]&&!U[i].ghost&&(i===0?myRow:UIDR[i])).map(i=>i===0?myRow:ROH.p.get(UIDR[i])).filter(Boolean);
+  for(const n of [60,20]){const ms=[],rx={};for(const c of C){const R=[...(RAW[c.id]||new Map()).values()].filter(r=>!vorbei(r)).sort((a,b)=>a.id-b.id).slice(-n);
+      for(const r of R){if(JSON.stringify(r).length>12000)continue;ms.push(r);if(RX[r.id])rx[r.id]=Object.fromEntries(Object.entries(RX[r.id]).map(([e,L])=>[e,L.map(uu)]))}}
+    const t=JSON.stringify({u:S.uid,pr,ch:C.map(c=>ROH.c.get(c.id)).filter(Boolean),ms,rx,rel:Object.keys(U).filter(i=>+i&&U[i]&&U[i].rel&&UIDR[i]).map(i=>[UIDR[i],U[i].rel])});
+    if(t.length<1400000){try{localStorage.setItem('ff_lager',t)}catch(e){LS.del('lager')}return}}}
+const ROH={p:new Map(),c:new Map()};   // unveränderte Zeilen vom Server
+{const a=putProfile;putProfile=function(p){ROH.p.set(p.id,p);return a(p)};const b=putChat;putChat=function(r){ROH.c.set(r.id,r);return b(r)}}
+function ausLager(){const L=LS.get('lager',null);if(!L||!S||L.u!==S.uid||registered||lastFull)return false;
+  try{L.pr.forEach(putProfile);if(!myRow||!myRow.first_name||!myRow.approved||U[0].ban)return false;
+    (L.rel||[]).forEach(([id,r])=>{const p=U[ux(id)];if(p)p.rel=r});L.ch.forEach(putChat);
+    L.ms.forEach(r=>{(RAW[r.chat_id]=RAW[r.chat_id]||new Map()).set(r.id,r)});Object.entries(L.rx||{}).forEach(([i,o])=>RX[i]=Object.fromEntries(Object.entries(o).map(([e,u])=>[e,u.map(ux)])));
+    done();return true}catch(e){LS.del('lager');return false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')lagern(true)});window.addEventListener('pagehide',()=>lagern(true));
 function waitStep(banned){const st=document.querySelector('.step[data-s="4"]');
   /* Konto ist da (nur Chat gesperrt / wartet): die App selbst geht trotzdem auf */
   if(APP)try{Android.myName(myRow.first_name||"");Android.signedIn(true)}catch(e){}
@@ -659,7 +713,7 @@ async function loadState(){try{ST=(await rpc('my_state'))||{}}catch(e){return}
   const appBan=ST.ban_scope==='app'&&future(ST.banned_until);
   if(APP)try{Android.appLock(appBan?JSON.stringify({until:ST.banned_until==='infinity'?'':ST.banned_until,reason:ST.ban_reason||''}):'')}catch(e){}
   if(adminMode)try{REPORTS=(await rpc('admin_reports'))||[]}catch(e){}else REPORTS=[];
-  if(registered){if(shown==='pList')renderList(false);notices()}}
+  if(registered){renderListIfShown();notices()}}
 /* Verwarnung und Mitteilung an alle: einmal zeigen, dann gemerkt */
 function notices(){if(!registered||!visible||$('sh').classList.contains('on'))return;
   if(ST.warned_at&&ST.warned_at!==LS.get('warnSeen',null)){
@@ -775,12 +829,14 @@ function appBack(){
   if(window.picView&&picView.cur){picView.cur();return true}
   // Menü beim Gedrückt-halten (Schnellansicht) zuerst schließen – vorher sprang Zurück gleich zur Startseite (Fehler 12.12.2026)
   if(window.pmOpen&&window.pmClose){pmClose();return true}
-  if($('ctx').classList.contains('on')){closeCtx();return true}
-  if($('sh').classList.contains('on')){closeSheet();return true}
+  if($('frg').classList.contains('on')){fragZu();return true}
+  if($('ctx').classList.contains('on')){closeCtx();return true}  if($('sh').classList.contains('on')){closeSheet();return true}
+  if(window.wahlAus&&wahlAus())return true;
   if($('emo').classList.contains('on')){emo(false);return true}
   // Unterseiten im Regal (Kartei der Gruppe, Ordner): Zurück führt ins Regal, nicht gleich aus dem Gespräch (Fehler 14.12.2026)
   if(shown==='pChat'){const up=$('cbody').querySelector('#kkU,#rgUp');(up||$('cBack')).click();return true}
-  if(shown==='pAdmin'||shown==='pSet'){renderList(false);go('pList');return true}   // Verwaltung / Einstellungen → zurück zur Chat-Liste
+  if(shown==='pSet'){$('sBack').click();return true}   // Unterseite → Einstellungen → Chat-Liste
+  if(shown==='pAdmin'){renderList(false);go('pList');return true}   // Verwaltung / Einstellungen → zurück zur Chat-Liste
   if(shown==='pReg'&&rs>0&&rs<4){regTo(rs-1);return true}
   return false}
 /* Anmelde-Pflicht (App ohne Konto gesperrt, Wunsch 09.12.2026): Begrüßung bleibt wie sie ist (dein Wunsch), nur kein „‹ Start“ */
@@ -796,10 +852,10 @@ function appIme(on){document.body.classList.toggle('ime',!!on)}
    Anmeldung weicht sie aus. appBar(px) = Höhe der Leiste; Android.bar(on) = will der Chat sie gerade sehen? */
 let barPx=0,barOn=null;
 function appBar(px){barPx=px|0;document.body.classList.add('tabbed');barSync()}
-function barSync(){if(!barPx)return;const on=!document.body.classList.contains('gate')&&(shown==='pList'||shown==='pHome'||shown==='pReg')&&!$('sh').classList.contains('on')&&!$('ctx').classList.contains('on');
+function barSync(){if(!barPx)return;const on=!document.body.classList.contains('gate')&&(shown==='pList'||shown==='pHome'||shown==='pReg')&&!$('sh').classList.contains('on')&&!$('frg').classList.contains('on')&&!$('ctx').classList.contains('on');
   document.documentElement.style.setProperty('--bar',(on?barPx:0)+'px');if(on!==barOn){barOn=on;try{Android.bar(on)}catch(e){}}}
-{const _go=go;go=function(to){_go(to);barSync()};const mo=new MutationObserver(barSync);['sh','ctx'].forEach(i=>{if($(i))mo.observe($(i),{attributes:true,attributeFilter:['class']})});mo.observe(document.body,{attributes:true,attributeFilter:['class']})}
-function appShown(on){visible=!!on;if(on)takeSess();else seenNow();LS.set('prefs',prefs);if(on&&registered){poll();loadState()}else schedule()}
+{const _go=go;go=function(to){_go(to);barSync()};const mo=new MutationObserver(barSync);['sh','frg','ctx'].forEach(i=>{if($(i))mo.observe($(i),{attributes:true,attributeFilter:['class']})});mo.observe(document.body,{attributes:true,attributeFilter:['class']})}
+function appShown(on){visible=!!on;if(on)takeSess();else seenNow();LS.set('prefs',prefs);if(on&&registered){if(cur&&openNow(cur)){markRead(cur);home()}poll();loadState()}else schedule()}
 
 /* Hinweis bei fehlender Verbindung */
 const netBar=document.createElement('div');netBar.className='netbar glass';netBar.textContent='Keine Verbindung – neue Nachrichten kommen, sobald du wieder online bist';$('ph').appendChild(netBar);
@@ -816,5 +872,6 @@ let netT=null;function net(ok){clearTimeout(netT);if(ok)netBar.classList.remove(
   $('r4').className='btn ghost';$('r4').textContent='Nochmal nachsehen';
   if(!S){regTo(0);go('pReg');return}
   go('pList');$('clist').innerHTML='<div class="loading">Chats werden geladen …</div>';
-  const start=()=>afterLogin().catch(e=>{if(e.auth)return;$('clist').innerHTML='<div class="loading">'+(e.offline?'Keine Verbindung. Neuer Versuch gleich …':'Laden hat nicht geklappt. Neuer Versuch gleich …')+'</div>';setTimeout(start,6000)});
-  start()})();
+  const start=()=>afterLogin().catch(e=>{if(e.auth)return;if(registered){setTimeout(start,6000);return}$('clist').innerHTML='<div class="loading">'+(e.offline?'Keine Verbindung. Neuer Versuch gleich …':'Laden hat nicht geklappt. Neuer Versuch gleich …')+'</div>';setTimeout(start,6000)});
+  // erst den gemerkten Stand zeigen (braucht alle Chat-Dateien, darum nach dem Laden der Seite), dann den Server fragen
+  const los=()=>{ausLager();start()};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',los,{once:true}):los()})();

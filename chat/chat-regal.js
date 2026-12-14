@@ -13,7 +13,7 @@ const IC={
   back:'<svg viewBox="0 0 24 24"><path d="M9 14l-4-4 4-4M5 10h10a4 4 0 0 1 0 8h-3"/></svg>',
   dots:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
   ok:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'};
-const KIND={deck:'Module',card:'Karten',file:'Dokumente'},FL=[['all','Alle'],['deck','Module'],['card','Karten'],['file','Dokumente']];
+const KIND={deck:'Stapel',card:'Karten',file:'Dokumente'},FL=[['all','Alle'],['deck','Stapel'],['card','Karten'],['file','Dokumente']];
 const NEW_MS=2*864e5;   // „Neu im Regal“: die letzten 2 Tage, danach steht es bei seiner Art
 const ST={};            // je Gruppe: {folders:[{id,name}], items:{msgId:{folder,hidden}}, loaded}
 let flt='all',openF=null,lastChat=null;
@@ -30,7 +30,7 @@ function items(c){const s=st(c),now=Date.now(),list=c.msgs.filter(m=>!m.del&&(m.
     return {m,id:m.id,t:m.t,folder:o.folder||null,hidden:!!o.hidden,neu:at?now-at<NEW_MS:i>=list.length-2}}).filter(x=>!x.hidden).reverse()}
 const nameOf=x=>x.t==='deck'?x.m.deck.name:x.t==='card'?((CARDS[x.m.card]||{}).q||'Karte'):(x.m.text||'Dokument');
 const who=x=>x.m.f===0?'dir':(U[x.m.f]?U[x.m.f].fn:'jemandem');
-const sub=x=>(x.t==='deck'?'Modul · '+(x.m.deck.ids.length===1?'1 Karte':x.m.deck.ids.length+' Karten'):x.t==='card'?'Karte'+((CARDS[x.m.card]||{}).deck?' aus „'+esc(CARDS[x.m.card].deck)+'“':''):'Dokument'+(x.m.size?' · '+x.m.size:''))+' · von '+esc(who(x))+(x.m.time?' · '+x.m.time:'');
+const sub=x=>(x.t==='deck'?'Stapel · '+(x.m.deck.ids.length===1?'1 Karte':x.m.deck.ids.length+' Karten'):x.t==='card'?'Karte'+((CARDS[x.m.card]||{}).deck?' aus „'+esc(CARDS[x.m.card].deck)+'“':''):'Dokument'+(x.m.size?' · '+x.m.size:''))+' · von '+esc(who(x))+(x.m.time?' · '+x.m.time:'');
 const idsOf=x=>x.t==='deck'?x.m.deck.ids:x.t==='card'?[x.m.card]:[];
 const isSaved=x=>{const ids=idsOf(x);return ids.length>0&&ids.every(i=>saved.has(i))};
 const pick=x=>flt==='all'||x.t===flt;
@@ -78,17 +78,17 @@ function draw(B,mode){const c=cur,s=st(c),can=canShelf(c),all=items(c);
   const w=document.createElement('div');w.className='rgw'+(mode==='in'?' rgin':'');let k=0;const S=()=>`style="--i:${k++}"`;
   const n=t=>all.filter(x=>(!openF||x.folder===openF)&&(t==='all'||x.t===t)).length;
   const kinds=FL.filter(([f])=>f==='all'||f===flt||n(f)>0);   // „Dokumente“ erst, wenn es welche gibt
-  let h=all.length?`<div class="seg glass rgseg st" ${S()}><span class="lens"></span>${kinds.map(([f,t])=>`<button data-flt="${f}" class="${flt===f?'on':''}">${t}${f!=='all'?`<i>${n(f)}</i>`:''}</button>`).join('')}</div>`:'';
+  let h='';
   if(openF){const f=s.folders.find(x=>x.id===openF),arr=all.filter(x=>x.folder===openF&&pick(x));
     h=`<div class="rgcrumb st" ${S()} data-k="crumb"><button class="press" id="rgUp">‹ Regal</button><b>${esc(f.name)}</b>${can?`<button class="rgdel press" id="rgDel">Ordner löschen</button>`:''}</div>`+h+
       `<div class="st" ${S()}>${list(arr,'f',can)||'<div class="empty" data-k="empty">In diesem Ordner ist (hierzu) noch nichts.</div>'}</div>`}
   else{const neu=all.filter(x=>!x.folder&&x.neu&&pick(x)),loose=all.filter(x=>!x.folder&&!x.neu&&pick(x));
     if(neu.length)h+=`<div class="rgsec st" ${S()} data-k="sN"><i class="dot"></i><span>Neu im Regal</span><em>${neu.length}</em></div><div class="st" ${S()}>${list(neu,'N',can)}</div>`;
     const fos=s.folders.filter(f=>flt==='all'||all.some(x=>x.folder===f.id&&pick(x)));
-    if(fos.length||(can&&all.length))h+=`<div class="rgsec st" ${S()} data-k="sF"><span>Ordner</span>${!fos.length?'<em>noch keine</em>':''}</div><div class="rgfolders st" ${S()}>${fos.map(f=>{const c2=all.filter(x=>x.folder===f.id&&pick(x)).length;
+    if(fos.length)h+=`<div class="rgsec st" ${S()} data-k="sF"><span>Ordner</span><em>${fos.length}</em></div><div class="rgfolders st" ${S()}>${fos.map(f=>{const c2=all.filter(x=>x.folder===f.id&&pick(x)).length;
       return `<button class="rgfo glass press" data-f="${f.id}" data-k="f${f.id}"><span class="ic">${IC.folder}</span><span class="tx"><b>${esc(f.name)}</b><small>${c2===1?'1 Sache':c2+' Sachen'}</small></span></button>`}).join('')}${can?'<button class="rgfo add press" id="rgNew" data-k="fadd">+ Ordner</button>':''}</div>`;
     ['deck','card','file'].forEach(t=>{const arr=loose.filter(x=>x.t===t);if(arr.length)h+=`<div class="rgsec st" ${S()} data-k="s${t}"><span>${KIND[t]}</span><em>${arr.length}</em></div><div class="st" ${S()}>${list(arr,t,can)}</div>`});
-    if(!all.length)h+=`<div class="empty">Hier ist noch nichts.<br>Was jemand im Chat teilt (Karten, ganze Module), steht von selbst hier.</div>`;
+    if(!all.length)h+=`<div class="empty">Hier ist noch nichts.<br>Was jemand im Chat teilt (Karten, ganze Stapel), steht von selbst hier.</div>`;
     else if(can)h+=`<div class="hint st" ${S()}>Mit ⋯ sortierst du Sachen in Ordner – wenn du willst. Ohne Ordner bleibt alles nach Art geordnet.</div>`}
   w.innerHTML=h;B.appendChild(w);
   const nw=w.querySelector('.rgseg'),keys=s=>[...s.querySelectorAll('button')].map(b=>b.dataset.flt).join();
@@ -100,7 +100,7 @@ function wire(B,c,can){const all=()=>items(c),find=id=>all().find(x=>String(x.id
     sg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));const ix=f=>FL.findIndex(x=>x[0]===f),dir=ix(b.dataset.flt)>ix(flt)?1:-1;flt=b.dataset.flt;flip(B,()=>draw(B),dir)});
   B.querySelectorAll('.rgw [data-sv]').forEach(b=>b.onclick=()=>{const x=find(b.dataset.sv);if(!x||isSaved(x))return;const n=saveMany(idsOf(x));
     B.querySelectorAll(`[data-sv="${x.id}"]`).forEach(e=>{e.classList.add('done');e.innerHTML=IC.ok});
-    toast(x.t==='deck'?(n?'Modul in deinen Karten gespeichert ('+n+')':'Schon alles gespeichert'):'In deinen Karten gespeichert')});
+    toast(x.t==='deck'?(n?'Stapel in deinen Karten gespeichert ('+n+')':'Schon alles gespeichert'):'In deinen Karten gespeichert')});
   B.querySelectorAll('.rgw [data-op]').forEach(b=>b.onclick=()=>toChat(+b.dataset.op||b.dataset.op));
   B.querySelectorAll('.rgw .rgit .tx').forEach(t=>t.onclick=()=>{const id=t.parentElement.dataset.id;toChat(+id||id)});
   B.querySelectorAll('.rgw [data-m]').forEach(b=>b.onclick=()=>menu(B,c,find(b.dataset.m)));
@@ -142,9 +142,19 @@ renderGCards=function(B){const c=cur;const s=st(c);
 if(LIVE){const _rg=regroup;regroup=async function(...a){Object.values(ST).forEach(s=>s.fresh=0);return _rg.apply(this,a)}}
 /* Reiterwechsel: Chat-Stelle merken und beim Zurückkommen wiederherstellen (vorher sprang der Chat ganz nach oben) */
 const SK={tab:0,chat:null,keep:null};
+/* Dieselbe Nachricht an derselben Stelle. Fotos laden erst nach und ändern die Höhen: so lange nachhalten, bis jemand scrollt oder springt */
+let HALT=null;const los=()=>{HALT=null};
+function zurueck(k){const B=$('cbody'),H=HALT={};B.scrollTop=k.top;stelleGesetzt(false);const bis=performance.now()+4000;
+  const setz=()=>{if(HALT!==H)return;if(cur!==k.c||gtab!==0||performance.now()>bis){HALT=null;return}
+    const e=k.id&&B.querySelector('.m[data-id="'+k.id+'"]');if(!e){HALT=null;return}
+    const d=e.getBoundingClientRect().top-B.getBoundingClientRect().top-k.ab;if(Math.abs(d)>.5){B.scrollTop+=d;stelleGesetzt(false)}requestAnimationFrame(setz)};setz()}
+{const B=$('cbody');for(const t of ['touchstart','wheel','pointerdown'])B.addEventListener(t,los,{passive:true})}
+const _ju=jump;jump=function(...a){los();return _ju.apply(this,a)};const _se=scrollEnd;scrollEnd=function(...a){los();return _se.apply(this,a)};
 const _rc=renderChat;renderChat=function(...a){const B=$('cbody'),same=SK.chat===cur;
-  if(same&&cur.grp&&SK.tab===0&&gtab!==0)SK.keep={c:cur,top:B.scrollTop,end:B.scrollHeight-B.clientHeight-B.scrollTop<40};
+  if(same&&cur.grp&&SK.tab===0&&gtab!==0){const q=B.getBoundingClientRect().top,e=[...B.querySelectorAll('.m[data-id]')].find(x=>x.getBoundingClientRect().bottom>q+1);
+    SK.keep={c:cur,top:B.scrollTop,id:e&&e.dataset.id,ab:e&&e.getBoundingClientRect().top-q,end:B.scrollHeight-B.clientHeight-B.scrollTop<40}}
   const r=_rc.apply(this,a);
-  if(same&&cur.grp&&SK.tab!==0&&gtab===0){const k=SK.keep;B.scrollTop=k&&k.c===cur&&!k.end?k.top:B.scrollHeight}
+  if(same&&cur.grp&&SK.tab!==0&&gtab===0){const k=SK.keep;if(k&&k.c===cur&&!k.end)zurueck(k);else{B.scrollTop=B.scrollHeight;stelleGesetzt(true)}}
+  else if(gtab!==0&&(!same||SK.tab!==gtab))B.scrollTop=0;   // Regal, Medien, Gruppeninfo beginnen oben
   SK.tab=cur.grp?gtab:0;SK.chat=cur;return r};
 })();

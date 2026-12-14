@@ -1,4 +1,4 @@
-const V = '554e31003b19';   // von werkzeuge\web_sw.ps1 geschrieben
+const V = '92c98d7e7674';   // von werkzeuge\web_sw.ps1 geschrieben
 /* Offline-Betrieb der Web-App: das Grundgerüst (sw-files.json) wird beim Installieren gespeichert,
    Bilder und Anlagen-Seiten beim ersten Ansehen. Der Chat (Supabase) geht immer direkt ins Internet. */
 'use strict';
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (e) => {
     try {
       const r = await fetch(req);
       /* Bilder, Seiten, Emojis: für später merken */
-      if (r.ok && /\.(png|jpe?g|webp|gif|svg|json|mp3|m4a|woff2?|mjs)$/i.test(url.pathname)) { const c = await caches.open(MEDIA); c.put(req, r.clone()); }
+      if (r.ok && /\.(png|jpe?g|webp|gif|svg|json|mp3|m4a|woff2?|mjs|wasm|onnx)$|\/ocr\//i.test(url.pathname)) { const c = await caches.open(MEDIA); c.put(req, r.clone()); }
       return r;
     } catch (err) {
       return new Response('', { status: 504, statusText: 'offline' });
@@ -74,8 +74,11 @@ async function ownFile(m) {
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil((async () => {
-    await self.registration.showNotification(d.title || 'Fahrt frei', { body: d.body || 'Neue Nachricht', tag: 'chat-' + (d.id || ''), renotify: true,
+    // App gerade sichtbar: lautlos zeigen und gleich wieder wegnehmen – die Nachricht steht schon im Chat bzw. im Banner der App
+    const da = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).some(c => c.visibilityState === 'visible'), tag = 'chat-' + (d.id || '');
+    await self.registration.showNotification(d.title || 'Fahrt frei', { body: d.body || 'Neue Nachricht', tag, renotify: !da, silent: da,
       icon: 'img/icon-192.png', badge: 'img/icon-192.png', data: { chat: d.id || '' } });
+    if (da) (await self.registration.getNotifications({ tag })).forEach(n => n.close());
   })());
 });
 

@@ -18,6 +18,7 @@ html.app body{display:block;padding:0;min-height:0;background:var(--bg)}
 html.app .notes,html.app .statusbar,html.app #scHome{display:none}
 html.app .phone{width:100%;height:100%;border-radius:0;box-shadow:none}
 html.app .chat{visibility:visible}
+html.app .chat>.phone-bg{-webkit-mask-image:linear-gradient(transparent,#000 110px);mask-image:linear-gradient(transparent,#000 110px)}   /* kein Farbrand oben am Blatt */
 html.app .chead{padding-top:calc(var(--top,24px) + 8px)}
 html.app .inbar{margin-bottom:calc(var(--bot,0px) + 12px)}
 html.app .sheet{padding-bottom:var(--bot,0px)}
@@ -284,7 +285,7 @@ function avatar(size){const id='hg'+(avN++);return `<svg class="av" data-s="idle
 <g class="dots"><circle cx="47" cy="5" r="1.8"/><circle cx="52" cy="3" r="1.8"/><circle cx="57" cy="1" r="1.8"/></g>
 </g><rect x="29" y="48" width="6" height="9" rx="2" fill="#2a3a58"/></g></svg>`;}
 $('#hAv').innerHTML=avatar(58);$('#cAv').innerHTML=avatar(46);
-const AVS=()=>document.querySelectorAll('.av');
+const AVS=()=>document.querySelectorAll('.av:not(.fest)');
 let avTimer=0;
 const STLBL={idle:['bereit',''],listen:['hört zu …',''],think:['denkt nach …','think'],speak:['antwortet …','ok'],happy:['bereit','ok'],laugh:['lacht','ok'],wink:['grinst','ok'],unsure:['nicht ganz sicher','think'],doubt:['zweifelt …','think']};
 function setAv(s,ms){clearTimeout(avTimer);AVS().forEach(a=>a.dataset.s=s);Leben.mood(s);const l=STLBL[s]||STLBL.idle;const e=$('#cState');e.textContent=l[0];e.className=l[1];
@@ -304,7 +305,8 @@ const Leben=(()=>{
     doubt:{tilt:-7,lx:2.4,ly:-.3,sl:.22,up:.3,wink:-.55,sm:0,ms:.1,lean:-.02}};
   let mood='idle',act=null,actEnd=0,nextAct=performance.now()+1800,nextBlink=performance.now()+2500,blinkEnd=0,blinkMore=0,blinkDepth=1;
   let ptr=null,ptrT=0,nodPh=0,moodT=0,poke=0;
-  const target=()=>{const b=Object.assign({},base[mood]||{}),a=act&&act.v||{};const o={};K.forEach(k=>o[k]=(k in a?a[k]:(b[k]??(k=='ms'?.5:0))));
+  let X=null;   // anderes Wesen (helfer-entgleist.js): eigene Grundhaltung und eigene kleine Regungen
+  const target=()=>{const b=Object.assign({},X&&X.base[mood]||base[mood]||{}),a=act&&(act.f?act.f(Math.max(0,1-(actEnd-performance.now())/act.ms)):act.v)||{};const o={};K.forEach(k=>o[k]=(k in a?a[k]:(b[k]??(k=='ms'?.5:0))));
     // Finger/Maus: Blick folgt, Kopf dreht leicht mit (nur ruhig: bereit, hört zu)
     if(ptr&&performance.now()-ptrT<2600&&(mood=='idle'||mood=='listen')&&!(act&&act.own)){o.lx=ptr.x*3.2;o.ly=ptr.y*2.6;o.tilt+=ptr.x*4;}
     if(performance.now()<blinkEnd)o.up=Math.max(o.up,blinkDepth);return o;};
@@ -317,8 +319,8 @@ const Leben=(()=>{
     [1,()=>({v:{lean:.06,up:-.12,ly:-.3},ms:900,own:true})],                                                                 // große Augen
     [1,()=>({v:{},ms:500,blink2:true})],                                                                                     // doppelt blinzeln
     [1,()=>({v:{sm:.35,ms:.75},ms:1100,nod:true})]];                                                                         // nicken
-  const pickAct=()=>{let r=Math.random()*ACTS.reduce((s,a)=>s+a[0],0);for(const a of ACTS){if((r-=a[0])<=0)return a[1]();}return ACTS[0][1]();};
-  function mood_(m){if(m!==mood)moodT=performance.now();mood=m;act=null;nodPh=0;if(m=='happy'){act={v:{sm:.85,ms:1,bob:-2.2},nod:true};actEnd=performance.now()+700;}
+  const pickAct=()=>{const A=X?X.acts:ACTS;let r=Math.random()*A.reduce((s,a)=>s+a[0],0);for(const a of A){if((r-=a[0])<=0)return a[1]();}return A[0][1]();};
+  function mood_(m){if(m!==mood)moodT=performance.now();mood=m;act=null;nodPh=0;if(m=='happy'&&!X){act={v:{sm:.85,ms:1,bob:-2.2},nod:true};actEnd=performance.now()+700;}
     if(m=='think'||m=='speak'||m=='unsure'||m=='doubt')nextAct=performance.now()+4000;}
   document.addEventListener('pointermove',e=>{const r=$('#hAv').getBoundingClientRect().width?$('#hAv').getBoundingClientRect():$('#cAv').getBoundingClientRect();
     const cx=r.left+r.width/2,cy=r.top+r.height/2;ptr={x:Math.max(-1,Math.min(1,(e.clientX-cx)/260)),y:Math.max(-1,Math.min(1,(e.clientY-cy)/220))};ptrT=performance.now();},{passive:true});
@@ -328,8 +330,8 @@ const Leben=(()=>{
     if(act&&now>actEnd){act=null;nextAct=now+2200+Math.random()*4200;}
     if(!act&&now>nextAct&&!RED&&(mood=='idle'||mood=='listen'||mood=='happy')){act=pickAct();actEnd=now+act.ms;
       if(act.blink2){blinkEnd=now+110;blinkMore=1;blinkDepth=1;}
-      AVS().forEach(a=>a.classList.toggle('grueb',!!act.dots));}
-    if(!act)AVS().forEach(a=>a.classList.remove('grueb'));
+      AVS().forEach(a=>{a.classList.toggle('grueb',!!act.dots);if(X)a.dataset.c=act.cls||'';});}
+    if(!act)AVS().forEach(a=>{a.classList.remove('grueb');if(a.dataset.c&&!a.closest('.eg'))a.dataset.c='';});
     // blinzeln (manchmal doppelt)
     // zufällige Blinzler wie bei Menschen: unregelmäßige Abstände, mal kurz, mal langsam, mal doppelt oder dreifach, ab und zu nur halb
     if(now>nextBlink){const r=Math.random();
@@ -370,7 +372,7 @@ const Leben=(()=>{
   requestAnimationFrame(frame);
   /* antippen: er schüttelt sich kurz und kichert */
   document.addEventListener('click',e=>{if(e.target.closest('.av')&&!busy){poke=1;setAv('laugh',1400);}});
-  return {mood:mood_};})();
+  return {mood:mood_,wesen:x=>{X=x;act=null;nextAct=performance.now()+1200;}};})();
 
 /* ================= Normalisieren und Suche ================= */
 const SIGRE=/\b(hp|vr|ks|zs|sh|ra|ne|lf|zp|so|ts|kl|el|fl|zg|fz|bu)\s?-?\s?(\d{1,2}v?)\b/g;
@@ -548,8 +550,10 @@ function findTas(q,raw){const W=raw.replace(/[?!.,„“"]/g,' ').split(/\s+/).f
 const msgs=$('#msgs');
 /* ans Ende – bei langen Antworten aber nur so weit, dass ihr Anfang oben stehen bleibt */
 function scrollEnd(){requestAnimationFrame(()=>{const l=[...msgs.querySelectorAll('.m')].pop();let top=msgs.scrollHeight-msgs.clientHeight;
-  if(l){top=Math.min(top,l.offsetTop-(l.offsetParent===msgs?0:msgs.offsetTop)-12);}   /* offsetTop: ohne die Einblend-Bewegung */
+  if(l){const a=l.offsetTop-(l.offsetParent===msgs?0:msgs.offsetTop)-12;if(top-a>44)top=a;}   /* fehlt nur ein kleines Stück, lieber ganz zeigen */   /* offsetTop: ohne die Einblend-Bewegung */
   msgs.scrollTo({top:Math.max(0,top),behavior:'smooth'});});}
+/* Knopfreihe oder Tastatur nimmt dem Chat unten Platz weg: die letzte Antwort rückt mit hoch, statt darunter zu verschwinden */
+let msgH=0;new ResizeObserver(()=>{const h=msgs.clientHeight,d=msgH-h;msgH=h;if(d>4&&msgs.scrollHeight-msgs.scrollTop-h<=d+220)scrollEnd();}).observe(msgs);
 function addMe(t){const e=document.createElement('div');e.className='m me';e.textContent=t;msgs.appendChild(e);scrollEnd();}
 function fsChip(ref,T){if(!ref)return'';const lbl=(ref.r||'')+(ref.s&&ref.s!=='Begriff'?' · '+ref.s:'')+(ref.p?' · S. '+ref.p:'');
   return `<button class="fs${ref.d==='tasten'?' book':''}" data-pg="${esc(ref.d)}|${ref.p}|${esc(ref.r)}|${esc((T||[]).join(' '))}">📄 ${esc(lbl)}</button>`;}
@@ -567,8 +571,8 @@ let busy=false;
 function botSay(html,opt={}){if(ctx.ownTail){if((ctx.ownOk||opt.mood==='unsure')&&!html.includes('Eigene Unterlage, keine Richtlinie'))html+=ctx.ownTail;ctx.ownTail='';}/* Denkpause, dann Antwort mit Wort-für-Wort-Einblendung */
   /* nach jeder Fach-Erklärung: „Einfacher erklärt“ und „Beispiel“ anbieten */
   if(!opt.raw&&/class="srcbtn/.test(html)){const c=(opt.chips||[]).filter(x=>x!=='Mehr dazu'||true);if(!c.includes('Einfacher erklärt'))c.splice(0,0,'Einfacher erklärt');if(!c.includes('Gib mir ein Beispiel'))c.splice(1,0,'Gib mir ein Beispiel');opt={...opt,chips:c.slice(0,5)};}
-  return new Promise(res=>{busy=true;setAv('think');const ty=document.createElement('div');ty.className='m bot glass typing short';ty.innerHTML='<i></i><i></i><i></i>';msgs.appendChild(ty);scrollEnd();
-    const wait=Math.min(1100,380+html.length*.35);
+  return new Promise(res=>{busy=true;setAv('think');const ty=document.createElement('div');ty.className='m bot glass typing short';ty.innerHTML='<i></i><i></i><i></i>';if(!opt.sofort)msgs.appendChild(ty);scrollEnd();
+    const wait=opt.sofort?0:Math.min(1100,380+html.length*.35);
     setTimeout(()=>{ty.remove();const e=document.createElement('div');e.className='m bot glass'+(opt.short?' short':'');e.innerHTML=html;msgs.appendChild(e);
       /* Wörter der ersten Absätze nacheinander einblenden */
       let i=0;e.querySelectorAll('p,h4').forEach(p=>{p.innerHTML=p.innerHTML.split(/(<[^>]+>[^<]*<\/[^>]+>|\s+)/).map(w=>!w||/^\s+$/.test(w)?w:`<span class="w" style="animation-delay:${Math.min(i++*22,1100)}ms">${w}</span>`).join('');});
@@ -776,29 +780,10 @@ function typedQuizAnswer(q){const Q=ctx.quiz;if(!Q||!Q.cur||Q.cur.done)return fa
 /* ================= Witze: nur Bahn, Zug, Fahrdienstleiter – gern frech ================= */
 const JOKES=[
  'Was haben die Bahn und ein schlechter Liebhaber gemeinsam? Beide kündigen groß an, kommen zu spät – und am Ende heißt es: „Grund dafür ist eine Störung im Betriebsablauf.“',
- 'Was ist der Unterschied zwischen einem ICE und deinem Ex? Der ICE kommt wenigstens irgendwann. Mit Verspätung, aber er kommt.',
  'Warum gehen Fahrdienstleiter nie fremd? Wegen der Flankenschutzeinrichtungen.',
  'Was macht ein Fahrdienstleiter beim ersten Date? Räumungsprüfung. Erst wenn der Ex vollständig raus ist, wird die nächste Fahrt zugelassen.',
  'Warum mögen Fahrdienstleiter das Ersatzsignal so? Weil man da endlich mal ohne schriftliche Erlaubnis drüber darf.',
- 'Die Frau des Fahrdienstleiters fragt: „Liebst du mich?“ Er: „Ich wiederhole: Ich liebe dich.“ Sie: „Richtig.“ Er trägt die Uhrzeit ein.',
- 'Ein Befehl ist wie eine Ehe: Falsch ausgefüllt kannst du ihn nicht korrigieren. Nur durchkreuzen und neu anfangen.',
- 'Warum ist das Stellwerk bei Singles so beliebt? Weil hier endlich mal einer festgelegt wird.',
- 'Was sagt ein Hauptsignal beim Flirten? „Immer zeigst du mir nur Halt. Zeig mir doch mal Fahrt frei.“',
- 'Was ist der Unterschied zwischen Hp 0 und deiner Ex? Hp 0 meint Halt wenigstens ernst.',
- 'Treffen sich zwei Signale. Sagt das eine: „Halt!“ Sagt das andere: „Du hast mir gar nichts zu sagen, ich bin nur ein Vorsignal.“',
- 'Wie nennt man einen Zug, der pünktlich ankommt? Den von gestern.',
- 'Fahrgast: „Kommt der Zug pünktlich?“ Fahrdienstleiter: „Ja. Nur nicht heute.“',
- 'Durchsage: „Wegen einer Verspätung aus vorheriger Fahrt verzögert sich die Abfahrt.“ Fahrgast: „Welche vorherige Fahrt?“ – „Die von 1998.“',
- 'Wie viele Fahrdienstleiter braucht man, um eine Glühbirne zu wechseln? Einen. Aber erst nach Eintrag ins Arbeits- und Störungsbuch, Rückmeldung vom Signalmeister und Nachweis im Zählwerk.',
- 'Der Chef fragt: „Warum steht im Zugmeldebuch ‚Kaffee 03:12‘?“ Fahrdienstleiter: „Was nicht eingetragen ist, ist nicht passiert.“',
- 'Wie erkennt man einen Fahrdienstleiter im Urlaub? Er zeigt am Pool auf die Liege und sagt: „Gleismelder rot, besetzt.“',
- 'Der Lokführer funkt: „Ich stehe vor dem roten Signal.“ Fahrdienstleiter: „Und ich sitze vor dem roten Melder. Wir sind ein schönes Paar.“',
- 'Was ist bei der Bahn schneller als jeder ICE? Das Gerücht, dass er ausfällt.',
- 'Warum tragen Fahrdienstleiter keine Uhr? Die Verspätung sagt ihnen sowieso, wie spät es ist.',
- 'Was ist das Lieblingswort jedes Fahrdienstleiters nach der Nachtschicht? „Ablösung.“ Gleich danach kommt „Bett“, aber nur zum Schlafen. Wirklich.',
- 'Warum hat die Bahn so viele Baustellen? Irgendwo muss sie ja pünktlich sein: Die Bauarbeiter kommen immer.',
  'Ein Azubi im Stellwerk: „Darf ich die Weiche mal umstellen?“ Fahrdienstleiter: „Erst wenn du weißt, wo sie liegt. Bei dir dauert das ja auch immer, bis du die richtige Stellung findest.“',
- 'Was ist ein Fahrdienstleiter ohne Kaffee? Ein Stellwerk bei Netzausfall: Erst blinkt alles gelb, dann geht gar nichts mehr.',
  'Fahrdienstleiter beim Flirten: „Wird Zug 69 angenommen?“ – Sie: „Nein. Strecke dauerhaft besetzt.“',
  'Warum sind Fahrdienstleiter so gute Liebhaber? Sie fahren nie ein, bevor die Zustimmung da ist.',
  'Was haben ein ICE und manche Männer gemeinsam? Beide versprechen Hochgeschwindigkeit – und am Ende heißt es: „Wir bitten die Verzögerung zu entschuldigen.“',
@@ -808,23 +793,16 @@ const JOKES=[
  'Warum haben Lokführer selten Affären? Wegen der PZB: Wer an Rot vorbeifährt, wird zwangsgebremst.',
  'Der Lokführer zu seiner Freundin: „Heute ohne Schutz?“ – „Klar. Du hast doch PZB.“',
  'Warum ist die Bahn wie Sex in einer langen Ehe? Früher regelmäßig und pünktlich. Heute wird’s angekündigt – und fällt dann aus.',
- 'Was haben das Stellwerk und Dating-Apps gemeinsam? Erst heißt es „Fahrstraße festgelegt“ – und am Ende war’s doch nur eine Rangierfahrt.',
  'Wie erkennt man einen Fahrdienstleiter im Bett? Er sagt „Fahrt frei“, wartet auf die Rückmeldung – und schläft ein.',
- 'Was ist das Romantischste, was ein Fahrdienstleiter sagen kann? „Für dich halte ich die ganze Nacht den Durchrutschweg frei.“',
  'Warum lieben Lokführer Bahnübergänge? Endlich mal eine Schranke, die runtergeht, wenn er kommt.',
  'Was ist bei der Bahn und bei manchen Männern gleich lang? Die Durchsage, dass gleich was kommt.',
  'Was macht der Fahrdienstleiter, wenn seine Freundin „Hp 0“ zeigt? Er hofft auf ein Ersatzsignal.',
- 'Warum sind Stellwerker so treu? Bei denen läuft nichts ohne Verschluss.',
  'Was ist der Rangierbegleiter bei der Hochzeit? Der Trauzeuge – er schiebt, bis eingekuppelt ist.',
- 'Warum mögen Fahrdienstleiter Gleissperren? Endlich mal jemand, der sagt: „Bis hierhin und nicht weiter“ – und das auch durchzieht.',
  'Was sagt die Zugbegleiterin, wenn’s im Abteil zu wild wird? „Die Fahrkarten bitte. Und die Hose wieder hoch.“',
- 'Warum steht im Fahrplan „Flügelung in Hamm“? Weil die DB das einzige Unternehmen ist, das ihre Trennungen pünktlich hinkriegt.',
  'Was haben ein Doppelstockwagen und eine gute Nacht gemeinsam? Oben und unten ist was los – und keiner beschwert sich über Verspätung.',
  'Wie nennt man einen Fahrdienstleiter, der zweimal am Abend kann? Eine Zugfolgestelle.',
- 'Was ist der Unterschied zwischen der Bahn und deinem Ex? Die Bahn entschuldigt sich wenigstens per Durchsage.',
  'Warum hat der Lokführer die Hochzeitsnacht verschlafen? Er hat auf die Abfahrbereitschaft gewartet – und die kam nie.',
  'Was flüstert der Fahrdienstleiter seiner Frau ins Ohr? „Ich bin heute Gegengleis – ich komm mal von der anderen Seite.“',
- 'Warum dauert bei der Bahn alles so lange? Weil vor jeder Fahrt die Zustimmung eingeholt wird. Wär im echten Leben übrigens auch nicht verkehrt.',
  'Ein Azubi fragt: „Was ist eigentlich ein Schutzsignal?“ Der Fahrdienstleiter: „Das, was du gestern Nacht vergessen hast.“',
  'Was ist schlimmer als ein Zug ohne Zugschlussignal? Ein Date ohne Abschluss.',
  'Warum lieben Lokführer die Nachtschicht? Da sieht keiner, wie oft sie zurücksetzen müssen.',
@@ -859,7 +837,6 @@ const JOKES=[
  'Was ist der Unterschied zwischen dem Bordbistro und meinem Liebesleben? Keiner. Beides heute leider geschlossen.',
  'Warum trägt der Lokführer beim Date eine Warnweste? Damit sie ihn wenigstens kommen sieht.',
  'Lokführer: „Ich steh seit zehn Minuten und nichts passiert.“ Fahrdienstleiter: „Andere in deinem Alter wären froh.“',
- 'Was haben ein Prellbock und mein Ex gemeinsam? Beide stehen nur rum, und am Ende tut’s weh.',
  'Hebamme zum Fahrdienstleiter: „Ihr Kind ist neun Tage über dem Termin.“ Er, mit Tränen in den Augen: „Es wird ein Bahner.“',
  'Zwei Loks im Schuppen: „Heute Nacht Doppeltraktion?“ – „Nur, wenn du diesmal nicht wieder nach zwei Metern schlappmachst.“',
  'Der Lokführer beim Urologen: „Es tröpfelt nur noch.“ Arzt: „Seit wann?“ – „Seit die Bremsprobe länger dauert als die Fahrt.“',
@@ -1270,7 +1247,8 @@ async function calAnswer(q,n){
 
 /* Mehrere Fragen auf einmal nacheinander beantworten; danach das Thema merken (helfer-klug.js) */
 async function handle(raw){raw=String(raw).trim();if(!raw)return;let r;for(const t of KLUG.teile(raw)){r=await handle1(t);KLUG.nach(t);}return r;}
-async function handle1(raw){ownTail(raw);ctx.ownOk=false;{const v=await KLUG.vorab(raw);if(v)return v;}
+async function handle1(raw){if(/^ (hallo |hi |hey |na |und )?(wie geht ?s|was geht)( dir| euch| so| heute)* $/.test(nz(raw))){const t=talkMatch(raw);if(t)return t;}   /* „Wie geht’s?“ ist keine Frage zu Rangierfahrten */
+  ownTail(raw);ctx.ownOk=false;{const v=await KLUG.vorab(raw);if(v)return v;}
   const q=prep(raw.trim());if(!q)return;const n=nz(q);
   WANTFORM=/formsignal|formvorsignal|formhauptsignal|signalflugel|\bflugel|als form\b|\bform\b/.test(n);
   if(!/versteh|unklar|einfacher|simpler|anders|kapier|beispiel|^ ?ha/.test(n))ctx.lvl=0;
@@ -1533,7 +1511,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#sheet').clas
 
 /* ================= Home ↔ Chat: die Karte wird zum Chat ================= */
 /* linear() erst ab iOS 17.2 – sonst wirft element.animate() einen Fehler und die Animation fällt weg (10.12.2026) */
-const SPRING=CSS.supports('transition-timing-function','linear(0,1)')?'linear(0,.06 2%,.23 5%,.5 9.5%,.78 15%,.95 21%,1.03 27%,1.05 32%,1.04 38%,1.01 48%,.995 60%,1)':'cubic-bezier(.3,1.32,.5,1)';
+const SPRING=CSS.supports('transition-timing-function','linear(0,1)')?'linear(0,0.0107,0.0388,0.0794,0.1284,0.1828,0.2401,0.2984,0.3562,0.4125,0.4666,0.5178,0.5659,0.6107,0.6521,0.6901,0.7248,0.7564,0.7849,0.8106,0.8337,0.8543,0.8727,0.889,0.9034,0.9162,0.9274,0.9373,0.946,0.9536,0.9602,0.9659,0.9709,0.9752,0.9789,0.9822,0.9849,0.9873,0.9893,0.9911,0.9926,0.9938,0.9949,0.9958,0.9965,0.9972,0.9977,0.9982,0.9985,0.9988,0.9991,0.9993,1,1,1,1,1,1,1,1,1)':'cubic-bezier(.22,1,.36,1)';
 function rectIn(el){const p=$('#phone').getBoundingClientRect(),r=el.getBoundingClientRect();return{t:r.top-p.top,l:r.left-p.left,r:p.right-r.right,b:p.bottom-r.bottom,w:r.width,h:r.height,x:r.left-p.left,y:r.top-p.top};}
 let chatOpen=false;
 function openChat(fromAsk){if(chatOpen)return;chatOpen=true;const c=rectIn($('#hcard')),ch=$('#chat');ch.classList.add('on');
@@ -1590,13 +1568,14 @@ if(APP){chatOpen=true;$('#chat').classList.add('on');
   /* im Blatt: zuklappen statt zurück */
   $('#cBack').innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>';$('#cBack').setAttribute('aria-label','Zuklappen');
   $('#cBack').onclick=()=>{try{Android.close();}catch(e){if(parent!==window)parent.postMessage('close','*');}};
-  if(typeof Android==='undefined'&&parent===window)appOpen(null,QS.get('ask')||'');   /* im Browser zum Ausprobieren: helfer.html?app=1 */
+  if(typeof Android==='undefined'&&parent===window)addEventListener('DOMContentLoaded',()=>appOpen(null,QS.get('ask')||''));   /* im Browser zum Ausprobieren: helfer.html?app=1 */
 }
 
 /* Hell / Dunkel */
 $('#themeBtn').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'':'dark';};
 </script>
 <script src="helfer-klug.js"></script>
+<script src="helfer-entgleist.js"></script>
 <script src="lens.js"></script>
 </body>
 </html>

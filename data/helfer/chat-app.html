@@ -16,6 +16,9 @@
 <link rel="stylesheet" href="chat-regal.css">
 <link rel="stylesheet" href="chat-gruppe.css">
 <link rel="stylesheet" href="chat-lernen.css"><!-- Vorschau: Duell, Aufgaben, Wahl, Kartei der Gruppe -->
+<link rel="stylesheet" href="chat-info.css">
+<link rel="stylesheet" href="chat-einst.css">
+<link rel="stylesheet" href="chat-ordnung.css">
 <link rel="stylesheet" href="lens.css">
 <link rel="stylesheet" href="app-glas.css"><!-- Glas der App je Design (Kopie von webapp/glas.css, chat_in_app.ps1) -->
 <link rel="stylesheet" href="chat-noto.css">
@@ -146,7 +149,7 @@
       </div>
       <div class="blockbar glass" id="blockbar" style="display:none"><span id="blockTx"></span><button id="unblock">Entsperren</button></div>
       <div class="emo" id="emo">
-        <div class="eh"><div class="es"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="emoQ" placeholder="Emoji suchen (z. B. lachen, Herz, Zug)"></div></div>
+        <div class="eh"><div class="es"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="emoQ" placeholder="Emoji suchen"></div></div>
         <div class="ec" id="emoC"><div class="elens" id="emoL"></div></div>
         <div class="eg" id="emoG"></div>
       </div>
@@ -174,13 +177,14 @@
   <div class="scrim" id="scrim"></div>
   <div class="sheet fit" id="sh"><div class="grab"></div><div class="sbody" id="sb"></div></div>
   <button class="banner glass" id="banner"></button>
-  <div class="toast glass" id="toast"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="tt"></span></div>
-</div>
+  </div>
 <script src="chat-emoji.js"></script>
+<script src="app-kapsel.js"></script><!-- kurze Meldungen (Kopie von webapp/kapsel.js, chat_in_app.ps1) -->
 <script>window.LIVE=1</script>
 <script src="chat.js"></script>
 <script src="chat-live.js"></script>
 <script src="chat-walls4.js"></script>
+<script src="chat-walls5.js"></script>
 <script src="chat-look.js"></script>
 <script src="chat-liste.js"></script>
 <script src="chat-kontakte.js"></script>
@@ -191,12 +195,18 @@
 <script src="chat-termine.js"></script>
 <script src="chat-gruppe.js"></script>
 <script src="chat-lernen.js"></script>
-<script>window.QSKIP='.sheet,.ctx,#sh,#ctx,.banner,.toast,.netbar,.dock,.chead'</script>
+<script src="chat-info.js"></script><!-- ordnet Gruppeninfo und Mitglieder, muss nach allen anderen chat-*.js laden -->
+<script src="chat-einst.js"></script>
+<script src="chat-sprache.js"></script>
+<script>window.QSKIP='.sheet,.ctx,#sh,#ctx,.banner,.kap,.netbar,.dock,.chead'</script>
 <script src="app-glas.js"></script><!-- vor lens.js: Umschalter bekommen die Gel-Linse der App, nicht die eigene -->
 <script src="lens.js"></script>
 <script src="emoji/lottie_light.min.js"></script>
 <script src="emoji/anim-list.js"></script>
+<script src="chat-ordnung.js"></script><!-- nach allen Seiten-Skripten: Kopf und Reiter der Gruppe -->
 <script src="chat-noto.js"></script>
+<script src="chat-senden.js"></script>
+<script src="chat-tippt.js"></script>
 <script src="chat-glas4.js"></script><!-- Glas-Stärke der App auch im Chat: Hintergrund + Stufe -->
 <script src="app-glas4.js"></script><!-- Liquid Glass (Kopie von webapp/glas-brechung.js, chat_in_app.ps1) -->
 </body>

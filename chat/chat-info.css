@@ -1,0 +1,51 @@
+/* Gruppeninfo, Mitglieder, Einladen (14.12.2026) – chat-info.js */
+.cbody>.gi{margin-top:12px}
+.cbody>.prog4{margin:12px 0 0}
+.mkopf{display:flex;align-items:center;justify-content:space-between;min-height:34px;margin-bottom:2px}
+.mkopf button{width:38px;height:34px;display:grid;place-items:center;border-radius:12px;color:var(--muted);transition:scale .45s var(--spring)}
+.mkopf button:active{scale:1.08}
+.mkopf svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mzs{flex:none;margin:0 0 8px}.mzs[hidden]{display:none}
+.mz{display:flex;align-items:center;min-width:0}.mz[hidden],.mz.mehr{display:none}
+.mzg.sucht .mz.mehr:not([hidden]){display:flex}.mzg.sucht .mzm,.mzg.sucht #mzAlle{display:none}
+.mz .mem{flex:1;min-width:0;padding:8px 10px 8px 12px;border-radius:14px;transition:background .25s}
+.mz .mem:not(.ich):active{background:rgba(var(--fg),.07)}
+.mz .mem.ich{cursor:default}
+.mz .mem .tx>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mz .mr{flex:none}
+.mk{flex:none;width:40px;height:40px;margin-right:10px;border-radius:50%;display:grid;place-items:center;color:var(--accent);background:rgba(var(--accent-rgb),.13);transition:scale .45s var(--spring),background .3s,color .3s}
+.mk:active{scale:1.08}
+.mk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mk.out{color:var(--muted);background:rgba(var(--fg),.07)}
+.mk.in,.mk.fertig{color:#34c77b;background:rgba(52,199,123,.16)}
+.mk.fertig{animation:mkf .5s var(--spring)}@keyframes mkf{40%{scale:1.14}}
+.mz.neu{animation:mzn .45s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(var(--i)*28ms)}@keyframes mzn{from{opacity:0;transform:translateY(10px)}}
+.mzm{width:100%;padding:13px;font-size:14.5px;font-weight:650;color:var(--accent)}
+.gk5a button{min-width:0}.gk5a button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gk5a button.fertig svg,.gk5a button.contact svg,.gk5a button.in svg{stroke:#34c77b}
+.gk5a button:disabled{opacity:1}
+.mq{margin:14px 0 12px}
+/* Gruppen-QR */
+.gq{margin-top:12px}.gq .qbox{border:0;cursor:zoom-in}
+.gqp{gap:10px;flex-wrap:wrap}
+.gq .kcode{font-size:clamp(15px,5vw,19px)}
+.gqv{position:absolute;inset:0;z-index:80;background:#f5f7fb;color:#0b1020;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(2.4vh,20px);padding:calc(var(--top,0px) + 16px) 20px 20px;opacity:0;transition:opacity .28s;text-align:center;cursor:zoom-out}
+.gqv.on{opacity:1}
+.gqv b{font-size:clamp(20px,4.4vh,40px);letter-spacing:-.02em;max-width:100%;overflow-wrap:anywhere;line-height:1.15}
+.gqv .gqw{width:min(84vw,62vh);transform:scale(.9);transition:transform .5s var(--spring)}.gqv.on .gqw{transform:none}
+.gqv svg{display:block;width:100%;height:auto}
+.gqv .gqk{font:700 clamp(17px,3.4vh,30px)/1 ui-monospace,Consolas,monospace;letter-spacing:.1em}
+.gqv small{font-size:clamp(13px,2.2vh,20px);color:#55617a}
+@media not all{.mz.neu,.mk.fertig{animation:none}}
+/* Mehrere Nachrichten auswählen */
+.wbar{position:absolute;left:0;right:0;top:0;z-index:30;display:flex;align-items:flex-end;gap:4px;padding:0 max(10px,var(--spc,0px)) 6px;background:var(--bg);opacity:0;transform:translateY(-10px);transition:opacity .22s,transform .4s cubic-bezier(.2,.9,.25,1)}
+.wbar.on{opacity:1;transform:none}
+.wbar b{flex:1;font-size:17px;line-height:44px;padding-left:4px;font-variant-numeric:tabular-nums}
+.wbar button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--text);transition:scale .45s var(--spring)}.wbar button[hidden]{display:none}
+.wbar button:active{scale:1.08}.wbar button.r{color:#e25555}
+.wbar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.waehlt .comp{pointer-events:none;opacity:.35;transition:opacity .25s}
+.waehlt .m[data-id]{cursor:pointer}
+.m.gew::before{content:"";position:absolute;inset:-1px -1200px;background:rgba(var(--accent-rgb),.18);pointer-events:none;z-index:0}
+.gq .qbox{display:block}
+.cbody.ruhig>.st,.cbody.ruhig .st{animation:none!important}

@@ -78,11 +78,15 @@ function rulesSheet(c){const R={...rulesOf(c)};
   if(!srv(c)){openSheet('<div class="stitle">Gruppeneinstellungen</div><div class="stext">Hier legst du fest, wer schreiben darf, wer Name, Bild und Beschreibung ändert und wer Leute hinzufügt. Das geht, sobald der Server dafür eingerichtet ist.</div><button class="btn pri" id="grOk" style="margin-top:14px">OK</button>',()=>{$('grOk').onclick=closeSheet});return}
   const part=(k,t,s)=>`<div class="section">${t}</div>${s?`<div class="gk5h">${s}</div>`:''}<div class="seg in" id="gr_${k}"><div class="lens"></div><button>Alle Mitglieder</button><button>Nur Admins</button></div>`;
   openSheet(`<div class="stitle">Gruppeneinstellungen</div><div class="stext">Nur Gruppen-Admins sehen und ändern das.</div>
+    <div class="section">Art der Gruppe</div><div class="chips" id="grArt">${Object.entries(TYPES).map(([k,v])=>`<button data-t="${k}" class="${k===c.type?'on':''}">${v}</button>`).join('')}</div>
     ${part('info','Gruppeninfo ändern','Name, Bild und Beschreibung')}${part('send','Nachrichten senden','Bei „Nur Admins“ lesen alle anderen nur mit – gut für Ankündigungen.')}${part('add','Leute hinzufügen','Mit dem Einladungscode kann trotzdem jeder beitreten, der ihn hat.')}
     <button class="btn pri" id="grGo" style="margin-top:18px">Speichern</button>`,()=>{
     ['info','send','add'].forEach(k=>seg($('gr_'+k),R[k]?1:0,i=>R[k]=i===1));
+    let art=c.type;$('grArt').querySelectorAll('button').forEach(b=>b.onclick=()=>{art=b.dataset.t;$('grArt').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
     $('grGo').onclick=async()=>{const b=$('grGo');b.disabled=true;
-      try{if(LV())await rpc('group_rules',{c:c.id,send_adm:R.send,info_adm:R.info,add_adm:R.add});else{c.rules=R;sys(c,'Du hast die Gruppeneinstellungen geändert')}
+      try{if(art!==c.type){if(LV())await rpc('group_set',{c:c.id,gname:c.name,gkind:art,gdesc:c.desc||''});else c.type=art}
+        const alt=rulesOf(c);if(['info','send','add'].every(k=>!!R[k]===!!alt[k])){closeSheet();await after();toast('Gespeichert');return}
+        if(LV())await rpc('group_rules',{c:c.id,send_adm:R.send,info_adm:R.info,add_adm:R.add});else{c.rules=R;sys(c,'Du hast die Gruppeneinstellungen geändert')}
         closeSheet();await after();toast('Gespeichert')}
       catch(e){b.disabled=false;fail(e)}}})}
 const rulesTxt=c=>{const r=rulesOf(c),L=[];if(r.send)L.push('nur Admins schreiben');if(!r.info)L.push('alle ändern die Info');if(r.add)L.push('nur Admins fügen hinzu');return L.length?L.join(' · '):'Alle schreiben · Admins ändern die Info'};

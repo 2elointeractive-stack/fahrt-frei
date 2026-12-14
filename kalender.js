@@ -217,8 +217,8 @@ const CalPage = {
   slideIn(r, i) {
     r.p.classList.add('selm'); r.ck.classList.remove('on');
     if (reduce) return; const delay = Math.min(i, 14) * 14;
-    [...r.p.children].filter(c => c !== r.ck).forEach(v => v.animate([{ transform: 'translateX(-34px)' }, { transform: 'none' }], { duration: 560, delay, easing: 'cubic-bezier(.34,1.3,.64,1)', fill: 'backwards' }));
-    r.ck.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: delay + 60, easing: 'cubic-bezier(.34,1.6,.64,1)', fill: 'backwards' });
+    [...r.p.children].filter(c => c !== r.ck).forEach(v => v.animate([{ transform: 'translateX(-34px)' }, { transform: 'none' }], { duration: 560, delay, easing: FEDER, fill: 'backwards' }));
+    r.ck.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: delay + 60, easing: FEDER, fill: 'backwards' });
   },
   toggle(id) {
     const r = this.rows.get(id); if (!r) return;
@@ -246,8 +246,8 @@ const CalPage = {
     HelpDock.show(false, 'sel');
     this.head.classList.remove('in'); this.head.style.animation = 'none';   // die Einblend-Animation hält sonst opacity/transform fest
     this.head.style.transition = 'opacity .26s, transform .26s'; this.head.style.opacity = 0; this.head.style.transform = 'translateY(-12px)';
-    if (!reduce) { top.animate([{ transform: 'translateY(-120px)' }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.34,1.25,.64,1)' });
-      dock.animate([{ transform: 'translateY(140px)' }, { transform: 'none' }], { duration: 650, delay: 40, easing: 'cubic-bezier(.34,1.25,.64,1)', fill: 'backwards' }); }
+    if (!reduce) { top.animate([{ transform: 'translateY(-120px)' }, { transform: 'none' }], { duration: 620, easing: FEDER });
+      dock.animate([{ transform: 'translateY(140px)' }, { transform: 'none' }], { duration: 650, delay: 40, easing: FEDER, fill: 'backwards' }); }
   },
   removeBars() { const had = !!this.dock; this.top && this.top.remove(); this.dock && this.dock.remove(); this.top = this.dock = null; if (had) HelpDock.show(true, 'sel'); },
   selectAll() {
@@ -259,7 +259,7 @@ const CalPage = {
   leaveSel() {
     if (!this.selMode) return; this.selMode = false; this.picked.clear();
     const top = this.top, dock = this.dock; this.top = this.dock = null; HelpDock.show(true, 'sel');
-    if (this.head) { this.head.style.transition = 'opacity .52s .12s, transform .52s .12s cubic-bezier(.34,1.3,.64,1)'; this.head.style.opacity = ''; this.head.style.transform = ''; }
+    if (this.head) { this.head.style.transition = 'opacity .52s .12s, transform .52s .12s var(--spring)'; this.head.style.opacity = ''; this.head.style.transform = ''; }
     const out = (el, y) => { if (!el) return; if (reduce) return el.remove(); el.animate([{ transform: 'none' }, { transform: `translateY(${y}px)` }], { duration: 300, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).onfinish = () => el.remove(); };
     out(top, -120); out(dock, 140);
     [...this.rows.values()].forEach((r, i) => {
@@ -267,7 +267,7 @@ const CalPage = {
       if (reduce) { r.p.classList.remove('selm'); return; }
       r.ck.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.3)' }], { duration: 160, delay: Math.min(i, 14) * 10 }).onfinish = () => {
         r.p.classList.remove('selm');
-        [...r.p.children].filter(c => c !== r.ck).forEach(v => v.animate([{ transform: 'translateX(34px)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.34,1.3,.64,1)' }));
+        [...r.p.children].filter(c => c !== r.ck).forEach(v => v.animate([{ transform: 'translateX(34px)' }, { transform: 'none' }], { duration: 520, easing: FEDER }));
       };
     });
     if (this.listBox) this.listBox.style.paddingBottom = '';
@@ -382,9 +382,8 @@ const EntrySheet = {
         Sheet.close(); refreshDates(); toast('Gespeichert');
       }));
       if (e) {
-        const conf = confirmBox('Diesen Eintrag löschen?', 'Das kann man nicht rückgängig machen.', 'Löschen', () => {
-          Data.cal = Data.cal.filter(x => x.id !== e.id); Data.saveCal(); Sheet.close(); refreshDates(); toast('Eintrag gelöscht'); });
-        col.append(btn('Eintrag löschen', 'link', () => { conf.hidden = false; requestAnimationFrame(() => col.scrollTo({ top: col.scrollHeight, behavior: reduce ? 'auto' : 'smooth' })); }), conf);
+        col.append(btn('Eintrag löschen', 'link', () => Frage.show('Diesen Eintrag löschen?', 'Das kann man nicht rückgängig machen.', { t: 'Löschen', rot: true, f: () => {
+          Data.cal = Data.cal.filter(x => x.id !== e.id); Data.saveCal(); Sheet.close(); refreshDates(); toast('Eintrag gelöscht'); } })));
       }
       typeUI();
       if (!e) autoTitle();
@@ -413,12 +412,12 @@ const CalSheet = {
       col.append(h(`<h2 class="shh" style="margin-bottom:4px">Kalender</h2>`), sec('Aufräumen', 's14'));
       col.append(this.row(this.SEL, 'var(--acc-top)', 'var(--acc-bot)', 'Einträge auswählen', 'Mehrere antippen und zusammen löschen', () => {
         Sheet.close(); if (App.cur !== CAL) { go(CAL); setTimeout(() => CalPage.enterSel(null, true), 420); } else setTimeout(() => CalPage.enterSel(null, true), 260); }));
-      col.append(this.row(this.CLOCK, 'rgb(154,166,189)', 'rgb(109,122,147)', 'Vergangene Termine löschen', nPast > 0 ? `${nPast} Einträge vor heute` : 'Keine vergangenen Einträge', () => this.confirmPast(fromSettings), nPast > 0));
+      col.append(this.row(this.CLOCK, 'rgb(154,166,189)', 'rgb(109,122,147)', 'Vergangene Termine löschen', nPast > 0 ? `${nPast} Einträge vor heute` : 'Keine vergangenen Einträge', () => this.confirmPast(), nPast > 0));
       col.append(this.row(this.BACK, 'rgb(63,199,154)', 'rgb(23,160,114)', 'Vorgegebene Termine zurückholen',
         missing > 0 ? `${missing} gelöschte Termine aus dem Lehrgangsplan – deine eigenen bleiben` : 'Alle vorgegebenen Termine sind da', () => {
           const add = Data.missingSeed(), before = Data.cal.slice(); Data.cal = Data.cal.concat(add); Data.saveCal();
           this.done(before, add.length === 1 ? '1 Termin zurückgeholt' : `${add.length} Termine zurückgeholt`); }, missing > 0));
-      const all = this.row(this.BIN, 'rgb(239,106,106)', 'rgb(216,75,75)', 'Alle Einträge löschen', nAll > 0 ? `${nAll} Einträge – fragt vorher noch einmal nach` : 'Der Kalender ist leer', () => this.confirmAll(fromSettings), nAll > 0, true);
+      const all = this.row(this.BIN, 'rgb(239,106,106)', 'rgb(216,75,75)', 'Alle Einträge löschen', nAll > 0 ? `${nAll} Einträge – fragt vorher noch einmal nach` : 'Der Kalender ist leer', () => this.confirmAll(), nAll > 0, true);
       all.classList.remove('mb8'); col.append(all);
       col.append(sec('Anzeige'));
       col.append(switchRow('Countdown', '„noch 10 Tage“ bei LEKs, Prüfungen und Terminen', Data.cdOn, (v) => { Data.cdOn = v; changed = true; }));
@@ -427,29 +426,20 @@ const CalSheet = {
       col.append(Seg(['Keine', 'Am Tag', '1 Tag vorher', '1 Woche'], Math.max(0, this.REM.indexOf(Data.remDef)), (i) => { Data.remDef = this.REM[i]; }));
       col.append(h(`<p class="shnote">Gilt für Einträge, die du neu anlegst: Die App erinnert dich beim Öffnen daran.</p>`));
       col.append(h(`<p class="shnote faint">Der Kalender steckt auch im Speicherstand (Startseite › Meine Sachen).</p>`));
-      col.append(btn(fromSettings ? 'Zurück' : 'Fertig', 'ghost', () => { if (fromSettings && window.SettingsSheet) SettingsSheet.open(); else Sheet.close(); }));
+      col.append(btn('Fertig', 'ghost', () => Sheet.close()));
     });
     Sheet.onClosed = () => { if (changed) refreshDates(); };
   },
-  confirmPast(fromSettings) {
+  confirmPast() {
     const t = Data.todayIso(), n = Data.cal.filter(e => e.date < t).length;
-    Sheet.open((col) => {
-      col.append(h(`<h2 class="shh">Vergangene Termine löschen?</h2>`), h(`<p class="shtext">${n} Einträge vor dem ${Data.fmt(t)} werden gelöscht. Direkt danach kannst du es unten noch rückgängig machen.</p>`));
-      const r = h(`<div class="row2 mt18"></div>`);
-      r.append(btn('Abbrechen', 'ghost', () => this.open(fromSettings)), btn('Löschen', 'danger', () => this.done(Data.removeWhere(e => e.date < t), `${n} vergangene Einträge gelöscht`)));
-      col.append(r);
-    });
+    Frage.show('Vergangene Termine löschen?', `${n === 1 ? `1 Eintrag vor dem ${Data.fmt(t)} wird` : `${n} Einträge vor dem ${Data.fmt(t)} werden`} gelöscht. Direkt danach kannst du es unten noch rückgängig machen.`,
+      { t: 'Löschen', rot: true, f: () => this.done(Data.removeWhere(e => e.date < t), n === 1 ? '1 vergangener Eintrag gelöscht' : `${n} vergangene Einträge gelöscht`) });
   },
-  confirmAll(fromSettings) {
+  confirmAll() {
     const n = Data.cal.length;
-    Sheet.open((col) => {
-      col.append(h(`<h2 class="shh">Alle ${n} Einträge löschen?</h2>`), h(`<p class="shtext">Danach ist der Kalender leer – auch deine eigenen Einträge. Die vorgegebenen Termine kannst du später über „Zurückholen“ wiederbekommen, deine eigenen nicht.</p>`));
-      const sv = this.row(this.SAVE, 'var(--acc-top)', 'var(--acc-bot)', 'Vorher Speicherstand herunterladen', 'Sicher ist sicher', () => window.Backup ? Backup.save() : toast('Speicherstand kommt mit „Meine Sachen“'));
-      sv.classList.remove('mb8'); sv.classList.add('mt16'); col.append(sv);
-      const r = h(`<div class="row2 mt18"></div>`);
-      r.append(btn('Abbrechen', 'ghost', () => this.open(fromSettings)), btn('Alle löschen', 'danger', () => this.done(Data.removeWhere(() => true), 'Alle Einträge gelöscht')));
-      col.append(r);
-    });
+    Frage.show(n === 1 ? 'Den einzigen Eintrag löschen?' : `Alle ${n} Einträge löschen?`, 'Danach ist der Kalender leer, auch deine eigenen Einträge. Die vorgegebenen Termine kannst du später über „Zurückholen“ wiederbekommen, deine eigenen nicht.',
+      { t: 'Erst Speicherstand sichern', bleibt: true, f: () => Backup.save() },
+      { t: 'Alle löschen', rot: true, f: () => this.done(Data.removeWhere(() => true), 'Alle Einträge gelöscht') });
   },
   /* Nach dem Ändern: Blatt zu, Seite neu, unten „Rückgängig“ */
   done(before, msg) {

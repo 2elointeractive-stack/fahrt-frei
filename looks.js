@@ -145,7 +145,7 @@ class LookEd {
     const p = this.prev; if (reduce) { this.back = !this.back; return this.card(); }
     p.style.transition = 'transform .16s cubic-bezier(.4,0,1,1)'; p.style.transform = 'perspective(1400px) rotateY(90deg)';
     setTimeout(() => { this.back = !this.back; this.card(); p.style.transition = 'none'; p.style.transform = 'perspective(1400px) rotateY(-90deg)'; p.offsetWidth;
-      p.style.transition = 'transform .52s cubic-bezier(.3,1.35,.5,1)'; p.style.transform = 'perspective(1400px) rotateY(0deg)'; setTimeout(() => { p.style.transition = ''; p.style.transform = ''; }, 540); }, 160);
+      p.style.transition = 'transform .52s var(--spring)'; p.style.transform = 'perspective(1400px) rotateY(0deg)'; setTimeout(() => { p.style.transition = ''; p.style.transform = ''; }, 540); }, 160);
   }
   card() {
     const p = this.prev, q = this.qf.value.trim(), M = this.M; p.innerHTML = '';

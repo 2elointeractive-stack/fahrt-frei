@@ -13,11 +13,15 @@ class Track{constructor(){this.x=0;this.vx=0;this.w=0;this.tx=0;this.tw=0;this.s
   press(){this.pressAt=performance.now()}
   pressStep(){const p=this.pr;p[0]=0;p[1]=0;p[2]=1;p[3]=0;if(this.pressAt<0)return false;
     const e=(performance.now()-this.pressAt)/1000;if(e>=.75){this.pressAt=-1;return false}
-    p[0]=e<.1?Math.sin(e/.1*Math.PI/2):Math.cos(2*Math.PI*(e-.1)/.34)*Math.exp(-(e-.1)*7.5);
+    p[0]=e<.1?Math.sin(e/.1*Math.PI/2):Math.cos(2*Math.PI*(e-.1)/.42)*Math.exp(-(e-.1)*10);
     p[1]=e<.09?1-Math.pow(1-e/.09,2):Math.pow(Math.max(0,1-(e-.09)/.6),1.6);
     p[2]=.3+.85*(1-Math.pow(1-Math.min(1,e/.38),3));
     p[3]=Math.max(0,1-Math.abs(e-.3)/.18);return true}
-  step(){const k=this.dragging?.32:.11,d=this.dragging?.55:.74;
+  /* Zwischenbilder für 90/120-Hz-Anzeigen (wie LensTrack.show in Liquid.kt): gerechnet in 60er-Schritten, gezeigt der Stand dazwischen */
+  lies(){return [this.x,this.vx,this.bx,this.w,this.scale,this.lift]}
+  setz(a){[this.x,this.vx,this.bx,this.w,this.scale,this.lift]=a}
+  show(t){if(!this.neu)this.neu=this.lies();const a=this.alt||this.neu,n=this.neu;t=Math.max(0,Math.min(1,t));this.setz(n.map((v,i)=>a[i]+(v-a[i])*t));this.pressStep()}
+  step(){if(this.neu){this.setz(this.neu);this.neu=null}this.alt=this.lies();const k=this.dragging?.32:.085,d=this.dragging?.55:.6;
     this.vx=Math.max(-30,Math.min(30,this.vx*d+(this.tx-this.x)*k));this.x+=this.vx;
     const m=4;if(this.x<this.lo){this.x=this.lo-m*(1-Math.exp(-(this.lo-this.x)/m));if(this.vx<0)this.vx*=.35}if(this.x>this.hi){this.x=this.hi+m*(1-Math.exp(-(this.x-this.hi)/m));if(this.vx>0)this.vx*=.35}
     this.bvx=this.bvx*.6+(this.tx-this.bx)*(.04+.08*(1-this.amp));this.bx+=this.bvx;this.bx=Math.max(this.lo-m,Math.min(this.hi+m,this.bx));
@@ -29,7 +33,7 @@ class Track{constructor(){this.x=0;this.vx=0;this.w=0;this.tx=0;this.tw=0;this.s
     if(reduce()){this.x=this.bx=this.tx;this.vx=this.bvx=0;this.w=this.tw}
     return pressing||Math.abs(this.tx-this.x)>.05||Math.abs(this.vx)>.05||Math.abs(this.tx-this.bx)>.3||Math.abs(this.bvx)>.05||
       Math.abs(this.tw-this.w)>.3||Math.abs(this.scale-(this.dragging?1+.14*this.amp:1))>.002||this.lift>.003}
-  jump(x,w){this.x=this.tx=this.bx=x;this.bvx=this.vx=0;this.w=this.tw=w}}
+  jump(x,w){if(this.neu){this.setz(this.neu);this.neu=null}this.alt=null;this.x=this.tx=this.bx=x;this.bvx=this.vx=0;this.w=this.tw=w}}
 
 /* ---------- Umriss (GelShape): zwei abgerundete Rechtecke, weich vereinigt ---------- */
 function gel(aX,aY,aW,aH,aR,hasB,bX,bW,bH,bR,bK,step){aR=Math.min(aR,Math.min(aW,aH)/2);bR=Math.min(bR,Math.min(bW,bH)/2);
@@ -67,7 +71,7 @@ function attach(seg){if(seg._gel||!seg.querySelector('button')||seg._q)return;/*
     if(w!==W||h!==H){W=w;H=h;cv.style.cssText=`left:${-PAD}px;top:${-PAD}px;width:${w+2*PAD}px;height:${h+2*PAD}px`;cv.width=(w+2*PAD)*dpr;cv.height=(h+2*PAD)*dpr}return true}
   function to(b,jump){if(!b||!size())return;cur=b;L.tx=ctr(b);L.tw=b.offsetWidth;if(jump||!ready||reduce()){L.jump(L.tx,L.tw);ready=true}kick()}
   function kick(){const bs=btns();if(bs.length){L.lo=ctr(bs[0]);L.hi=ctr(bs[bs.length-1])}if(running)return;running=true;last=performance.now();acc=0;requestAnimationFrame(frame)}
-  function frame(t){acc=Math.min(acc+(t-last),100);last=t;let moving=true;while(acc>=STEP){moving=L.step();acc-=STEP}draw();
+  function frame(t){acc=Math.min(acc+(t-last),100);last=t;let moving=true;while(acc>=STEP){moving=L.step();acc-=STEP}L.show(moving||L.dragging?acc/STEP:1);draw();
     if(moving||L.dragging)requestAnimationFrame(frame);else running=false}
   function draw(){if(!size())return;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W+2*PAD,H+2*PAD);g.translate(PAD,PAD);
     const light=isLight(seg),acc=rgb(getComputedStyle(seg).getPropertyValue('--accent')),cs=getComputedStyle(seg),lensEl=seg.querySelector('.lens');
@@ -153,11 +157,11 @@ function loop(st){let last=performance.now(),acc=0;
   const f=t=>{if(st.dead)return;acc=Math.min(acc+(t-last),100);last=t;let mv=true;while(acc>=STEP){mv=pstep(st);acc-=STEP}papply(st);
     if(mv||st.down)requestAnimationFrame(f);else{st.el.style.transform=st.base;st.el.style.transition=st.tr;st.el.style.zIndex='';if(st.el._gp===st)st.el._gp=null}};
   requestAnimationFrame(f)}
-function pstep(st){const k=st.down?.32:.11,d=st.down?.55:.74,tx=st.down?st.tx:0,ty=st.down?st.ty:0;
+function pstep(st){const k=st.down?.32:.085,d=st.down?.55:.6,tx=st.down?st.tx:0,ty=st.down?st.ty:0;
   st.vx=st.vx*d+(tx-st.ox)*k;st.ox+=st.vx;st.vy=st.vy*d+(ty-st.oy)*k;st.oy+=st.vy;
   const ts=st.down?st.target:1;st.s+=(ts-st.s)*(st.down?.2:.16);
   const lt=st.down?1:Math.min(1,(Math.abs(st.ox)+Math.abs(st.oy))/4);st.lift+=(lt-st.lift)*(lt>st.lift?.3:.09);
-  st.sq=0;let sqz=false;if(st.rel>=0){const e=(performance.now()-st.rel)/1000;if(e>=.75)st.rel=-1;else{sqz=true;st.sq=e<.1?Math.sin(e/.1*Math.PI/2):Math.cos(2*Math.PI*(e-.1)/.34)*Math.exp(-(e-.1)*7.5)}}
+  st.sq=0;let sqz=false;if(st.rel>=0){const e=(performance.now()-st.rel)/1000;if(e>=.75)st.rel=-1;else{sqz=true;st.sq=e<.1?Math.sin(e/.1*Math.PI/2):Math.cos(2*Math.PI*(e-.1)/.42)*Math.exp(-(e-.1)*10)*Math.min(1,(.75-e)/.25)}}
   return sqz||Math.abs(st.ox)>.05||Math.abs(st.oy)>.05||Math.abs(st.vx)>.02||Math.abs(st.vy)>.02||Math.abs(st.s-ts)>.001||st.lift>.003}
 function papply(st){const sx0=Math.min(.06,Math.abs(st.vx)*.02),sy0=Math.min(.06,Math.abs(st.vy)*.02);
   const sx=st.s*(1+sx0-.45*sy0)*(1+.05*st.q*st.sq),sy=st.s*(1+sy0-.45*sx0)*(1-.06*st.q*st.sq);

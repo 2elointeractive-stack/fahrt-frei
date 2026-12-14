@@ -51,15 +51,13 @@ html:not(.g4) .tabbed .pane:not(#pChat) .glass,html:not(.g4) .tabbed .pane:not(#
 .live.ime .reg{padding-bottom:24px}
 .live.ime .scroll{padding-bottom:40px}
 .live.ime .sheet .sbody{padding-bottom:30px}
-.live.ime .toast,.live.ime .netbar{bottom:12px}
+.live.ime .netbar{bottom:12px}
 .live .sheet .sbody{padding-bottom:calc(var(--bot,0px) + 30px)}
 .live .banner{top:calc(var(--top,24px) + 8px)}
 .live .banner:not(.on){transform:translateY(calc(-100% - var(--top,24px) - 30px))}
-.live .toast{bottom:calc(var(--bot,0px) + var(--bar,0px) + 24px)}
-.live .inchat .toast{bottom:calc(var(--bot,0px) + 92px)}
 
 /* Noch nicht verfügbar: Profilbild, Einstellungen-Knopf. Anhängen, Kamera und Sprachnachricht gehen seit 10.12.2026 (chat-medien.js) */
-.live #setBtn,.live #pick,.live #pick+small{display:none!important}
+.live #pick,.live #pick+small{display:none!important}
 /* Online-Punkte (seit 11.12.2026, echte Anwesenheit über Realtime): wie WhatsApp nur bei wer gerade in der App ist – offline kein Punkt */
 .live .av .sd.off{display:none}
 
@@ -84,3 +82,22 @@ body.live:has(#sh.on) .phone *:not(#sh):not(#sh *){animation-play-state:paused!i
 /* Einladungscode einer Gruppe (Teil 5): groß, ruhig, gut abzulesen */
 .gcode{margin-top:6px;padding:18px 12px;border-radius:18px;text-align:center}
 .gcode b{font-size:26px;font-weight:700;letter-spacing:.14em;font-variant-numeric:tabular-nums}
+
+/* Tablet und Querformat (14.12.2026): Inhalte stehen in derselben mittigen Spalte wie die App-Seiten (680 breit),
+   das Hintergrundbild im Gespraech bleibt ueber die ganze Breite. Auf dem Handy greift immer der kleine Rand (max). */
+.live{--sr:20px;--sp:max(var(--sr),calc((100vw - 680px)/2));--spc:max(10px,calc((100vw - 760px)/2));--spb:max(0px,calc((100vw - 560px)/2))}
+/* Seitenrand wie auf den anderen Seiten der App (MainActivity pageSide: 16 / 20 / 40) */
+@media(max-width:369.9px){.live{--sr:16px}}@media(min-width:700px){.live{--sr:40px}}
+.live .scroll{padding-left:var(--sp);padding-right:var(--sp)}
+.live .reg{padding-left:max(22px,calc((100vw - 440px)/2));padding-right:max(22px,calc((100vw - 440px)/2));overflow-y:auto}
+.live .cbody{padding-left:var(--spc);padding-right:var(--spc)}
+.live .chead{padding-left:max(8px,var(--spc));padding-right:max(8px,var(--spc))}
+.live .dock{padding-left:max(0px,calc((100vw - 760px)/2));padding-right:max(0px,calc((100vw - 760px)/2))}
+.live .pinbar{margin-left:var(--spc);margin-right:var(--spc);width:calc(100% - 2*var(--spc))}
+.live .sheet{left:var(--spb);right:var(--spb)}
+.live .banner,.live .netbar{left:max(12px,var(--spb));right:max(12px,var(--spb))}
+/* Umschalter Still/Animiert: zwei gleich breite Haelften (Markierung deckt das ganze Wort), das Suchfeld gibt auf schmalen Geraeten nach */
+.live .eaSw{display:grid;grid-template-columns:1fr 1fr}
+.live .emo .es{min-width:0}
+@media(max-width:359px){.live .eaSw button{padding:6px 8px;font-size:12px}}
+.live .gseg{margin-left:var(--spc);margin-right:var(--spc)}

@@ -111,7 +111,7 @@
     const inF = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
     let o = `<svg viewBox="0 0 ${n * s} ${n * s}">`;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x] && !inF(x, y))
-      o += `<rect class="m" style="--d:${Math.round(Math.hypot(x - mid, y - mid) * 22)}ms" x="${x * s + .6}" y="${y * s + .6}" width="${s - 1.2}" height="${s - 1.2}" rx="2" fill="${c}"/>`;
+      o += `<rect class="qp" style="--d:${Math.round(Math.hypot(x - mid, y - mid) * 22)}ms" x="${x * s + .6}" y="${y * s + .6}" width="${s - 1.2}" height="${s - 1.2}" rx="2" fill="${c}"/>`;
     o += '<g class="fd">';
     for (const [fx, fy] of [[0, 0], [n - 7, 0], [0, n - 7]])
       o += `<rect x="${fx * s + s / 2}" y="${fy * s + s / 2}" width="${6 * s}" height="${6 * s}" rx="${s * 1.4}" fill="none" stroke="${c}" stroke-width="${s}"/><rect x="${(fx + 2) * s}" y="${(fy + 2) * s}" width="${3 * s}" height="${3 * s}" rx="${s * .8}" fill="${c}"/>`;
@@ -129,7 +129,7 @@
     if (!document.getElementById('qrsStyle')) {
       const st = document.createElement('style'); st.id = 'qrsStyle';
       st.textContent = `.qrs{position:fixed;inset:0;z-index:9999;background:rgba(6,10,20,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;opacity:0;transition:opacity .28s cubic-bezier(.2,.9,.25,1);padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
-.qrs.on{opacity:1}.qrs .qv{position:relative;width:min(78vw,340px);aspect-ratio:1;border-radius:28px;overflow:hidden;transform:scale(.92);transition:transform .45s var(--spring,cubic-bezier(.3,1.32,.5,1));box-shadow:0 0 0 1px rgba(255,255,255,.18),0 20px 60px rgba(0,0,0,.5)}
+.qrs.on{opacity:1}.qrs .qv{position:relative;width:min(78vw,340px);aspect-ratio:1;border-radius:28px;overflow:hidden;transform:scale(.92);transition:transform .45s var(--spring,cubic-bezier(.22,1,.36,1));box-shadow:0 0 0 1px rgba(255,255,255,.18),0 20px 60px rgba(0,0,0,.5)}
 .qrs.on .qv{transform:none}.qrs video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
 .qrs .qf{position:absolute;inset:14%;border-radius:22px;border:3px solid rgba(255,255,255,.9);box-shadow:0 0 0 999px rgba(0,0,0,.28)}
 .qrs .qf.hit{border-color:#5be3a0;transition:border-color .15s}.qrs p{margin:0;color:#eef2f7;font:600 16px/1.4 -apple-system,system-ui,sans-serif;text-align:center;max-width:300px}
@@ -190,7 +190,7 @@
       if (n) {
         set('cards', own);
         /* für „Meine Sachen › Mit dir geteilt“ – gleiches Format wie Recv.add in der Android-App */
-        recvAdd('cards', decks.length === 1 ? `„${decks[0]}“` : `${decks.length} Module`, n === 1 ? '1 Karte' : `${n} Karten`, decks[0] || '');
+        recvAdd('cards', decks.length === 1 ? `„${decks[0]}“` : `${decks.length} Stapel`, n === 1 ? '1 Karte' : `${n} Karten`, decks[0] || '');
         changed();
       }
       return n;
@@ -229,6 +229,10 @@
       // Banner in der App bzw. Mitteilung über den Service Worker (sheet.js) – new Notification() gibt es auf dem iPhone nicht
       try { if (P && P.chatBanner) P.chatBanner(id, title, body); } catch (e) {}
     },
+    /* Gelesene Chats: ihre Mitteilung verschwindet (wie ChatNotify.read/keep in der Android-App) */
+    gelesen(id) { try { navigator.serviceWorker.ready.then(r => r.getNotifications({ tag: 'chat-' + id })).then(l => l.forEach(n => n.close())).catch(() => {}); } catch (e) {} },
+    offen(json) { try { if (document.hidden) return; const ids = new Set(JSON.parse(json).map(i => 'chat-' + i));
+      navigator.serviceWorker.ready.then(r => r.getNotifications()).then(l => l.forEach(n => { if (/^chat-/.test(n.tag || '') && !ids.has(n.tag)) n.close(); })).catch(() => {}); } catch (e) {} },
     share(t) {
       if (navigator.share) navigator.share({ text: t }).catch(() => {});
       else { try { navigator.clipboard.writeText(t); } catch (e) {} }
@@ -259,11 +263,13 @@
     ownList: () => (P && P.OwnDocs ? P.OwnDocs.listJson() : '[]'),
     hiddenDocs: () => (P && P.OwnDocs ? P.OwnDocs.hiddenJson() : '[]'),
     manage: () => { if (P && P.OwnDocs) P.OwnDocs.manageBuiltin(); },
+    /* Scanner (scanner.js): fertige Seiten [{blob, text}] in „Meine Unterlagen“ ablegen */
+    scanSave: (name, pages) => P.OwnDocs.addScan(name, pages),
     manageOwn: () => { if (P && P.OwnDocs) P.OwnDocs.manage(); },
     /* Markierte Stelle → Karteikarte (anl-karte.js): {q, a, src} im Karten-Blatt der App öffnen */
     newCard: (json) => { if (P && P.cardFrom) P.cardFrom(JSON.parse(json), () => { try { window.cardSaved(); } catch (e) {} }); },
   };
   if (!(P && P.cardFrom)) delete window.Android.newCard;
   /* „Anlagen ein- und ausblenden“ nur, wenn die App es kann */
-  if (!(P && P.OwnDocs)) delete window.Android.manage;
+  if (!(P && P.OwnDocs)) { delete window.Android.manage; delete window.Android.scanSave; }
 })();

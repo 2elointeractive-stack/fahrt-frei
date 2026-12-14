@@ -70,7 +70,7 @@
 body.app{display:block;padding:0;min-height:0;height:100vh;overflow:hidden;font-family:"NotoEmo",system-ui,sans-serif}
 .app .notes,.app .statusbar{display:none}
 .app .phone{width:100%;height:100vh;border-radius:0;box-shadow:none}
-.app .screen{padding-top:calc(var(--top,0px) + 14px);padding-bottom:calc(var(--bot,0px) + 40px)}
+.app .screen{padding:calc(var(--top,0px) + 14px) max(18px,calc(50% - 340px)) calc(var(--bot,0px) + 40px)}   /* Tablet: mittige Spalte wie die App-Seiten */
 .app .stage .paper.zoom{padding-top:calc(var(--top,0px) + 28px);padding-bottom:calc(var(--bot,0px) + 28px)}
 </style>
 </head>

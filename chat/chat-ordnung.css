@@ -1,0 +1,19 @@
+/* Ordnung im Chat (14.12.2026): eine Kopfzeile, Anfragen in der Liste, drei Reiter in der Gruppe; gehört zu chat-ordnung.js */
+.l3title{align-items:center;gap:10px;margin:0 2px 14px;min-height:46px}
+.l3title .ib3{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;position:relative;color:var(--text);flex:none}
+.l3title .ib3 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.l3title .meb{border-radius:50%;padding:0;width:42px;height:42px;display:grid;place-items:center;flex:none}
+/* viele Anfragen: eine Zeile */
+.anfz{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;text-align:left}
+.anfz .gs{display:flex;flex:none}.anfz .gs .av+.av{margin-left:-14px}.anfz .gs .av{box-shadow:0 0 0 2px var(--bg)}
+.anfz .tx{flex:1;min-width:0}.anfz .tx b{display:block;font-size:15px;font-weight:650}
+.anfz .tx span{display:block;font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anfz .chev{color:var(--faint);font-size:20px}
+/* Neuer Chat */
+.nks{margin:12px 0 12px}.nkA{margin-top:10px}
+#nkL [hidden]{display:none!important}
+/* drei Reiter; die Gruppeninfo ist eine eigene Seite */
+.gseg>button:nth-of-type(4){display:none}
+#chatBox.infos .gseg,#chatBox.infos #cSearch,#chatBox.infos #cMenu,#chatBox.infos .bk i{display:none!important}
+.chead .who .it{font-size:18px;font-weight:700}
+.chead .who .wpf{width:13px;height:13px;margin-left:3px;vertical-align:-1.5px;fill:none;stroke:var(--faint);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}

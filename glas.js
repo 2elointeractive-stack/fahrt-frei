@@ -16,10 +16,14 @@
     press() { this.pressAt = performance.now(); }
     pressStep() { const p = this.pr; p[0] = 0; p[1] = 0; p[2] = 1; p[3] = 0; if (this.pressAt < 0) return false;
       const e = (performance.now() - this.pressAt) / 1000; if (e >= .75) { this.pressAt = -1; return false; }
-      p[0] = e < .1 ? Math.sin(e / .1 * Math.PI / 2) : Math.cos(2 * Math.PI * (e - .1) / .34) * Math.exp(-(e - .1) * 7.5);
+      p[0] = e < .1 ? Math.sin(e / .1 * Math.PI / 2) : Math.cos(2 * Math.PI * (e - .1) / .42) * Math.exp(-(e - .1) * 10);
       p[1] = e < .09 ? 1 - Math.pow(1 - e / .09, 2) : Math.pow(Math.max(0, 1 - (e - .09) / .6), 1.6);
       p[2] = .3 + .85 * (1 - Math.pow(1 - Math.min(1, e / .38), 3)); p[3] = Math.max(0, 1 - Math.abs(e - .3) / .18); return true; }
-    step() { const k = this.dragging ? .32 : .11, d = this.dragging ? .55 : .74;
+    /* Zwischenbilder für 90/120-Hz-Anzeigen (wie LensTrack.show in Liquid.kt): gerechnet in 60er-Schritten, gezeigt der Stand dazwischen */
+    lies() { return [this.x, this.vx, this.bx, this.w, this.scale, this.lift]; }
+    setz(a) { [this.x, this.vx, this.bx, this.w, this.scale, this.lift] = a; }
+    show(t) { if (!this.neu) this.neu = this.lies(); const a = this.alt || this.neu, n = this.neu; t = Math.max(0, Math.min(1, t)); this.setz(n.map((v, i) => a[i] + (v - a[i]) * t)); this.pressStep(); }
+    step() { if (this.neu) { this.setz(this.neu); this.neu = null; } this.alt = this.lies(); const k = this.dragging ? .32 : .085, d = this.dragging ? .55 : .6;
       this.vx = Math.max(-30, Math.min(30, this.vx * d + (this.tx - this.x) * k)); this.x += this.vx;
       const m = 4; if (this.x < this.lo) { this.x = this.lo - m * (1 - Math.exp(-(this.lo - this.x) / m)); if (this.vx < 0) this.vx *= .35; }
       if (this.x > this.hi) { this.x = this.hi + m * (1 - Math.exp(-(this.x - this.hi) / m)); if (this.vx > 0) this.vx *= .35; }
@@ -30,7 +34,7 @@
       const pressing = this.pressStep(); if (reduce()) { this.x = this.bx = this.tx; this.vx = this.bvx = 0; this.w = this.tw; }
       return pressing || Math.abs(this.tx - this.x) > .05 || Math.abs(this.vx) > .05 || Math.abs(this.tx - this.bx) > .3 || Math.abs(this.bvx) > .05 ||
         Math.abs(this.tw - this.w) > .3 || Math.abs(this.scale - (this.dragging ? 1 + .14 * this.amp : 1)) > .002 || this.lift > .003; }
-    jump(x, w) { this.x = this.tx = this.bx = x; this.bvx = this.vx = 0; this.w = this.tw = w; }
+    jump(x, w) { if (this.neu) { this.setz(this.neu); this.neu = null; } this.alt = null; this.x = this.tx = this.bx = x; this.bvx = this.vx = 0; this.w = this.tw = w; }
   }
   function gel(aX, aY, aW, aH, aR, hasB, bX, bW, bH, bR, bK, step) {
     aR = Math.min(aR, aW / 2, aH / 2); bR = Math.min(bR, bW / 2, bH / 2); const P = new Path2D();
@@ -93,15 +97,16 @@
        zwei Pillen übereinander („Knöpfe doppelt“, gemeldet 12.12.2026 im Gruppen-Chat, galt für alle Umschalter) */
     seg.classList.add('q1');
     seg.querySelectorAll(':scope>canvas.glc').forEach(c => c.remove());
-    const L = new Track(), cv = document.createElement('canvas'); cv.className = 'qgl'; seg.insertBefore(cv, seg.firstChild); const g = cv.getContext('2d');
-    const btns = () => [...seg.querySelectorAll(':scope>button')], ctr = b => b.offsetLeft + b.offsetWidth / 2;
+    const L = new Track(), cv = document.createElement('canvas'); seg._L = L; cv.className = 'qgl'; seg.insertBefore(cv, seg.firstChild); const g = cv.getContext('2d');
+    const btns = () => [...seg.querySelectorAll(':scope>button')].filter(b => b.offsetWidth),   // ausgeblendete Knöpfe zählen nicht (sonst klemmt die Linse am Rand)
+      ctr = b => b.offsetLeft + b.offsetWidth / 2;
     let cur = null, ready = false, running = false, last = 0, acc = 0, W = 0, H = 0, dpr = 1;
     const nearest = x => { let best = null, d = 1e9; btns().forEach(b => { const k = Math.abs(ctr(b) - x); if (k < d) { d = k; best = b; } }); return best; };
     function size() { const w = seg.clientWidth, h = seg.clientHeight; if (!w || !h) return false; dpr = Math.min(3, devicePixelRatio || 1);
       if (w !== W || h !== H) { W = w; H = h; cv.style.width = w + 2 * PAD + 'px'; cv.style.height = h + 2 * PAD + 'px'; cv.width = (w + 2 * PAD) * dpr; cv.height = (h + 2 * PAD) * dpr; } return true; }
     function to(b, jump) { if (!b || !size()) return; cur = b; L.tx = ctr(b); L.tw = b.offsetWidth; if (jump || !ready) { L.jump(L.tx, L.tw); ready = true; } kick(); }
     function kick() { const bs = btns(); if (bs.length) { L.lo = ctr(bs[0]); L.hi = ctr(bs[bs.length - 1]); } if (running) return; running = true; last = performance.now(); acc = 0; requestAnimationFrame(frame); }
-    function frame(t) { acc = Math.min(acc + (t - last), 100); last = t; let moving = true; while (acc >= STEP) { moving = L.step(); acc -= STEP; } draw();
+    function frame(t) { acc = Math.min(acc + (t - last), 100); last = t; let moving = true; while (acc >= STEP) { moving = L.step(); acc -= STEP; } L.show(moving || L.dragging ? acc / STEP : 1); draw();
       if (moving || L.dragging) requestAnimationFrame(frame); else running = false; }
     function draw() {
       if (!size()) return; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W + 2 * PAD, H + 2 * PAD);
@@ -132,8 +137,11 @@
     all.add(() => { W = H = 0; draw(); });
     const sync = jump => { const b = seg.querySelector(':scope>button.on'); if (b && b !== cur) to(b, jump); };
     new MutationObserver(() => sync(false)).observe(seg, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    new ResizeObserver(() => { W = H = 0; if (cur && size()) { L.jump(ctr(cur), cur.offsetWidth); draw(); } else sync(true); }).observe(seg);
-    requestAnimationFrame(() => sync(true));
+    /* Gedreht/aufgeklappt, während die Linse noch glitt: draw() hatte die neue Breite schon übernommen, der Vergleich nur der Breite ließ die Linse an der alten Stelle stehen. Darum zählt, ob ihr Ziel noch auf dem Knopf liegt. */
+    new ResizeObserver(() => { const da = seg.querySelector(':scope>button.on'); if (da && da.offsetWidth) cur = da;
+      if (cur && W && seg.clientWidth === W && seg.clientHeight === H && (L.dragging || Math.abs(L.tx - ctr(cur)) < .6 && Math.abs(L.tw - cur.offsetWidth) < .6)) return; W = H = 0; if (cur && size()) { L.jump(ctr(cur), cur.offsetWidth); const bs = btns(); L.lo = ctr(bs[0]); L.hi = ctr(bs[bs.length - 1]); draw(); } else sync(true); }).observe(seg);
+    // Seite mitten in der Bewegung neu aufgebaut: Linse läuft von der alten Stelle und mit altem Schwung weiter (Weich in app.js)
+    requestAnimationFrame(() => { const e = seg._erbe; seg._erbe = null; if (e && e.w) { Object.assign(L, e, { dragging: false }); ready = true; } sync(!e); draw(); });
     /* Finger (überarbeitet 12.12.2026): Ein TIPP bewegt die Linse nicht mehr sofort zum Finger. Vorher fuhr sie beim Tipp auf
        „Neu“ oder eine Gruppe quer durch die Leiste und wieder zurück, während schon das Blatt/die Gruppe aufging – die
        Bewegung brach mittendrin ab. Jetzt: Tipp = der Knopf drückt sich kurz ein (Feder); wird er dadurch die gewählte Seite,
@@ -168,7 +176,7 @@
      C) Was neu eingeschaltet wird (Chips, Häkchen): springt kurz mit Feder auf. */
   const on = () => document.body.classList.contains('q');
   // window.QSKIP: weitere Bereiche ohne Auswahl-Linse/Licht (der Chat setzt dort seine Blätter, Meldungen und den Kopf)
-  const SKIP = el => el.closest('#tabs,#pv,.seg,.l3seg,.wsheet,.hwbox' + (window.QSKIP ? ',' + window.QSKIP : ''));
+  const SKIP = el => el.closest('#tabs,#pv,.seg,.l3seg,.wsheet,.hwbox,.m .opt,.rsvp' + (window.QSKIP ? ',' + window.QSKIP : ''));
   const PRESS = '.pr,.btn,.chip,.qpick,.row,.drow,.dch,.glass[role=button],button';
   document.addEventListener('pointerdown', e => {
     if (!on() || e.button > 0) return; const el = e.target.closest(PRESS); if (!el || SKIP(el)) return;
@@ -180,21 +188,22 @@
   }, true);
 
   // B) Auswahl-Linse
-  const QS = { k: .1, d: .68 };   // etwas ruhiger als die Leiste (die bleibt vorn)
+  const QS = { k: .075, d: .57 };   // etwas ruhiger als die Leiste (die bleibt vorn)
   function lensFor(par) {
     if (par._ql) { if (!par._ql.el.isConnected) par.append(par._ql.el); return par._ql; }
     if (getComputedStyle(par).position === 'static') par.style.position = 'relative';
     const el = document.createElement('i'); el.className = 'qsel'; par.append(el);
     const L = par._ql = { el, x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0, tx: 0, ty: 0, tw: 0, th: 0, a: 0, ta: 0, run: false, hit: -1, r: '20px' };
-    const step = () => {
-      for (const [p, v, t] of [['x', 'vx', 'tx'], ['y', 'vy', 'ty'], ['w', 'vw', 'tw'], ['h', 'vh', 'th']]) { L[v] = L[v] * QS.d + (L[t] - L[p]) * QS.k; L[p] += L[v]; }
-      L.a += (L.ta - L.a) * .2;
+    let zl = 0, rest = 0;   // 60er-Schritte wie überall: ein Schritt je Bild lief auf 120-Hz-Anzeigen doppelt so schnell
+    const step = z => { rest = zl && z - zl < 200 ? rest + z - zl : STEP; zl = z; if (rest < STEP - 1) { requestAnimationFrame(step); return; }
+      for (; rest >= STEP - 1; rest -= STEP) { for (const [p, v, t] of [['x', 'vx', 'tx'], ['y', 'vy', 'ty'], ['w', 'vw', 'tw'], ['h', 'vh', 'th']]) { L[v] = L[v] * QS.d + (L[t] - L[p]) * QS.k; L[p] += L[v]; }
+      L.a += (L.ta - L.a) * .2; }
       const sp = Math.min(.16, Math.hypot(L.vx, L.vy) * .01), ang = Math.abs(L.vy) > Math.abs(L.vx);   // Dehnung in Bewegungsrichtung
       let sx = ang ? 1 - sp * .5 : 1 + sp, sy = ang ? 1 + sp : 1 - sp * .5;
-      if (L.hit >= 0) { const e = (performance.now() - L.hit) / 1000; if (e > .75) L.hit = -1; else { const q = e < .1 ? Math.sin(e / .1 * Math.PI / 2) : Math.cos(2 * Math.PI * (e - .1) / .34) * Math.exp(-(e - .1) * 7.5); sx *= 1 + .03 * q; sy *= 1 - .05 * q; } }
+      if (L.hit >= 0) { const e = (performance.now() - L.hit) / 1000; if (e > .75) L.hit = -1; else { const q = (e < .1 ? Math.sin(e / .1 * Math.PI / 2) : Math.cos(2 * Math.PI * (e - .1) / .42) * Math.exp(-(e - .1) * 10)) * Math.min(1, (.75 - e) / .25); sx *= 1 + .03 * q; sy *= 1 - .05 * q; } }
       el.style.cssText = `left:${L.x}px;top:${L.y}px;width:${L.w}px;height:${L.h}px;opacity:${L.a};border-radius:${L.r};transform:scale(${sx},${sy})`;
       const moving = L.hit >= 0 || Math.abs(L.ta - L.a) > .01 || ['vx', 'vy', 'vw', 'vh'].some(v => Math.abs(L[v]) > .05) || Math.abs(L.tx - L.x) + Math.abs(L.ty - L.y) > .3;
-      if (moving) requestAnimationFrame(step); else L.run = false;
+      if (moving) requestAnimationFrame(step); else { L.run = false; zl = 0; }
     };
     L.kick = () => { if (!L.run) { L.run = true; requestAnimationFrame(step); } };
     return L;

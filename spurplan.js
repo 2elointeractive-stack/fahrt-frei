@@ -335,7 +335,7 @@ const Spurplan = (() => {
       if (reduce) return face();
       card.style.transition = 'transform .16s cubic-bezier(.4,0,1,1)'; card.style.transform = 'perspective(1400px) rotateY(90deg)';
       setTimeout(() => { face(); card.style.transition = 'none'; card.style.transform = 'perspective(1400px) rotateY(-90deg)'; card.offsetWidth;
-        card.style.transition = 'transform .42s cubic-bezier(.3,1.35,.5,1)'; card.style.transform = 'perspective(1400px) rotateY(0deg)';
+        card.style.transition = 'transform .42s var(--spring)'; card.style.transform = 'perspective(1400px) rotateY(0deg)';
         setTimeout(() => { card.style.transition = ''; card.style.transform = ''; }, 440); }, 160);
     };
     press(card, () => {}); card.addEventListener('click', (e) => { if (e.target.closest('.chip') || e.target.closest('.spcn.hid')) return; flip(); });

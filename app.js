@@ -95,7 +95,10 @@ const kindColor = (t) => t === 'lek' ? 'var(--accent)' : t === 'ex' ? 'var(--red
 
 /* ---------- Karten (Content.kt) ---------- */
 const DECKS = ['Modul 1 & 2', 'Modul 3', 'Modul 4', 'Modul 10', 'Modul 5', 'Modul 6', 'Modul 7', 'Modul 8', 'Modul 9', 'Modul 11', 'Modul 12'];
-const DECK_COLS = ['#f0a36b', '#ef6f7b', '#5b8cff', '#34c77b', '#b07cff', '#f5c542', '#3cc6d6', '#8a93a6'];
+const DECK_COLS = ['#f0a36b', '#ef6f7b', '#5b8cff', '#34c77b', '#b07cff', '#f5c542', '#3cc6d6', '#8a93a6',
+  /* nur hinten anhängen: gespeichert ist die Nummer */
+  '#f58fb8', '#e06bd0', '#c9a7f5', '#7f7bf0', '#7cc0ff', '#3aa5e8', '#2fb5a0', '#86e0c4', '#7ccf4e', '#b5d94c', '#8fa86a', '#ff8a4c', '#ff6a5c', '#c98d62', '#f7b5a0', '#c9ced8'];
+const DECK_ORDER = [1, 20, 19, 0, 22, 5, 17, 16, 3, 15, 14, 6, 12, 13, 2, 11, 4, 10, 9, 8, 21, 18, 7, 23];
 const javaHash = (s) => { let x = 0; for (const ch of s) x = (Math.imul(31, x) + ch.charCodeAt(0)) | 0; return x; };
 const Content = {
   MODULES: 12, cards: [], sigWeak: [],
@@ -145,7 +148,8 @@ const Content = {
     return d.split(/[ \-–]/).filter(w => w && /[\p{L}\p{N}]/u.test(w[0])).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?'; },
   abbr(d) { return (Store.get('deckAbbr', {})[d] || '').trim() || this.autoAbbr(d); },
   setAbbr(d, s) { const o = Store.get('deckAbbr', {}), v = String(s || '').trim().slice(0, 4); if (v) o[d] = v; else delete o[d]; Store.set('deckAbbr', o); },
-  colIdx(d) { const o = Store.get('deckCol', {}); const i = o[d]; if (i >= 0 && i < DECK_COLS.length) return i; const k = DECKS.indexOf(d); return (k >= 0 ? k : Math.abs(javaHash(d))) % DECK_COLS.length; },
+  colIdx(d) { const o = Store.get('deckCol', {}); const i = o[d]; if (i >= 0 && i < DECK_COLS.length) return i; const k = DECKS.indexOf(d); return (k >= 0 ? k : Math.abs(javaHash(d))) % 8; },
+  freeCol() { const u = new Set(this.decks().map(d => this.colIdx(d))), i = DECK_COLS.findIndex((_, k) => !u.has(k)); return i >= 0 ? i : this.decks().length % DECK_COLS.length; },
   setCol(d, i) { const o = Store.get('deckCol', {}); if (i == null) delete o[d]; else o[d] = i; Store.set('deckCol', o); },
   addDeck(n, col) { Store.set('decksOwn', this.extra().concat(n)); this.setCol(n, col);
     Store.set('decksDel', Store.get('decksDel', []).filter(x => x !== n)); },   // wie Content.kt
@@ -179,7 +183,12 @@ const Content = {
 };
 
 /* ---------- Feder (wie Spring in der Android-App) ---------- */
+/* dieselbe Feder wie --spring in app.css, für element.animate() (dort geht kein var()) */
+const FEDER = CSS.supports('transition-timing-function', 'linear(0,1)') ? 'linear(0,0.0107,0.0388,0.0794,0.1284,0.1828,0.2401,0.2984,0.3562,0.4125,0.4666,0.5178,0.5659,0.6107,0.6521,0.6901,0.7248,0.7564,0.7849,0.8106,0.8337,0.8543,0.8727,0.889,0.9034,0.9162,0.9274,0.9373,0.946,0.9536,0.9602,0.9659,0.9709,0.9752,0.9789,0.9822,0.9849,0.9873,0.9893,0.9911,0.9926,0.9938,0.9949,0.9958,0.9965,0.9972,0.9977,0.9982,0.9985,0.9988,0.9991,0.9993,1,1,1,1,1,1,1,1,1)' : 'cubic-bezier(.22,1,.36,1)';
+/* cubic-bezier(.4,0,.2,1) als Funktion, für Bewegungen Bild für Bild (Ease.ZU in Liquid.kt) */
+function ZU(x) { let a = 0, b = 1, s = x; for (let i = 0; i < 18; i++) { s = (a + b) / 2; const m = 1 - s; if (3 * m * m * s * .4 + 3 * m * s * s * .2 + s * s * s < x) a = s; else b = s; } return 3 * (1 - s) * s * s + s * s * s; }
 function spring(get, set, to, { k = 420, d = 24, done } = {}) {
+  d = Math.max(d, 1.72 * Math.sqrt(k));   // gleitet aus, statt hin und her zu schwingen (14.12.2026)
   let v = 0, x = get(), last = performance.now(), id;
   const step = (now) => {
     const dt = Math.min(.032, (now - last) / 1000); last = now;
@@ -207,7 +216,7 @@ function press(el, onTap) {
   if (!el.hasAttribute('tabindex') && el.tagName !== 'BUTTON') el.tabIndex = 0;
   return el;
 }
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
+function toast(t) { Kapsel.zeig(t); }   // kapsel.js
 
 /* ---------- Seiten ---------- */
 const App = { cur: 0, pages: [] };
@@ -223,7 +232,7 @@ const Home = {
   todo() {
     const karten = (n) => n === 1 ? '1 Karte' : `${n} Karten`;
     /* Online-Version startet ohne Karten: erst anlegen oder im Chat schicken lassen */
-    if (!Content.cards.length) return { title: 'Noch keine Karteikarten', why: 'Leg deine ersten an – oder lass dir Karten und Module im Chat schicken.', open: 0, weak: 0, n: 0, deck: 'Alle', empty: true };
+    if (!Content.cards.length) return { title: 'Noch keine Karteikarten', why: 'Leg deine ersten an – oder lass dir Karten und Stapel im Chat schicken.', open: 0, weak: 0, n: 0, deck: 'Alle', empty: true };
     const lek = Data.leks().find(e => !Data.isOver(e));
     if (lek && lek.n > 0) {
       const mc = Content.modCards(lek.n), o = mc.filter(c => !Content.known(c)).length;
@@ -258,7 +267,7 @@ const Home = {
     const hr = new Date().getHours(), nm = this.name();
     const hello = (nm ? `Hey ${nm}` : hr < 11 ? 'Guten Morgen' : hr < 17 ? 'Hallo' : 'Guten Abend') + ' 👋';
     const head = h(`<div class="head"><div class="t"><div class="hello">${esc(hello)}</div><div class="title">Fahrt frei</div></div></div>`);
-    head.append(press(h(`<button class="ibtn glass" aria-label="Einstellungen">${ico(ICON.GEAR)}</button>`), () => SettingsSheet.open()));
+    head.append(press(h(`<button class="ibtn glass" aria-label="Einstellungen">${ico(ICON.GEAR)}</button>`), () => SettingsPage.open()));
     col.append(head);
     col.append(press(h(`<div class="search">${ico(ICON.SEARCH)}<span>Alles durchsuchen …</span></div>`), () => { SearchPage.reset(); go(SEARCH); }));
 
@@ -309,6 +318,8 @@ const Home = {
     box.append(mh, list); col.append(box);
 
     const mine = h(`<div class="glass" style="margin-top:10px"></div>`);
+    /* Anlagen: fester Platz auf der Startseite (14.12.2026) – standen nur ganz unten in den Einstellungen */
+    mine.append(press(h(`<div class="lrow"><div class="lead">${ico(ICON.BOOK)}</div><div class="tx"><b>Anlagen</b><span>Richtlinien lesen und durchsuchen</span></div>${ico(ICON.CHEV, 'i chev')}</div>`), () => AnlWeb.open()));
     const nw = Recv.newCount();   // Merker heißt „nw“ (wie Android Recv) – mit !r.seen blieb „1 neu“ für immer stehen
     mine.append(press(h(`<div class="lrow"><div class="lead">${ico(ICON.BOX)}</div><div class="tx"><b>Meine Sachen</b><span>${Content.cards.length} Karten · Speicherstand</span></div>${nw > 0 ? `<span class="tag">${nw} neu</span>` : ''}${ico(ICON.CHEV, 'i chev')}</div>`), () => go(MINE)));
     col.append(mine);
@@ -360,20 +371,56 @@ const soon = (name) => ({ build(col) { col.append(h(`<div class="soon"><h2>${nam
 App.pages = [Home, soon('Karten'), soon('Üben'), soon('Signale'), soon('Spurplan'), soon('Arbeitsmittel')];
 
 /* Seite neu aufbauen; top = false behält die Scroll-Stelle (wie a.rebuild(top = false)) */
+/* Am selben Platz bleiben (wie MainActivity.ortZurueck): aus einer Unterseite oder über die Leiste zurück → dort weiter, wo man war */
+const Ort = { orte: {}, jetzt: '', reiter: false,
+  von(i) { const v = (o) => o.run ? 'run' : o.view === 'home' ? '' : o.view;
+    return i + '/' + (i === 1 ? (Cards.listView ? 'verwalten' : '') : i === 2 ? (Exam.run ? 'run' : '') : i === 3 ? v(Signals) : i === 4 ? v(Spurplan) : i === 5 ? (AmPage.run ? 'run' : AmPage.sel || '') : i === SETTINGS ? SettingsPage.sub : ''); },
+  stelle(alt, neu) { if (!alt || alt === neu) return 0; const [as, au] = alt.split('/'), [ns, nu] = neu.split('/');
+    const zur = as === ns ? !nu && au !== 'verwalten' || nu === 'list' && au === 'item' : this.reiter || ns === '0';
+    return zur ? this.orte[neu] || 0 : 0; } };
 function render(i, top = true) {
   /* Nur die aktuelle Seite zeichnen. Verzögerte Aufrufe (Umschalter nach der Linsen-Animation, Quiz-Ende …) holten sonst
      eine andere Seite zurück in den Vordergrund, obwohl man schon weiter war (Fehler 10.12.2026: Üben blieb „hängen“). */
   if (i !== App.cur) return;
   const pg = $('#pages'); let el = pg.querySelector(`.page[data-i="${i}"]`);
   if (!el) { el = h(`<section class="page" data-i="${i}"><div class="col"></div></section>`); pg.append(el); }
-  const keep = el.scrollTop, col = el.firstChild; col.innerHTML = '';
+  const alt = Ort.jetzt, altEl = pg.querySelector('.page.on'); if (alt && altEl) Ort.orte[alt] = altEl.scrollTop;
+  const neuOrt = Ort.von(i), zurY = top ? Ort.stelle(alt, neuOrt) : 0; Ort.jetzt = neuOrt;
+  const keep = el.scrollTop, col = el.firstChild, weich = Weich.vor(el, col); col.innerHTML = '';
   Help.ctx = null; if (window.Nudge) Nudge.open = false;   // die Seite setzt beides selbst, wenn eine Frage offen ist
   App.pages[i].build(col);
   wissenSeg(i, col);
   if (!top) col.querySelectorAll('.in').forEach(c => { c.classList.remove('in'); });
   pg.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p === el));
-  el.scrollTop = top ? 0 : keep;
+  el.scrollTop = top ? zurY : keep;
+  Weich.nach(weich, el, col, top, keep);
 }
+/* Neuaufbau derselben Seite: nichts wird hart ausgetauscht. Was sich geändert hat, blendet über; was gleich blieb, steht still; die Linse
+   eines Umschalters läuft von ihrer Stelle weiter (14.12.2026: „sieht am Ende abrupt aus“, war bei jedem Umschalten so). */
+const Weich = {
+  rein: (e) => (e.outerHTML || '').replace(/(class="slens"[^>]*?) style="[^"]*"/g, '$1').replace(/(animation-delay|transition|transform|opacity|will-change):[^;"]*;?\s*/g, '')
+    .replace(/ style="\s*"/g, '').replace(/class="([^"]*)"/g, (_, c) => 'class="' + c.split(/\s+/).filter(k => k && k !== 'in').join(' ') + '"'),
+  vor(el, col) {
+    if (typeof reduce !== 'undefined' && reduce || !el.classList.contains('on') || !col.firstChild || el.classList.contains('pghost')) return null;
+    el.querySelectorAll(':scope > .wgeist').forEach(g => g.remove());
+    const y = el.scrollTop, hoch = el.clientHeight;
+    return { kinder: [...col.children].map(e => ({ e, t: e.offsetTop, l: e.offsetLeft, w: e.offsetWidth, h: e.offsetHeight, s: this.rein(e), da: e.offsetTop + e.offsetHeight > y - 40 && e.offsetTop < y + hoch + 40 })),
+      segs: [...col.querySelectorAll('.seg')].filter(s => s.lage).map(s => [s.textContent, s.lage(), s._L]) };
+  },
+  nach(v, el, col, top, keep) {
+    if (!v || !el.isConnected) return;
+    const neu = [...col.children], alt = new Map(); v.kinder.forEach(k => alt.set(k.s, (alt.get(k.s) || 0) + 1));
+    const gleich = new Set(); neu.forEach(e => { const s = this.rein(e), n = alt.get(s); if (n) { alt.set(s, n - 1); gleich.add(s); } else if (!top) e.classList.add('wneu'); });
+    col.querySelectorAll('.seg').forEach(s => { const a = v.segs.find(x => x[0] === s.textContent); if (a && s.von) { s.von(a[1]); s._erbe = a[2]; } });
+    if (!top) setTimeout(() => neu.forEach(e => e.classList.remove('wneu')), 320);
+    const weg = v.kinder.filter(k => k.da && !k.e.isConnected && !gleich.has(k.s)); if (!weg.length) return;
+    const g = document.createElement('div'); g.className = 'wgeist'; g.setAttribute('aria-hidden', 'true'); const dy = top ? -keep : 0;
+    g.style.height = Math.max(col.offsetTop + col.offsetHeight, 1) + 'px';
+    for (const k of weg) { const e = k.e; e.classList.remove('in'); e.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); e.removeAttribute('id');
+      e.style.cssText += `;position:absolute;margin:0;left:${k.l}px;top:${k.t + dy}px;width:${k.w}px;height:${k.h}px;animation:none;opacity:1`; g.append(e); }
+    el.append(g); setTimeout(() => g.remove(), 200);
+  },
+};
 /* „Wissen“: über den Übersichten von Signale, Spurplan und Arbeitsmittel der Umschalter (gleiche Gel-Linse wie überall);
    in einem geöffneten Eintrag oder Quiz nicht – dort gibt es „Zurück“ */
 App.wissenHome = (i) => i === 3 ? Signals.view === 'home' && !Signals.run : i === 4 ? Spurplan.view === 'home' && !Spurplan.run : i === 5 ? !AmPage.sel && !AmPage.run : false;
@@ -384,7 +431,8 @@ function wissenSeg(i, col) {
      Titel und Umschalter stehen still, nur der Inhalt darunter gleitet herein (wie MainActivity.go, gemeldet 12.12.2026 „abrupt“) */
   const keep = App.keepSeg; App.keepSeg = null;
   let s;
-  if (keep && keep.isConnected) { const ph = document.createElement('div'); ph.className = 'mb14'; ph.style.height = keep.offsetHeight + 'px'; keep.replaceWith(ph); s = keep; }
+  if (keep && keep.isConnected) { const ph = document.createElement('div'); ph.className = 'mb14'; ph.style.height = keep.offsetHeight + 'px'; keep.replaceWith(ph); s = keep;
+    if (!keep.querySelectorAll('.sb')[i - 3].classList.contains('on')) keep.set(i - 3); }   // Seite nicht ueber den Umschalter gewechselt: Linse zieht nach
   else { s = Seg(WISSEN, i - 3, (k) => go(3 + k)); s.classList.add('mb14', 'wseg'); }
   const t = col.querySelector('.thead');
   if (t) { t.querySelector('h1').textContent = 'Wissen'; t.after(s); } else col.prepend(s);
@@ -394,10 +442,11 @@ function wissenSeg(i, col) {
   else if (s.previousElementSibling && s.previousElementSibling.classList.contains('in')) { s.classList.add('in'); s.style.animationDelay = '28ms'; }
 }
 /* Seiten 6–8 (Kalender, Suche, Meine Sachen) gehören zur Startseite: Leiste bleibt auf „Start“ */
-const HASH = ['start', 'karten', 'ueben', 'signale', 'spurplan', 'arbeitsmittel', 'kalender', 'suche', 'meine'];
+const HASH = ['start', 'karten', 'ueben', 'signale', 'spurplan', 'arbeitsmittel', 'kalender', 'suche', 'meine', 'einstellungen'];
 /* „Zurück“ wie onBackPressed (MainActivity.kt) – für die Zurück-Taste/-Geste des Browsers. true = etwas geschlossen */
 App.back = function () {
   const qs = document.querySelector('.qrs'); if (qs) { const x = qs.querySelector('.qrx, button'); if (x) x.click(); else qs.remove(); return true; }
+  if (Frage.close()) return true;   // Nachfrage liegt über allem
   if (Sheet.el && Sheet.el.classList.contains('top')) { Sheet.close(); return true; }   // Blatt liegt über den Anlagen: erst das Blatt zu
   const w = window.WebSheet && WebSheet.top(); if (w) { w.back(); return true; }
   if (window.HelpWeb && HelpWeb.isOpen && HelpWeb.back) { HelpWeb.back(); return true; }
@@ -414,6 +463,7 @@ App.back = function () {
   if (App.cur === 4 && !Spurplan.busy && Spurplan.view !== 'home') { Spurplan.back(); return true; }
   if (App.cur === 5 && AmPage.sel && !AmPage.run) { AmPage.open(null); render(5); return true; }
   if (App.cur === 6 && CalPage.back()) return true;
+  if (App.cur === SETTINGS && SettingsPage.back()) return true;
   if (App.cur !== 0) { go(0); return true; }
   return false;
 };
@@ -454,7 +504,7 @@ const Tabs = {
     bar.addEventListener('pointermove', (e) => { if (!drag) return; if (Math.abs(e.clientX - x0) > 6) moved = true; if (!moved) return;
       const r = bar.getBoundingClientRect(), i = at(e.clientX); this.x = Math.max(this.L[0], Math.min(this.L[this.L.length - 1] + this.W[this.W.length - 1] - this.w, e.clientX - r.left - this.w / 2)); this.hover(i); this.paint(); });
     const end = (e, ok) => { if (!drag) return; drag = false; stopS(); stopS = spring(() => this.s || 1, (v) => { this.s = v; this.paint(); }, 1, { k: 320, d: 13 });
-      if (ok) { const p = this.pageOf(at(e.clientX)); App.fromSearch = false; if (p !== App.cur) go(p); else { if (ChatWeb.isOpen && !ChatWeb.locked) ChatWeb.hide(false, true); this.select(p); } } else this.select(App.cur); };   // Tab gewählt = nicht mehr „aus der Suche“ (goTab)
+      if (ok) { const p = this.pageOf(at(e.clientX)); App.fromSearch = false; if (p !== App.cur) { Ort.reiter = true; go(p); Ort.reiter = false; } else { if (ChatWeb.isOpen && !ChatWeb.locked) ChatWeb.hide(false, true); this.select(p); } } else this.select(App.cur); };   // Tab gewählt = nicht mehr „aus der Suche“ (goTab)
     bar.addEventListener('pointerup', (e) => end(e, true));
     bar.addEventListener('pointercancel', (e) => end(e, false));
     addEventListener('keydown', (e) => { if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -475,7 +525,7 @@ const Tabs = {
   /* Seite ↔ Reiter: 3–5 gehören zu „Wissen“, 6–8 (Kalender, Suche, Meine Sachen) zu „Start“, 'chat' zu „Chat“ */
   tabOf: (p) => (p === 'chat' ? 4 : p > 5 ? 0 : p >= 3 ? 3 : p),
   pageOf: (t) => (t === 4 ? 'chat' : t === 3 ? (App.cur >= 3 && App.cur <= 5 ? App.cur : Store.get('wissenLast', 3)) : t),
-  jump(p) { const i = this.tabOf(p); this.x = this.L[i]; this.w = this.W[i]; this.paint(); },
+  jump(p) { const i = this.tabOf(typeof ChatWeb !== 'undefined' && ChatWeb.isOpen && !ChatWeb.locked ? 'chat' : p); /* Chat offen: Linse bleibt auf „Chat“ */ this.x = this.L[i]; this.w = this.W[i]; this.paint(); },
   select(pg) {
     const i = this.tabOf(pg);
     this.tabs.forEach((b, k) => b.classList.toggle('on', k === i)); this.hover(-1);

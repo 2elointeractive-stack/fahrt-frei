@@ -17,14 +17,14 @@
     if (L.pressAt < 0) return false;
     const e = (now() - L.pressAt) / 1000;
     if (e >= 0.75) { L.pressAt = -1; return false; }
-    pr[0] = e < 0.1 ? Math.sin(e / 0.1 * Math.PI / 2) : Math.cos(2 * Math.PI * (e - 0.1) / 0.34) * Math.exp(-(e - 0.1) * 7.5);
+    pr[0] = e < 0.1 ? Math.sin(e / 0.1 * Math.PI / 2) : Math.cos(2 * Math.PI * (e - 0.1) / 0.42) * Math.exp(-(e - 0.1) * 10);
     pr[1] = e < 0.09 ? 1 - Math.pow(1 - e / 0.09, 2) : Math.pow(Math.max(0, 1 - (e - 0.09) / 0.6), 1.6);
     pr[2] = 0.3 + 0.85 * (1 - Math.pow(1 - Math.min(1, e / 0.38), 3));
     pr[3] = Math.max(0, 1 - Math.abs(e - 0.3) / 0.18);
     return true;
   }
   function step() {
-    const k = L.dragging ? 0.32 : 0.11, d = L.dragging ? 0.55 : 0.74, vmax = 30;
+    const k = L.dragging ? 0.32 : 0.085, d = L.dragging ? 0.55 : 0.6, vmax = 30;
     L.vx = Math.max(-vmax, Math.min(vmax, L.vx * d + (L.tx - L.x) * k)); L.x += L.vx;
     const m = 4;
     if (L.x < L.lo) { L.x = L.lo - m * (1 - Math.exp(-(L.lo - L.x) / m)); if (L.vx < 0) L.vx *= 0.35; }
@@ -106,7 +106,12 @@
     size(); addEventListener('resize', () => setTimeout(size, 50));
     { let s0 = ''; new ResizeObserver(() => { const k = bar.clientWidth + 'x' + bar.clientHeight; if (k !== s0) { s0 = k; setTimeout(size, 0); } }).observe(bar); }   // Leistenform/Breite geändert
   }
-  function size() { dpr = devicePixelRatio || 1; const w = bar.clientWidth + 60, h = bar.clientHeight + 60; cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px'; L.lo = ctr(0); L.hi = ctr(Tabs.tabs.length - 1); jump(ctr(Tabs.tabOf(App.cur)), Tabs.W[Tabs.tabOf(App.cur)]); paint(); }
+  function size() { dpr = devicePixelRatio || 1; const w = bar.clientWidth + 60, h = bar.clientHeight + 60; cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px'; sync(true); paint(); }
+  /* Sitz der Linse (14.12.2026): Das Ziel kommt immer frisch aus dem gewählten Reiter (Tabs.sel) und den aktuellen Maßen. Früher wurde es
+     nur einmal gemerkt – nach dem Loslassen stand es auf dem Finger, nach einer neuen Ausmessung (Schrift, Drehen) oder bei offenem Chat
+     auf dem falschen Platz. snap = ohne Bewegung hinsetzen. */
+  function sync(snap) { const i = Math.max(0, Math.min(Tabs.tabs.length - 1, Tabs.sel ?? Tabs.tabOf(App.cur))); L.lo = ctr(0); L.hi = ctr(Tabs.tabs.length - 1);
+    if (snap && !L.dragging) jump(ctr(i), Tabs.W[i]); else if (!L.dragging) { L.tx = ctr(i); L.tw = Tabs.W[i]; } }
   const ctr = (i) => Tabs.L[i] + Tabs.W[i] / 2;
   const rgba = (c, a) => { const d = document.createElement('i'); d.style.color = c; document.body.append(d); const m = getComputedStyle(d).color.match(/[\d.]+/g); d.remove(); return `rgba(${m[0]},${m[1]},${m[2]},${a})`; };
   let accC = '', accRGB = (a) => '';
@@ -377,14 +382,19 @@
   setInterval(() => { if (GS.sT && !GS.script && !GS.beads.length && !document.hidden && !gReduce()) { GS.vy -= 1.1; gWob(.9); GS.dirty = true; gKick(); } }, 5200);
 
   /* ---------- Takt: Physik immer in 60er-Schritten ---------- */
-  let running = false, last = 0, acc = 0;
+  let running = false, last = 0, acc = 0, alt = null;
+  const lies = () => [L.x, L.vx, L.bx, L.w, L.scale, L.lift], setz = a => { [L.x, L.vx, L.bx, L.w, L.scale, L.lift] = a; };
   function frame(t) {
     acc = Math.min(acc + (t - last), 100); last = t; let moving = true;
-    while (acc >= 1000 / 60) { moving = step(); acc -= 1000 / 60; }
-    paint();
+    sync();
+    while (acc >= 1000 / 60) { alt = lies(); moving = step(); acc -= 1000 / 60; }
+    if (!moving && !L.dragging) { sync(true); L.scale = 1; L.lift = 0; alt = null; }   // angekommen: genau mittig
+    // Zwischenbild für 90/120-Hz-Anzeigen (wie LensTrack.show in Liquid.kt): gezeigt wird der Stand zwischen den letzten beiden Schritten
+    const neu = lies(); if (alt) setz(neu.map((v, i) => alt[i] + (v - alt[i]) * Math.min(1, acc * 60 / 1000)));
+    paint(); setz(neu);
     if (moving || L.dragging) requestAnimationFrame(frame); else running = false;
   }
-  const kick = () => { if (running) return; running = true; last = performance.now(); acc = 0; requestAnimationFrame(frame); };
+  const kick = () => { if (running) return; running = true; last = performance.now(); acc = 0; alt = null; requestAnimationFrame(frame); };
 
   // erst loslegen, wenn die Leiste gebaut ist (der Start wartet auf die Daten)
   const ready = (f) => { const t = setInterval(() => { if (typeof Tabs !== 'undefined' && Tabs.bar && Tabs.L && Tabs.tabs.length) { clearInterval(t); f(); } }, 50); };
@@ -392,7 +402,10 @@
     setup();
     // Ziel kommt aus der vorhandenen Leiste (Tippen, Wischen, Seitenwechsel)
     const sel0 = Tabs.select.bind(Tabs);
-    Tabs.select = function (pg) { sel0(pg); const i = this.tabOf(pg); if (!L.dragging) { L.tx = ctr(i); L.tw = this.W[i]; } kick(); };
+    Tabs.select = function (pg) { sel0(pg); this.sel = this.tabOf(pg); kick(); };
+    // neu ausgemessen (Schrift nachgeladen, Drehen, andere Breite): Linse sitzt sofort wieder auf ihrem Reiter
+    const lay0 = Tabs.layout.bind(Tabs); Tabs.layout = function () { lay0(); sync(!running); paint(); };
+    Tabs.linse = () => ({ x: L.x, w: L.w, soll: ctr(Tabs.sel ?? Tabs.tabOf(App.cur)), ruht: !running });   // zum Nachmessen
     const b = Tabs.bar;
     b.addEventListener('pointerdown', (e) => { const r = b.getBoundingClientRect(); L.dragging = true; L.tx = Math.max(Tabs.L[0], Math.min(e.clientX - r.left, Tabs.L[Tabs.L.length - 1] + Tabs.W[Tabs.W.length - 1])); kick(); });
     b.addEventListener('pointermove', (e) => { if (!L.dragging) return; const r = b.getBoundingClientRect(); L.tx = e.clientX - r.left; let k = Tabs.L.length - 1; for (let i = 0; i < Tabs.L.length; i++) if (L.tx < Tabs.L[i] + Tabs.W[i]) { k = i; break; } L.tw = Tabs.W[k]; kick(); });

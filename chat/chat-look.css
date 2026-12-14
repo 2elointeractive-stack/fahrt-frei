@@ -18,3 +18,18 @@ body.own .act{background:var(--own);box-shadow:0 6px 18px rgba(var(--ownrgb),.35
 .own-sw button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;width:56px}
 .own-sw i{width:38px;height:38px;border-radius:19px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transition:transform .45s var(--spring),box-shadow .25s}
 .own-sw button.on i{box-shadow:0 0 0 2.5px var(--bg),0 0 0 4.5px var(--accent);transform:scale(1.06)}
+
+/* Über einem Bild bekommen Namen und Hinweise ohne Blase einen ruhigen Grund, sonst gehen sie darin unter (14.12.2026) */
+.bild .m .from{align-self:flex-start;width:fit-content;background:color-mix(in srgb,var(--sheet) 82%,transparent);border-radius:9px;padding:2px 8px;margin-left:0;margin-bottom:3px}
+#chatBox.bild .gseg{background:color-mix(in srgb,var(--sheet) 88%,transparent)!important}
+.bild .chead{background:var(--bg)}
+.bild .chead::after{content:"";position:absolute;left:0;right:0;top:100%;height:18px;pointer-events:none;background:linear-gradient(var(--bg),transparent)}
+.bild .meta.out{width:fit-content;padding:2px 8px;border-radius:9px;background:color-mix(in srgb,var(--sheet) 82%,transparent)}
+.bild .newsep{align-self:center;padding:4px 12px;border-radius:9px;background:color-mix(in srgb,var(--sheet) 86%,transparent)}
+.bild .newsep::before,.bild .newsep::after{content:none}
+.bild .sys,.bild .day{background:color-mix(in srgb,var(--sheet) 86%,transparent)}
+/* Auswahl: der Rahmen liegt über dem Bild, die Schrift hat einen Verlauf unter sich */
+.wp button::after{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(var(--fg),.12);transition:box-shadow .3s}
+.wp button.on::after{box-shadow:inset 0 0 0 2.5px var(--accent)}
+.wp button span{z-index:1}
+.wp button:not([data-w="0"]) span{bottom:0;padding:16px 4px 7px;background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 78%,transparent) 62%)}

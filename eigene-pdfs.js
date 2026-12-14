@@ -98,6 +98,23 @@ const OwnDocs = (() => {
     document.body.append(i); i.click();
   }
 
+  /* Scan aus dem Scanner (scanner.js): Seitenbilder sind fertig, der Text ist schon erkannt */
+  async function addScan(name, pages) {
+    const id = 'own' + Date.now().toString(36), n = pages.length;
+    try {
+      for (let p = 1; p <= n; p++) {
+        const b = new Blob([await pages[p - 1].blob.arrayBuffer()], { type: 'image/jpeg' }), im = await createImageBitmap(b);
+        const c = document.createElement('canvas'); c.width = SMALL; c.height = Math.round(SMALL * im.height / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        await put(`img/${id}/${p}/l`, b); await put(`img/${id}/${p}/s`, await new Promise((ok) => c.toBlob(ok, 'image/jpeg', .78))); im.close(); c.width = c.height = 0;
+      }
+      const txt = pages.map((p) => String(p.text || '')), has = txt.some((t) => t.trim().length > 20);
+      await put('js/' + id, `ANL[${JSON.stringify(id)}]={n:${n},pages:${JSON.stringify(txt)}};`);
+      setList(list().concat([{ id, n: String(name).slice(0, 80), p: n, text: has, t: Date.now() }]));
+      toast(has ? `„${name}“ gespeichert – durchsuchbar` : `„${name}“ gespeichert`);
+      setTimeout(changed, 560);   // erst das Scanner-Fenster hinausgleiten lassen
+    } catch (e) { dropDoc(id).catch(() => {}); throw e; }
+  }
+
   async function del(d) {
     await dropDoc(d.id).catch(() => {});
     setList(list().filter((x) => x.id !== d.id));
@@ -138,19 +155,12 @@ const OwnDocs = (() => {
     });
   }
   function confirmDel(d) {
-    open = false; Sheet.close();
-    setTimeout(() => Sheet.open((col) => {
-      col.append(h(`<h2 class="shh">„${esc(d.n)}“ löschen?</h2>`),
-        h(`<p style="margin:6px 4px 18px;line-height:1.4">Die PDF wird aus der App entfernt. Die Originaldatei auf deinem Gerät bleibt, wo sie war.</p>`));
-      const row = h(`<div class="row2"></div>`);
-      row.append(btn('Abbrechen', 'ghost', () => { Sheet.close(); setTimeout(manage, 320); }),
-        btn('Löschen', 'danger', () => { Sheet.close(); del(d).then(() => setTimeout(manage, 320)); }));
-      col.append(row);
-    }), 320);
+    Frage.show(`„${d.n}“ löschen?`, 'Die PDF wird aus der App entfernt. Die Originaldatei auf deinem Gerät bleibt, wo sie war.',
+      { t: 'Löschen', rot: true, f: () => { open = false; Sheet.close(); del(d).then(() => setTimeout(manage, 320)); } });
   }
 
   return {
-    list, manage, manageBuiltin, add,
+    list, manage, manageBuiltin, add, addScan,
     listJson: () => JSON.stringify(list().map(({ id, n, p, text }) => ({ id, n, p, text }))),
     hiddenJson: () => JSON.stringify(hidden()),
   };

@@ -106,7 +106,7 @@ function sim(c,m,slow){if(LV)return;const d=m.duel,o=opp(d);if(m._sim||fin(d,o))
 function ended(c,m){const d=m.duel;if(fin(d,0)&&fin(d,opp(d))&&!d.cnt){d.cnt=1;const w=winner(d),s=WINS[opp(d)]||(WINS[opp(d)]=[0,0]);if(w!==null)s[w===0?0:1]++}upd(c,m)}
 /* n Karten eines Moduls zum Ankreuzen; eine Karte braucht mindestens drei Antworten zur Wahl */
 const draw=(deck,n)=>{const o=[];for(const x of mix(pool(deck))){if(o.length>=n)break;const q=quest(x);if(q.o.length>2)o.push(q)}return o};
-const noCards=()=>openSheet('<div class="stitle">Noch keine passenden Karten</div><div class="stext">Dafür braucht ein Modul mindestens 5 Karten mit kurzen Antworten. Leg eigene Karten an oder speichere welche aus dem Chat.</div><button class="btn pri" id="ncX" style="margin-top:10px">OK</button>',()=>$('ncX').onclick=closeSheet);
+const noCards=()=>openSheet('<div class="stitle">Noch keine passenden Karten</div><div class="stext">Dafür braucht ein Stapel mindestens 5 Karten mit kurzen Antworten. Leg eigene Karten an oder speichere welche aus dem Chat.</div><button class="btn pri" id="ncX" style="margin-top:10px">OK</button>',()=>$('ncX').onclick=closeSheet);
 function newDuel(c,title,Q,to){if(LV)return post(c,'duel',{title,to:to===null?null:uu(to),q:Q.map(q=>({c:pack(CARDS[q.id]),o:q.o,r:q.r}))});
   const m={t:'duel',duel:{title,by:0,to,st:'wait',q:Q,res:{}}};sendMine(m);
   setTimeout(()=>{const d=m.duel;if(d.to===null)d.to=mix(c.mem.filter(u=>u!==0&&U[u]&&U[u].on&&!U[u].teacher))[0];d.st='run';upd(c,m);toast(U[d.to].fn+' nimmt das Duell an')},2600)}
@@ -119,7 +119,7 @@ function duelMaker(){const c=cur,decks=DECKS().filter(d=>pool(d).length>=5);let 
     $('sb').querySelectorAll('.dlw button').forEach(b=>b.onclick=()=>{to=b.dataset.u===''?null:+b.dataset.u;$('sb').querySelectorAll('.dlw button').forEach(x=>x.classList.toggle('on',x===b))});
     $('dlD').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{deck=decks[i];$('dlD').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
     seg($('dlN'),1,i=>n=[5,10,20][i]);
-    $('dlGo').onclick=()=>{const Q=draw(deck,n);if(Q.length<3)return toast('Aus diesem Modul geht kein Duell, nimm ein anderes');closeSheet();toChat(()=>newDuel(c,deck,Q,to))}})}
+    $('dlGo').onclick=()=>{const Q=draw(deck,n);if(Q.length<3)return toast('Aus diesem Stapel geht kein Duell, nimm einen anderen');closeSheet();toChat(()=>newDuel(c,deck,Q,to))}})}
 function playDuel(m){const c=cur,d=m.duel,o=opp(d),N=d.q.length,my=d.res[0]||(d.res[0]={n:0,ok:0,ms:0,w:[]});let t0=0,run=true;
   const bar=u=>{const r=d.res[u]||{n:0,ok:0};return `<div class="dlp" data-u="${u}">${av(u,34,false)}<div><b>${who(u)}</b><span class="tr"><i style="width:${r.n/N*100}%"></i></span></div><em>${r.n}/${N}</em></div>`};
   const top=()=>`<div class="dlt">${bar(0)}${bar(o)}</div>`;
@@ -342,9 +342,9 @@ function playTest(m){const t=m.test,c=cur,N=t.q.length,end=t.start+t.min*6e4;let
   const step=()=>{const q=t.q[k],K=CARDS[q.id];$('sb').innerHTML=`<div class="teg"><div class="teh"><b>Karte ${k+1} von ${N}</b><span id="teC"></span></div><div class="fbar"><i style="width:${(k+1)/N*100}%"></i></div><div class="qc glass"><div class="q">${red(K.q)}</div></div>
      <div class="dlo chs">${q.o.map((x,i)=>`<button class="${t.a[k]===i?'on':''}">${esc(x)}</button>`).join('')}</div><div class="btns" style="margin-top:14px"><button class="btn ghost" id="teB" ${k?'':'disabled'}>Zurück</button><button class="btn pri" id="teN">${k<N-1?'Weiter':'Abgeben'}</button></div></div>`;
      $('sb').scrollTop=0;tick();$('sb').querySelectorAll('.chs button').forEach((b,i)=>b.onclick=()=>{t.a[k]=i;keep();$('sb').querySelectorAll('.chs button').forEach(x=>x.classList.toggle('on',x===b))});
-     $('teB').onclick=()=>{k--;step()};$('teN').onclick=()=>{if(k<N-1){k++;return step()}const o=N-Object.keys(t.a).length;if(!o)return give();clearInterval(iv);
-       openSheet(`<div class="stitle">Jetzt abgeben?</div><div class="stext">${o===1?'Eine Karte ist':o+' Karten sind'} noch ohne Antwort und ${o===1?'zählt':'zählen'} als falsch.</div><div class="btns"><button class="btn ghost" id="teZ">Weiter ausfüllen</button><button class="btn pri" id="teJ">Abgeben</button></div>`,()=>{$('teZ').onclick=()=>{k=t.q.findIndex((_,i)=>t.a[i]===undefined);go()};$('teJ').onclick=give})}};
-  const tick=()=>{const e=$('teC'),s=Math.max(0,Math.ceil((end-Date.now())/1e3));if(!e||!$('sh').classList.contains('on')){clearInterval(iv);return}e.textContent=fmtT(s);e.classList.toggle('low',s<60);if(!s){toast('Die Zeit ist um');give()}};
+     $('teB').onclick=()=>{k--;step()};$('teN').onclick=()=>{if(k<N-1){k++;return step()}const o=N-Object.keys(t.a).length;if(!o)return give();
+       frage('Jetzt abgeben?',(o===1?'Eine Karte ist':o+' Karten sind')+' noch ohne Antwort und '+(o===1?'zählt':'zählen')+' als falsch.',[['Offene ausfüllen',()=>{k=t.q.findIndex((_,i)=>t.a[i]===undefined);step()}],['Abgeben',give]])}};
+  const tick=()=>{const e=$('teC'),s=Math.max(0,Math.ceil((end-Date.now())/1e3));if(!e||!$('sh').classList.contains('on')){clearInterval(iv);return}e.textContent=fmtT(s);e.classList.toggle('low',s<60);if(!s){fragZu();toast('Die Zeit ist um');give()}};
   const go=()=>{step();clearInterval(iv);iv=setInterval(tick,500)};if(Date.now()>=end)return give();openSheet('<div></div>',go)}
 async function testMy(m){const t=m.test,r=t.res[0],N=t.q.length;
   if(LV&&!r.w)try{r.w=(await rpc('test_mine',{m:m.id})).map((c,i)=>addMC(c,m.id+':w'+i))}catch(e){return bad(e)}openSheet(`<div class="stitle" style="text-align:center">${esc(t.title)}</div><div class="score"><b>${r.ok}/${N}</b><span>richtig · ${Math.round(r.ok/N*100)} %</span></div>${r.w.length?`<div class="section">Nochmal ansehen · ${r.w.length}</div><div class="gcards" id="teF"></div>`:''}
@@ -366,7 +366,7 @@ function testMaker(){const c=cur,D=DECKS().filter(d=>pool(d).length>=5);let deck
    <button class="btn pri" id="tmGo" style="margin-top:16px">Test stellen</button>`,()=>{let auto=true;const ok=()=>$('tmGo').disabled=!$('tmT').value.trim()||!$('tmU').value;
    $('tmT').oninput=()=>{auto=false;ok()};$('tmU').onchange=ok;$('tmD').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{deck=D[i];$('tmD').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(auto)$('tmT').value='Test '+deck});
    seg($('tmN'),1,i=>n=[5,10,20][i]);seg($('tmM'),0,i=>min=[10,20,30][i]);seg($('tmP'),0,i=>pts=!!i);
-   $('tmGo').onclick=()=>{const Q=draw(deck,n);if(Q.length<3)return toast('Aus diesem Modul geht kein Test, nimm ein anderes');
+   $('tmGo').onclick=()=>{const Q=draw(deck,n);if(Q.length<3)return toast('Aus diesem Stapel geht kein Test, nimm einen anderen');
      // Fragen und Antworten zur Wahl gehen an alle, die Lösungen (s) bleiben auf dem Server
      if(LV){const D={title:$('tmT').value.trim(),due:$('tmU').value,min,pts,q:Q.map(q=>({c:{deck:CARDS[q.id].deck,q:CARDS[q.id].q},o:q.o}))},s={key:Q.map(q=>q.r),cards:Q.map(q=>pack(CARDS[q.id]))};closeSheet();return toChat(()=>post(c,'test',D,s))}
      const m={t:'test',test:{title:$('tmT').value.trim(),by:0,min,due:$('tmU').value,pts,q:Q,res:{}}};closeSheet();toChat(()=>{sendMine(m);

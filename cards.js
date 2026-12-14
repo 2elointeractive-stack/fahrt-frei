@@ -1,5 +1,5 @@
 /* Karteikarten (CardsPage.kt): Stapel wählen, antippen zum Umdrehen, „Nochmal / Unsicher / Gewusst“ oder wegwischen.
-   Wortlaut und Definitionen selbst eintippen (Wortvergleich). Verwalten: Module aufklappen, Karten ändern/löschen, Module anlegen. */
+   Wortlaut und Definitionen selbst eintippen (Wortvergleich). Verwalten: Stapel aufklappen, Karten ändern/löschen, Stapel anlegen. */
 'use strict';
 const plain = (s) => String(s || '').replace(/\[\[/g, '').replace(/\]\]/g, '');
 /* [[…]] = im PDF rot markiert → rot und fett */
@@ -149,7 +149,7 @@ const Cards = {
     if (reduce) swap();
     else { v.style.transition = 'transform .16s cubic-bezier(.4,0,1,1)'; v.style.transform = 'perspective(1400px) rotateY(90deg)';
       setTimeout(() => { swap(); v.style.transition = 'none'; v.style.transform = 'perspective(1400px) rotateY(-90deg)'; v.offsetWidth;
-        v.style.transition = 'transform .42s cubic-bezier(.3,1.35,.5,1)'; v.style.transform = 'perspective(1400px) rotateY(0deg)';
+        v.style.transition = 'transform .42s var(--spring)'; v.style.transform = 'perspective(1400px) rotateY(0deg)';
         setTimeout(() => { v.style.transition = ''; v.style.transform = ''; }, 440); }, 160); }
     rr.classList.toggle('on', to);
   },
@@ -228,10 +228,10 @@ const Cards = {
   },
   // ---------- Verwalten ----------
   buildList(col) {
-    col.append(h(`<div class="cnt">Module und Karten ändern, löschen, neu anlegen.</div>`));
-    const f = field('Karten in allen Modulen suchen …', this.query); f.classList.add('mb12'); col.append(f);
+    col.append(h(`<div class="cnt">Stapel und Karten ändern, löschen, neu anlegen.</div>`));
+    const f = field('Karten in allen Stapeln suchen …', this.query); f.classList.add('mb12'); col.append(f);
     this.listBox = h(`<div></div>`); col.append(this.listBox);
-    col.append(btn('＋  Neues Modul', 'ghost mt14', () => this.deckSheet(null)));
+    col.append(btn('＋  Neuer Stapel', 'ghost mt14', () => this.deckSheet(null)));
     this.fillList(); f.addEventListener('input', () => { this.query = f.value; this.fillList(); });
   },
   fillList() {
@@ -241,7 +241,7 @@ const Cards = {
     if (q) { const hits = Content.cards.filter(c => fold(plain(c.q + ' ' + c.a)).includes(q));
       if (!hits.length) return box.append(h(`<div class="glass emptyl">Keine Karte gefunden.</div>`));
       hits.slice(0, 150).forEach((c, i) => wrap.append(this.cardRow(c, true, i > 0))); return box.append(wrap); }
-    const decks = Content.decks(); if (!decks.length) return box.append(h(`<div class="glass emptyl">Noch keine Module. Leg unten eins an.</div>`));
+    const decks = Content.decks(); if (!decks.length) return box.append(h(`<div class="glass emptyl">Noch keine Stapel. Leg unten einen an.</div>`));
     decks.forEach(d => wrap.append(this.deckRow(d))); box.append(wrap);
   },
   badge: (d, size = 38) => { const t = Content.abbr(d); return `<span class="mbadge" style="width:${size}px;height:${size}px;background:${Content.deckColor(d)};font-size:${t.length > 3 ? 10.5 : 12}px">${esc(t)}</span>`; },
@@ -249,7 +249,7 @@ const Cards = {
     const list = Content.cards.filter(c => c.deck === d), open = this.openDecks.has(d);
     const outer = h(`<div></div>`);
     const head = h(`<div class="drow">${this.badge(d)}<div class="tx"><b>${esc(d)}</b><span>${list.length ? `${list.length} ${list.length === 1 ? 'Karte' : 'Karten'} · ${Content.pct(list)} % gewusst` : 'noch keine Karten'}</span></div>${ico(ICON.CHEV, 'i chev')}</div>`);
-    const more = press(h(`<button class="sic" aria-label="Modul bearbeiten">${ico('M6 12h.01M12 12h.01M18 12h.01')}</button>`), () => this.deckSheet(d));
+    const more = press(h(`<button class="sic" aria-label="Stapel bearbeiten">${ico('M6 12h.01M12 12h.01M18 12h.01')}</button>`), () => this.deckSheet(d));
     more.addEventListener('pointerdown', (e) => e.stopPropagation()); head.append(more);
     const clip = h(`<div class="fold"><div class="fin"></div></div>`), fin = clip.firstChild;
     const fill = () => { fin.innerHTML = ''; list.forEach((c, i) => fin.append(this.cardRow(c, false, i > 0)));
@@ -271,10 +271,10 @@ const Cards = {
     const del = () => { const u = Content.deleteDeck(d); this.openDecks.delete(d); if (this.deck === d) this.deck = 'Alle';
       render(1, false); Undo.show(`„${d}“ gelöscht`, () => { u(); render(1, false); }); };
     return [
-      ...(list.length ? [{ t: 'Modul lernen', i: HM.learn, fn: () => { this.openDeck(d); render(1, false); } }] : []),
+      ...(list.length ? [{ t: 'Stapel lernen', i: HM.learn, fn: () => { this.openDeck(d); render(1, false); } }] : []),
       { t: 'Karte hinzufügen', i: HM.add, fn: () => this.edit(null, d) },
       { t: 'Name, Kürzel und Farbe', i: HM.edit, fn: () => this.deckSheet(d) },
-      { t: 'Modul löschen', i: HM.trash, red: true, sep: true, fn: del },
+      { t: 'Stapel löschen', i: HM.trash, red: true, sep: true, fn: del },
     ];
   },
   /* Gedrückt halten auf einer Karte */
@@ -282,7 +282,7 @@ const Cards = {
     return [
       { t: 'Bearbeiten', i: HM.edit, fn: () => this.edit(c) },
       { t: c.weak ? 'Nicht mehr unsicher' : 'Als unsicher merken', i: HM.flag, fn: () => { c.weak = !c.weak; Content.save(); this.fillList(); toast(c.weak ? 'Als unsicher gemerkt' : 'Nicht mehr unsicher'); } },
-      { t: 'In anderes Modul', i: HM.move, fn: () => this.edit(c) },
+      { t: 'In anderen Stapel', i: HM.move, fn: () => this.edit(c) },
       { t: 'Karte löschen', i: HM.trash, red: true, sep: true, fn: () => { const u = Content.deleteCard(c); this.fillList(); Undo.show('Karte gelöscht', () => { u(); this.fillList(); }); } },
     ];
   },
@@ -297,33 +297,32 @@ const Cards = {
   },
   /* Modul anlegen (d = null) oder umbenennen, Kürzel, Farbe, löschen */
   deckSheet(d) {
-    let colI = d != null ? Content.colIdx(d) : Content.decks().length % DECK_COLS.length;
+    let colI = d != null ? Content.colIdx(d) : Content.freeCol();
     Sheet.open((col) => {
-      col.append(h(`<h2 class="shh">${d == null ? 'Neues Modul' : 'Modul bearbeiten'}</h2>`));
-      const name = field('z. B. Modul 6 oder Englisch', d || ''); col.append(labeled('Name', name));
+      col.append(h(`<h2 class="shh">${d == null ? 'Neuer Stapel' : 'Stapel bearbeiten'}</h2>`));
+      const name = field('z. B. Englisch oder Modul 6', d || ''); col.append(labeled('Name', name));
       const ab = field('automatisch', d ? (Store.get('deckAbbr', {})[d] || '') : ''); ab.maxLength = 4;
       const prev = h(`<span class="mbadge" style="width:46px;height:46px"></span>`);
       const upd = () => { const t = ab.value.trim() || Content.autoAbbr(name.value.trim() || '?'); prev.textContent = t; prev.style.fontSize = (t.length > 3 ? 10.5 : 12) + 'px'; prev.style.background = DECK_COLS[colI]; };
       const r = h(`<div class="row12"></div>`); r.append(prev, ab); col.append(labeled('Kürzel im Kästchen', r));
       name.addEventListener('input', upd); ab.addEventListener('input', upd);
-      const dots = h(`<div class="dots"></div>`);
-      const fillDots = () => { dots.innerHTML = ''; DECK_COLS.forEach((cc, i) => dots.append(press(h(`<button class="cdot${i === colI ? ' on' : ''}" style="background:${cc}"></button>`), () => { colI = i; fillDots(); upd(); }))); };
+      const dots = h(`<div class="fdots"></div>`);
+      const fillDots = () => { dots.innerHTML = ''; DECK_ORDER.forEach(i => dots.append(press(h(`<button class="cdot${i === colI ? ' on' : ''}" style="background:${DECK_COLS[i]}"></button>`), () => { colI = i; fillDots(); upd(); }))); };
       fillDots(); upd(); col.append(labeled('Farbe', dots));
-      col.append(btn(d == null ? 'Modul anlegen' : 'Speichern', 'mt14', () => {
+      col.append(btn(d == null ? 'Stapel anlegen' : 'Speichern', 'mt14', () => {
         const n = name.value.trim().replace(/\s+/g, ' ');
         if (!n) return toast('Bitte einen Namen eintragen');
         if (['Alle', 'Unsicher', 'Wortgenau'].includes(n)) return toast('Dieser Name ist schon vergeben');
-        if (n !== d && Content.decks().some(x => x.toLowerCase() === n.toLowerCase())) return toast('Dieses Modul gibt es schon');
-        if (d == null) { Content.addDeck(n, colI); this.openDecks.add(n); toast('Modul angelegt ✓'); }
+        if (n !== d && Content.decks().some(x => x.toLowerCase() === n.toLowerCase())) return toast('Diesen Stapel gibt es schon');
+        if (d == null) { Content.addDeck(n, colI); this.openDecks.add(n); toast('Stapel angelegt ✓'); }
         else { Content.renameDeck(d, n, colI); if (this.deck === d) this.deck = n; if (this.openDecks.delete(d)) this.openDecks.add(n); toast('Gespeichert ✓'); }
         Content.setAbbr(n, ab.value); Sheet.close(); render(1, false);
       }));
       if (d != null) {
         const n = Content.cards.filter(c => c.deck === d).length;
-        const cf = confirmBox(`„${d}“ löschen?`, n === 0 ? 'Das Modul ist leer.' : `Auch die ${n} ${n === 1 ? 'Karte' : 'Karten'} darin werden gelöscht. Du kannst es danach kurz rückgängig machen.`, 'Löschen', () => {
+        col.append(btn('Stapel löschen', 'link', () => Frage.show(`„${d}“ löschen?`, n === 0 ? 'Der Stapel ist leer.' : `Auch die ${n} ${n === 1 ? 'Karte' : 'Karten'} darin werden gelöscht. Du kannst es danach kurz rückgängig machen.`, { t: 'Löschen', rot: true, f: () => {
           const u = Content.deleteDeck(d); this.openDecks.delete(d); if (this.deck === d) this.deck = 'Alle';
-          Sheet.close(); render(1, false); Undo.show(`„${d}“ gelöscht`, () => { u(); render(1, false); }); });
-        col.append(btn('Modul löschen', 'link', () => { cf.hidden = false; cf.scrollIntoView({ behavior: 'smooth' }); }), cf);
+          Sheet.close(); render(1, false); Undo.show(`„${d}“ gelöscht`, () => { u(); render(1, false); }); } })));
       }
     });
   },
@@ -337,15 +336,15 @@ const Cards = {
       col.append(h(`<h2 class="shh">${c ? 'Karte bearbeiten' : 'Eigene Karte'}</h2>`));
       let le = null;
       /* Modul wählen – oder gleich hier ein neues anlegen (Wunsch 10.12.: nicht erst raus, Modul anlegen, Karte verschieben) */
-      const mr = h(`<div class="chips"></div>`), nb = h(`<div class="newdeck" hidden></div>`), nf = field('Name des neuen Moduls'); nf.enterKeyHint = 'done';
+      const mr = h(`<div class="chips"></div>`), nb = h(`<div class="newdeck" hidden></div>`), nf = field('Name des neuen Stapels'); nf.enterKeyHint = 'done';
       const fill = () => { mr.innerHTML = ''; decks.forEach(d => mr.append(chip(d, d === mod, () => { mod = d; nb.hidden = true; fill(); le && le.refresh(); })));
-        mr.append(chip('＋ Neues Modul', !nb.hidden, () => { nb.hidden = false; fill(); nf.focus(); })); };
+        mr.append(chip('＋ Neuer Stapel', !nb.hidden, () => { nb.hidden = false; fill(); nf.focus(); })); };
       const make = () => {
         const n = nf.value.trim().replace(/\s+/g, ' ');
         if (!n) { toast('Bitte einen Namen eintragen'); return false; }
         if (['Alle', 'Unsicher', 'Wortgenau'].includes(n)) { toast('Dieser Name ist schon vergeben'); return false; }
         const have = decks.find(d => d.toLowerCase() === n.toLowerCase());
-        if (!have) { Content.addDeck(n, Content.decks().length % DECK_COLS.length); decks.push(n); toast(`Modul „${n}“ angelegt ✓`); }
+        if (!have) { Content.addDeck(n, Content.freeCol()); decks.push(n); toast(`Stapel „${n}“ angelegt ✓`); }
         mod = have || n; nf.value = ''; nb.hidden = true; fill(); le && le.refresh();
         requestAnimationFrame(() => { mr.scrollLeft = mr.scrollWidth; });
         return true;
@@ -353,7 +352,8 @@ const Cards = {
       nf.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); make(); } });
       nb.append(nf, btn('Anlegen', 'auto', make)); fill();
       const mw = h(`<div></div>`); mw.append(mr, nb);
-      col.append(labeled('Modul', mw), labeled('Art', Seg(['Normal', 'Wortlaut', 'Definition'], kind, (i) => { kind = i; })));
+      requestAnimationFrame(() => { const on = mr.querySelector('.chip.on'); if (on) mr.scrollLeft += on.getBoundingClientRect().left - mr.getBoundingClientRect().left - (mr.clientWidth - on.offsetWidth) / 2; });
+      col.append(labeled('Stapel', mw), labeled('Art', Seg(['Normal', 'Wortlaut', 'Definition'], kind, (i) => { kind = i; })));
       if (pre && pre.src) col.append(h(`<div class="lb">Fundstelle</div>`), h(`<div class="tags" style="margin:0 4px 14px"><span class="pill acc">${esc(pre.src)}</span></div>`));
       const q = field('Frage', c ? c.q : pre ? pre.q : '', true); q.rows = 2;
       const mn = field('Eselsbrücke (freiwillig)', c ? c.mn || '' : '');
@@ -376,9 +376,8 @@ const Cards = {
         if (App.cur === 1) render(1, !c); else go(1);
       }));
       if (c) {
-        const cf = confirmBox('Diese Karte löschen?', 'Du kannst es danach kurz rückgängig machen.', 'Löschen', () => {
-          const u = Content.deleteCard(c); Sheet.close(); render(1, false); Undo.show('Karte gelöscht', () => { u(); render(1, false); }); });
-        col.append(btn('Karte löschen', 'link', () => { cf.hidden = false; cf.scrollIntoView({ behavior: 'smooth' }); }), cf);
+        col.append(btn('Karte löschen', 'link', () => Frage.show('Diese Karte löschen?', 'Du kannst es danach kurz rückgängig machen.', { t: 'Löschen', rot: true, f: () => {
+          const u = Content.deleteCard(c); Sheet.close(); render(1, false); Undo.show('Karte gelöscht', () => { u(); render(1, false); }); } })));
       }
     });
   },

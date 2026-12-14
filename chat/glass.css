@@ -3,7 +3,7 @@
   --ease-in:cubic-bezier(.2,.9,.25,1);
   /* Feder: linear() kennt Safari erst ab iOS 17.2 – ohne Ersatz fiel dort JEDE Bewegung mit var(--spring) weg (10.12.2026).
      Ersatz mit leichtem Nachfedern, die echte Feder nur wo unterstützt (@supports unten) */
-  --spring:cubic-bezier(.3,1.32,.5,1);
+  --spring:cubic-bezier(.22,1,.36,1);--spring2:cubic-bezier(.22,1,.36,1);--zu:cubic-bezier(.4,0,.2,1);/* Schließen: sanft anfahren, zügig weg – nie mit der Feder zum Öffnen (riss los und schlich unten aus, 14.12.2026) */
   --page:#dfe5ee;--bg:#eef2f8;--blob1:rgba(120,160,255,.42);--blob2:rgba(100,214,180,.36);--blob3:rgba(255,196,150,.34);
   --text:#15213a;--muted:rgba(21,33,58,.64);--faint:rgba(21,33,58,.42);--fg:21,33,58;
   --g-top:rgba(255,255,255,.74);--g-bot:rgba(255,255,255,.46);
@@ -109,12 +109,12 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
 .th img{width:100%;height:100%;object-fit:cover;object-position:top}
 
 /* Seitenblatt */
-.scrim{position:absolute;inset:0;background:rgba(10,16,30,.3);opacity:0;pointer-events:none;transition:opacity .4s;z-index:40}
-.scrim.on{opacity:1;pointer-events:auto}
+.scrim{position:absolute;inset:0;background:rgba(10,16,30,.3);opacity:0;pointer-events:none;transition:opacity .32s var(--zu,ease);z-index:40}
+.scrim.on{opacity:1;pointer-events:auto;transition:opacity .4s}
 .sheet{position:absolute;left:0;right:0;bottom:0;height:94%;z-index:41;border-radius:30px 30px 0 0;background:var(--sheet);
-  -webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);transform:translateY(105%);transition:transform .62s var(--spring);
+  -webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);transform:translateY(calc(100% + 64px));transition:transform .34s var(--zu,ease);
   box-shadow:0 -10px 40px rgba(0,0,0,.18);display:flex;flex-direction:column}
-.sheet.on{transform:none}
+.sheet.on{transform:none;transition:transform .58s var(--spring)}
 .grab{width:40px;height:5px;border-radius:3px;background:rgba(var(--fg),.22);margin:9px auto 0;flex:none}
 .shead{display:flex;align-items:center;gap:8px;padding:10px 14px 6px;flex:none}
 .shead .tt{flex:1;min-width:0}
@@ -145,4 +145,6 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
 .pnum input[type=range]{flex:1;accent-color:var(--accent)}
 .pnum span{font-size:12.5px;color:var(--muted);min-width:70px;text-align:right;font-variant-numeric:tabular-nums}
 
-@supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,.06 2%,.23 5%,.5 9.5%,.78 15%,.95 21%,1.03 27%,1.05 32%,1.04 38%,1.01 48%,.995 60%,1)}}
+/* Federn (14.12.2026): echte gedämpfte Schwingung, fein abgetastet – läuft ohne Knick aus. --spring = Standard (gleitet aus, ohne zurückzufallen),
+   --spring2 = etwas lebhafter für kleine Symbole. Keine Kurven mit Endwert über 1 (cubic-bezier(…,1.3)): die bremsen nicht, sondern stoppen hart. */
+@supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,0.0107,0.0388,0.0794,0.1284,0.1828,0.2401,0.2984,0.3562,0.4125,0.4666,0.5178,0.5659,0.6107,0.6521,0.6901,0.7248,0.7564,0.7849,0.8106,0.8337,0.8543,0.8727,0.889,0.9034,0.9162,0.9274,0.9373,0.946,0.9536,0.9602,0.9659,0.9709,0.9752,0.9789,0.9822,0.9849,0.9873,0.9893,0.9911,0.9926,0.9938,0.9949,0.9958,0.9965,0.9972,0.9977,0.9982,0.9985,0.9988,0.9991,0.9993,1,1,1,1,1,1,1,1,1);--spring2:linear(0,0.0112,0.0412,0.0848,0.1381,0.1976,0.2606,0.325,0.389,0.4513,0.511,0.5675,0.6202,0.6689,0.7134,0.7538,0.7902,0.8226,0.8514,0.8767,0.8988,0.918,0.9345,0.9486,0.9605,0.9706,0.9789,0.9858,0.9914,0.9958,0.9994,1.0021,1.0041,1.0056,1.0066,1.0073,1.0076,1.0077,1.0076,1.0074,1.0071,1.0066,1.0062,1.0057,1.0052,1.0047,1.0042,1.0038,1.0033,1.0029,1.0025,1.0022,1,1,1,1,1,1,1,1,1)}}

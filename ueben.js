@@ -182,13 +182,14 @@ const Pool = {
    Punkte: +10 pro richtige Antwort, ab 3 in Folge +5 Serienbonus, Wortlaut/Reihenfolge +20. */
 class Runner {
   constructor(set, title, onExit, late = false) { Object.assign(this, { title, onExit }); this.reset(set, late); }
-  reset(set, late) { Object.assign(this, { set, late, qi: 0, pts: 0, ok: 0, streak: 0, finished: false, byGrp: {}, log: [] }); }
+  reset(set, late) { Object.assign(this, { set, late, qi: 0, pts: 0, ok: 0, streak: 0, finished: false, byGrp: {}, log: [], d: { streak0: 0 } }); }
   exit() { Nudge.open = false; Help.ctx = null; this.onExit(); }
   build(col) { const b = h(`<div class="runbox"></div>`); this.box = b; col.append(b); this.render(); }
   page() { return this.box && this.box.closest('.page'); }
   static sol(q) { return q.o ? q.o[q.r] : q.wl != null ? q.wl : q.gap ? q.gap.replace(/\[(.+?)\]/g, '$1') : q.self != null ? q.self : q.order.map((s, i) => `${i + 1}. ${s}`).join('\n'); }
   render() {
-    const b = this.box; if (!b) return; b.innerHTML = ''; Nudge.open = false;
+    const b = this.box; if (!b) return; b.innerHTML = ''; Nudge.open = false; this.again = null; const d = this.d;   // d = Stand der offenen Frage, bleibt beim Neuzeichnen erhalten (Run.kt, Draft)
+    if (d.done) this.streak = d.streak0;
     const N = this.set.length, q = this.set[this.qi];
     if (!q) return this.summary(b);
     const items = [];
@@ -196,26 +197,28 @@ class Runner {
     top.prepend(chip('✕', false, () => this.exit()));
     this.ptsL = h(`<span class="rpts">${this.pts} P</span>`); if (!this.late) top.append(this.ptsL);   // Punkte würden sonst die Lösung verraten
     b.append(top); items.push(top);
-    this.bar = Progress(this.qi / N); b.append(this.bar); items.push(this.bar);
+    this.bar = Progress((d.done ? this.qi + 1 : this.qi) / N); b.append(this.bar); items.push(this.bar);
     Help.ctx = { kind: this.title, q: q.gap ? q.q + '\n' + q.gap.replace(/\[(.+?)\]/g, '____') : q.q, a: Runner.sol(q), ex: q.ex, mn: q.mn, ref: q.ref };
     if (q.o) this.choice(b, q, items); else if (q.wl != null) this.typeIn(b, q, items); else if (q.gap) this.gap(b, q, items); else if (q.self != null) this.recall(b, q, items); else if (q.order) this.order(b, q, items);
     items.forEach((v, i) => rise(v, i));
-    Nudge.open = true;
     const p = this.page(); if (p) p.scrollTop = 0;
+    if ((d.done || d.shown) && this.again) this.again();
+    Nudge.open = !d.done;
   }
   qText(s) { return h(`<div class="rq">${esc(s)}</div>`); }
   /* Antwort werten; mine = was angekreuzt/eingetippt wurde (für „Deine Fehler“) */
   done(right, add, mine = '') {
+    if (this.d.done) return; this.d.done = true;
     Nudge.open = false; Data.learned();
     const q = this.set[this.qi]; this.log.push({ q, right, mine });
     q.onAns && q.onAns(right);
     if (q.grp) { const g = this.byGrp[q.grp] ||= [0, 0]; g[1]++; if (right) g[0]++; }
     if (right) { this.ok++; this.pts += add; }
     this.ptsL.textContent = this.pts + ' P';
-    if (right && !this.late && !reduce) this.ptsL.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)', offset: .25 }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+    if (right && !this.late && !reduce) this.ptsL.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)', offset: .25 }, { transform: 'scale(1)' }], { duration: 420, easing: FEDER });
     this.bar.to((this.qi + 1) / this.set.length);
   }
-  next() { this.qi++; this.render(); }
+  next() { this.qi++; this.d = { streak0: this.streak }; this.render(); }
   nextLabel() { return this.qi + 1 < this.set.length ? 'Weiter' : this.late ? 'Abgeben' : 'Ergebnis ansehen'; }
   explain(b, head, good, body, extra) {
     const card = panel(20); card.append(h(`<div class="rex"><b class="${good ? 'g' : 'r'}">${esc(head)}</b> ${body}</div>`)); if (extra) card.append(extra);
@@ -236,12 +239,12 @@ class Runner {
   choice(b, q, items) {
     const t = this.qText(q.q); b.append(t); items.push(t);
     if (q.img) { const p = this.picture(q.img, 170); p.classList.add('mb16'); b.append(p); items.push(p); }
-    const btns = []; let answered = false, sel = -1, go = null; const grid = q.oImg ? h(`<div class="pgrid"></div>`) : null;
+    const btns = [], acts = []; let answered = false, sel = -1, go = null; const grid = q.oImg ? h(`<div class="pgrid"></div>`) : null;
     q.o.forEach((o, k) => {
       const v = q.oImg ? h(`<div class="glass picb" style="--r:18px"></div>`) : this.ansBtn(o);
       if (q.oImg) v.append(this.picture(q.oImg[k], 120));
-      press(v, () => {
-        if (answered) return;
+      const tap = () => {
+        if (answered) return; this.d.sel = k;
         if (this.late) { sel = k; btns.forEach((x, i) => x.classList.toggle('rsel', i === k)); go.classList.remove('roff'); return; }
         answered = true; const right = k === q.r;
         this.mark(btns[q.r], true); if (!right) this.mark(v, false);
@@ -249,16 +252,18 @@ class Runner {
         const bonus = right && this.streak >= 3;
         this.done(right, 10 + (bonus ? 5 : 0), o);
         this.explain(b, right ? 'Richtig!' : 'Leider falsch.', right, esc(q.e || this.hintWeak(q, right)) + (bonus ? ' <b class="y">+5 Serienbonus</b>' : ''), this.whole(q));
-      });
-      btns.push(v); if (grid) grid.append(v); else { b.append(v); items.push(v); }
+      };
+      press(v, tap);
+      btns.push(v); acts.push(tap); if (grid) grid.append(v); else { b.append(v); items.push(v); }
     });
     if (grid) { b.append(grid); items.push(grid); }
-    if (this.late) { go = btn(this.nextLabel(), 'mt6 roff', () => { if (answered) return; if (sel < 0) return toast('Erst eine Antwort wählen'); answered = true; this.done(sel === q.r, 10, q.o[sel]); this.next(); }); b.append(go); items.push(go); }
+    if (this.late) { go = btn(this.nextLabel(), 'mt6 roff', () => { if (answered) return; if (sel < 0) return toast('Erst eine Antwort wählen'); answered = true; this.done(sel === q.r, 10, q.o[sel]); this.next(); }); b.append(go); items.push(go); if (acts[this.d.sel]) acts[this.d.sel](); }
+    else this.again = () => acts[this.d.sel] && acts[this.d.sel]();
   }
   typeIn(b, q, items) {
     const t = this.qText(q.q); t.classList.add('mb14'); b.append(t); items.push(t);
-    const f = field('Aus dem Kopf eintippen …', '', true); f.rows = 5; b.append(f); items.push(f);
-    const check = btn(this.late ? this.nextLabel() : 'Prüfen', '', () => {
+    const d = this.d, f = field('Aus dem Kopf eintippen …', d.text || '', true); f.rows = 5; f.addEventListener('input', () => { d.text = f.value; }); b.append(f); items.push(f);
+    const check = btn(this.late ? this.nextLabel() : 'Prüfen', '', this.again = () => {
       if (f.disabled) return; if (!f.value.trim()) return toast('Erst etwas eintippen');
       f.blur(); f.disabled = true; const r = Words.compare(q.wl, f.value);
       this.streak = r.ok ? this.streak + 1 : 0; this.done(r.ok, 20, f.value.trim());
@@ -270,7 +275,7 @@ class Runner {
   gap(b, q, items) {
     const t = this.qText(q.q); t.classList.add('mb6'); b.append(t); items.push(t);
     const hint = h(`<div class="rhint">Tippe die Wörter in der richtigen Reihenfolge an. Eine volle Lücke antippen leert sie.${q.cut ? ' Das ist ein Ausschnitt deiner Karte.' : ''}</div>`); b.append(hint); items.push(hint);
-    const parts = Pool.parts(q.gap), answers = parts.filter((_, i) => i % 2), fills = answers.map(() => null); let checked = false;
+    const parts = Pool.parts(q.gap), answers = parts.filter((_, i) => i % 2), fills = this.d.fills ||= answers.map(() => null); let checked = false;
     const text = h(`<div class="gtext"></div>`), card = panel(22); card.append(text); b.append(card); items.push(card);
     const bank = h(`<div class="flow8 mt14"></div>`), chips = {};
     const paint = () => {
@@ -283,9 +288,9 @@ class Runner {
         text.append(s);
       });
     };
-    shuffle(q.bank.slice()).forEach(w => { const c = chip(w, false, () => { if (checked) return; const g = fills.indexOf(null); if (g >= 0) { fills[g] = w; c.style.visibility = 'hidden'; paint(); } }); chips[w] = c; bank.append(c); });
+    (this.d.mix ||= shuffle(q.bank.slice())).forEach(w => { const c = chip(w, false, () => { if (checked) return; const g = fills.indexOf(null); if (g >= 0) { fills[g] = w; c.style.visibility = 'hidden'; paint(); } }); if (fills.includes(w)) c.style.visibility = 'hidden'; chips[w] = c; bank.append(c); });
     b.append(bank); items.push(bank);
-    const check = btn(this.late ? this.nextLabel() : 'Prüfen', 'mt16', () => {
+    const check = btn(this.late ? this.nextLabel() : 'Prüfen', 'mt16', this.again = () => {
       if (checked) return; if (fills.includes(null)) return toast('Erst alle Lücken füllen');
       checked = true; const right = Pool.gapOk(q, fills).every(Boolean);
       this.streak = right ? this.streak + 1 : 0; this.done(right, 10, fills.join(', '));
@@ -299,8 +304,8 @@ class Runner {
   recall(b, q, items) {
     const t = this.qText(q.q); t.classList.add('mb6');
     const hint = h(`<div class="rhint">Überlege dir die Antwort, dann vergleiche mit deiner Karte.</div>`);
-    const show = btn('Antwort zeigen', '', () => {
-      show.hidden = true; const c = panel(22); c.append(h(`<div class="rex">${esc(q.self)}</div>`)); let done = false;
+    const show = btn('Antwort zeigen', '', this.again = () => {
+      show.hidden = true; this.d.shown = true; const c = panel(22); c.append(h(`<div class="rex">${esc(q.self)}</div>`)); let done = false;
       const row = h(`<div class="row2 mt14"></div>`);
       [['Nicht gewusst', false], ['Gewusst', true]].forEach(([s, ok]) => row.append(btn(s, ok ? '' : 'ghost', () => { if (done) return; done = true; this.streak = ok ? this.streak + 1 : 0; this.done(ok, 10); this.next(); })));
       b.append(c, row); rise(c, 0); rise(row, 1);
@@ -310,14 +315,14 @@ class Runner {
   order(b, q, items) {
     const t = this.qText(q.q); t.classList.add('mb6'); b.append(t); items.push(t);
     if (q.note) { const n = h(`<div class="rnote">${esc(q.note)}</div>`); b.append(n); items.push(n); }
-    const seq = []; let checked = false; const rows = [];
+    const seq = this.d.seq ||= []; let checked = false; const rows = [];
     const paint = () => rows.forEach(([s, v]) => { const i = seq.indexOf(s), nr = v.querySelector('.onr'); nr.textContent = i >= 0 ? i + 1 : ''; nr.classList.toggle('on', i >= 0); });
-    shuffle(q.order.slice()).forEach(s => {
+    (this.d.mix ||= shuffle(q.order.slice())).forEach(s => {
       const v = press(h(`<div class="glass orow" style="--r:18px"><span class="onr"></span><span class="ot">${esc(s)}</span></div>`), () => { if (checked) return; const i = seq.indexOf(s); if (i >= 0) seq.splice(i, 1); else seq.push(s); paint(); });
       rows.push([s, v]); b.append(v); items.push(v);
     });
     paint();
-    const check = btn(this.late ? this.nextLabel() : 'Prüfen', 'mt6', () => {
+    const check = btn(this.late ? this.nextLabel() : 'Prüfen', 'mt6', this.again = () => {
       if (checked) return; if (seq.length < q.order.length) return toast('Tipp die Schritte der Reihe nach an');
       checked = true; const right = seq.every((s, i) => s === q.order[i]);
       this.done(right, 20, seq.map((s, i) => `${i + 1}. ${s}`).join('\n')); if (this.late) return this.next();
@@ -390,9 +395,9 @@ const Exam = {
     if (this.run) return this.run.build(col);
     Help.ctx = null;
     col.append(titleRow('Üben'), h(`<p class="ubsub">Wähle aus, was drankommen soll – die Fragen kommen gemischt.</p>`));
-    col.append(sec('Schnell auswählen', 's0'));
+    col.append(sec('Schnell auswählen', 's16'));
     this.pb = h(`<div></div>`); col.append(this.pb);
-    col.append(sec('Module'));
+    col.append(sec('Stapel'));
     this.mf = h(`<div class="flow8"></div>`); col.append(this.mf);
     col.append(sec('Aus der App'));
     this.af = h(`<div class="flow8"></div>`); col.append(this.af);
@@ -434,7 +439,7 @@ const Exam = {
     let set;
     if (weak) set = shuffle(Pool.take(Content.cards.filter(c => c.weak), n).concat(Signals.questions(Math.min(n, Content.sigWeak.length * 2), true))).slice(0, n);
     else {
-      if (!this.sel.size) return toast('Wähle mindestens ein Modul oder einen Bereich');
+      if (!this.sel.size) return toast('Wähle mindestens einen Stapel oder einen Bereich');
       // gleichmäßig aus allen gewählten Bereichen nehmen, dann mischen
       const lists = [...this.sel].map(k => this.qs(k, n)), out = [];
       for (let i = 0; out.length < n && lists.some(l => l.length); i++) { const l = lists[i % lists.length]; if (l.length) out.push(l.shift()); }

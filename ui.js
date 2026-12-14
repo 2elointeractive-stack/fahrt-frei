@@ -15,9 +15,13 @@ function Seg(labels, on, onPick, icons) {
     stop = spring(() => p, (v) => { p = v; x = x0 + (tx - x0) * v; w = w0 + (tw - w0) * v; paint(); }, 1, { k: 260, d: 20 });
     if (user) setTimeout(() => onPick(i), 170);   // Linse ist schon unterwegs, dann wechselt der Inhalt
   }
-  requestAnimationFrame(() => { [x, w] = target(cur); paint(); });
+  let geerbt = false;
+  requestAnimationFrame(() => { if (geerbt) return; [x, w] = target(cur); paint(); });
+  // Neuaufbau mitten in der Bewegung: Linse läuft von der alten Stelle weiter (Weich in app.js)
+  el.lage = () => [x, w];
+  el.von = (p) => { if (!p || !p[1] || !bs[cur].offsetWidth) return; geerbt = true; [x, w] = p; paint(); pick(cur, false); };
   // Größe ändert sich (Drehen, Fenster): Linse sofort an die neue Stelle, ohne Bewegung
-  new ResizeObserver(() => { if (!el.isConnected || !bs[cur].offsetWidth) return; stop(); [x, w] = target(cur); paint(); }).observe(el);
+  new ResizeObserver(() => { if (!el.isConnected || !bs[cur].offsetWidth) return; if (geerbt) { geerbt = false; return; } stop(); [x, w] = target(cur); paint(); }).observe(el);
   el.set = (i) => pick(i, false);
   return el;
 }
@@ -50,6 +54,9 @@ const Sheet = {
     addEventListener('pointermove', this.mv = (e) => { if (sy == null) return; y = Math.max(0, (e.clientY - sy) / h0); paint(); });
     addEventListener('pointerup', this.up = () => { if (sy == null) return; sy = null; if (y > .25) this.close(); else stop = spring(() => y, (v) => { y = v; paint(); }, 0, { k: 300, d: 24 }); });
     this.anim = (to, done) => { stop(); stop = spring(() => y, (v) => { y = v; paint(); }, to, { k: 260, d: 28, done }); };
+    // Zu: sanft anfahren, zügig weg (Ease.ZU). Mit der Feder riss das Blatt los und schlich unten aus (14.12.2026)
+    this.zu = (done) => { stop(); let an = 1; stop = () => { an = 0; }; const y0 = y, t0 = performance.now(), D = 340 * Math.max(.55, 1 - y0);
+      const f = (t) => { if (!an) return; const q = Math.min(1, (t - t0) / D), e = ZU(q); y = y0 + (1.06 - y0) * e; paint(); q < 1 ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); };
     this.inner = inner;
     return inner;
   },
@@ -61,24 +68,15 @@ const Sheet = {
     if (window.HelpDock) setTimeout(() => { if (!this.el) HelpDock.show(true, 'sheet'); }, now ? 0 : 200);
     removeEventListener('pointermove', this.mv); removeEventListener('pointerup', this.up);
     if (document.activeElement) document.activeElement.blur();
-    if (now || reduce) el.remove(); else this.anim(1.05, () => el.remove());
+    if (now || reduce) el.remove(); else this.zu(() => el.remove());
   },
 };
 
 /* Escape bei einem Blatt über den Anlagen: nur das Blatt schließen (sheet.js) */
 function Sheet0() { if (!Sheet.el || !Sheet.el.classList.contains('top')) return false; Sheet.close(); return true; }
 
-/* „Rückgängig“-Leiste (a.undo.show) */
-const Undo = {
-  show(text, f) {
-    let el = $('#undo'); if (!el) { el = h(`<div id="undo"><span></span><button>Rückgängig</button></div>`); document.body.append(el); }
-    el.firstChild.textContent = text; el.classList.add('on');
-    const dock = (on) => window.HelpDock && HelpDock.show(on, 'undo');   // sonst schaut der Helfer-Knopf hinter der Leiste hervor
-    dock(false);
-    el.lastChild.onclick = () => { el.classList.remove('on'); clearTimeout(this.t); dock(true); f(); };
-    clearTimeout(this.t); this.t = setTimeout(() => { el.classList.remove('on'); dock(true); }, 6000);
-  },
-};
+/* Meldung mit „Rückgängig“ (a.undo.show): dieselbe Kapsel wie toast() */
+const Undo = { show(text, f) { Kapsel.zeig(text, { zurueck: f }); } };
 
 /* Gedrückt halten wie bei Apple (12.12.2026, Vorschau druckmenue-vorschau.html abgenommen):
    Fläche hebt sich ab, der Rest wird unscharf, ein Menü federt heraus. Finger nach dem Halten zum Eintrag gleiten und loslassen = ausführen.
@@ -142,6 +140,8 @@ const HoldMenu = {
   },
   close(now) { if (this.cur) this.cur.close(now); },
 };
+/* Gedreht, aufgeklappt, geteilter Bildschirm: das Menü hängt an einer Stelle, die es nicht mehr gibt → zu (14.12.2026) */
+{ let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; HoldMenu.close(true); } }); }
 /* Klick, der direkt nach einer Aktion beim Loslassen kommt, schlucken – sonst schließt er das Blatt, das die Aktion öffnet (Geister-Klick) */
 function eatClick() { const f = (e) => { e.stopPropagation(); e.preventDefault(); removeEventListener('click', f, true); }; addEventListener('click', f, true); setTimeout(() => removeEventListener('click', f, true), 450); }
 
@@ -199,9 +199,21 @@ const SigDraw = {
   },
 };
 
-/* Bestätigen im Blatt (rote Fläche wie in der App) */
-function confirmBox(title, text, okLabel, onOk) {
-  const c = h(`<div class="confirm" hidden><b>${esc(title)}</b><p>${esc(text)}</p><div class="row2"></div></div>`);
-  c.lastChild.append(btn('Abbrechen', 'ghost', () => { c.hidden = true; }), btn(okLabel, 'danger', onOk));
-  return c;
-}
+/* Nachfrage in der Mitte (wie #frg im Chat und Frage.kt in Android): Titel, ein Satz, Antworten als Textknöpfe rechts.
+   L = [{ t: Text, f: Aktion, rot, bleibt }, …]; „Abbrechen“ kommt von selbst dazu, ab zwei Antworten untereinander. Ein offenes Blatt bleibt darunter stehen. */
+const Frage = {
+  el: null,
+  show(titel, text, ...L) {
+    this.close();
+    const viele = L.length > 1, el = h(`<div class="frg"><div class="frg-k" role="alertdialog" aria-modal="true" tabindex="-1"><b class="frg-t">${esc(titel)}</b>${text ? `<p>${esc(text)}</p>` : ""}<div class="frg-a${viele ? " viele" : ""}"></div></div></div>`);
+    const knopf = ({ t, f, rot, bleibt }) => { const b = h(`<button${rot ? ` class="rot"` : ""}>${esc(t)}</button>`);
+      b.onclick = () => { if (this.el !== el) return; if (!bleibt) this.close(); if (f) f(); }; return b; };   // zweiter schneller Tipp: Fenster schon zu, nichts passiert doppelt
+    const ab = knopf({ t: "Abbrechen" }), ja = L.map(knopf);
+    el.querySelector(".frg-a").append(...(viele ? [...ja, ab] : [ab, ...ja]));
+    el.addEventListener("click", (e) => { if (e.target === el) this.close(); });
+    if (document.activeElement) document.activeElement.blur();
+    document.body.append(el); this.el = el; el.offsetWidth; el.classList.add("on"); el.firstChild.focus({ preventScroll: true });
+  },
+  close() { const el = this.el; if (!el) return false; this.el = null; el.classList.remove("on"); setTimeout(() => el.remove(), reduce ? 0 : 260); return true; },
+};
+addEventListener("keydown", (e) => { if (e.key === "Escape" && Frage.el) { e.stopImmediatePropagation(); Frage.close(); } }, true);

@@ -31,14 +31,14 @@ function rolesOf(c,u){const p=U[u];if(!c||!c.grp||!p)return [];const ex=(c.roles
   return r}
 const amTeacher=c=>!!c&&!!U[0]&&(U[0].admin||(U[0].teacher&&c.mem.includes(0)));
 const canAnn=c=>!!c&&c.grp&&(amTeacher(c)||(c.admins||[]).includes(0)||((c.roles&&c.roles[0])||[]).some(r=>r==='ks1'||r==='ks2'));
-window.rolesOf=rolesOf;
+window.rolesOf=rolesOf;window.rolleChip=chip;
 
 /* 1) Übersicht: Art der Gruppe als kleines Abzeichen neben dem Namen, drehender Ring für Lernende */
 const _rl=renderList;renderList=function(anim){_rl(anim);
   document.querySelectorAll('#l3body .gcard .r1 .tx').forEach(tx=>{const b=tx.querySelector('b'),s=tx.querySelector('small');if(!b||!s||b.querySelector('.tg4'))return;
     const p=s.textContent.split(' · ');if(p.length<2)return;
     b.innerHTML=`<span class="nm4">${b.innerHTML}</span><span class="tg4">${esc(p[0])}</span>`;s.textContent=p.slice(1).join(' · ')});
-  document.querySelectorAll('#l3body .l3now button').forEach(b=>{if(b.querySelector('.lr'))b.querySelector('.ring').classList.add('lrn')})};
+};
 
 /* 2) Gruppen-Chat: Rollen-Symbol am Namen; Ansagen als eigene, hervorgehobene Karte */
 const _me=msgEl;msgEl=function(m,prev,next,delay){

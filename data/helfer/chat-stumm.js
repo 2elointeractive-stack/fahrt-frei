@@ -24,7 +24,7 @@ function setMuted(c,until,quiet){if(!c)return;const on=until!==0;
     api(q,{method:'PATCH',body:{muted:on,muted_until:mu}})
       .catch(e=>/muted_until/.test(e.message||'')?api(q,{method:'PATCH',body:{muted:on}}):Promise.reject(e))
       .catch(e=>{c.muted=was;renderListIfShown();toast('Ging nicht: '+e.message)})}
-  c.muted=on;if(typeof renderListIfShown==='function')renderListIfShown();if(cur===c&&shown==='pChat'&&$('iMute'))renderChat(false);
+  c.muted=on;if(typeof renderListIfShown==='function')renderListIfShown();if(cur===c&&shown==='pChat'&&c.grp&&gtab===3)window.infoNeu?infoNeu(c):renderChat(false);
   if(!quiet)toast(on?'Stumm '+short(until):'Ton wieder an');
   if(LV&&typeof seenNow==='function')seenNow()}
 window.setMuted=setMuted;

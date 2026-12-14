@@ -4,11 +4,7 @@
 .gcard .r1 .nm4{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tg4{flex:none;font-size:10px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:7px;background:rgba(var(--fg),.09);color:var(--muted)}
 
-/* „lernt gerade“: farbiger Ring, der sich langsam dreht (nur transform – kein Neumalen) */
-.l3now .ring.lrn{overflow:hidden;background:none}
-.l3now .ring.lrn::before{content:"";position:absolute;inset:-30%;background:conic-gradient(#a98bf2,rgba(var(--accent-rgb),1),#34c77b,#a98bf2);will-change:transform;animation:rg4 6s linear infinite}
-.l3now .ring.lrn>.av{position:relative}
-@keyframes rg4{to{transform:rotate(1turn)}}
+
 
 /* Rollen: kleiner flacher Chip mit Symbol in eigener Farbe (Vorschau rollen-neu.html) */
 .ro4{--c:#9aa6bd;display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 6px 0 4px;border-radius:10px;font-size:10px;font-weight:750;letter-spacing:.03em;color:var(--c);
@@ -51,4 +47,4 @@
 .bar4 i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent-grad);transition:width 1s cubic-bezier(.2,.9,.25,1)}
 .mem.lrn4 .tx>span{color:#a98bf2;font-weight:600}
 
-@media not all{.l3now .ring.lrn::before{animation:none}}
+

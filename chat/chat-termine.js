@@ -24,7 +24,6 @@ const st=document.createElement('style');st.textContent=`
 #evSeg{display:flex}#evSeg button{flex:1 1 0;min-width:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .evsw{display:flex;align-items:center;gap:12px;padding:12px 4px;margin-top:12px;border-top:1px solid rgba(var(--fg),.08);cursor:pointer}
 .evsw .tx{flex:1;min-width:0}.evsw b{display:block;font-size:14px}.evsw span{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
-#tUndo{margin-left:auto;flex:none;font-weight:750;color:var(--accent);padding:4px 2px 4px 10px}
 `;document.head.appendChild(st);
 
 /* ---------- Hilfen ---------- */
@@ -45,10 +44,7 @@ const pack=e=>{const o={type:e.type||'own',date:e.date,title:title(e)};['time','
 const autoSet=()=>new Set(LS.get('evAuto',[]));
 const handled=()=>new Set(LS.get('evDone',[]));
 function markDone(ids){const h=handled();ids.forEach(i=>h.add(i));LS.set('evDone',[...h].slice(-400))}
-function undoToast(msg,undo){toast(msg);const t=$('toast');let b=$('tUndo');if(b)b.remove();
-  b=document.createElement('button');b.id='tUndo';b.textContent='Rückgängig';t.appendChild(b);clearTimeout(tT);tT=setTimeout(()=>{t.classList.remove('on');b.remove()},6000);
-  b.onclick=()=>{b.remove();t.classList.remove('on');undo()}}
-const _toast=toast;toast=function(s){const b=$('tUndo');if(b)b.remove();_toast(s)};
+const undoToast=(msg,undo)=>toast(msg,undo);
 
 /* ---------- Schicken ---------- */
 function eventsSheet(target){
@@ -56,6 +52,7 @@ function eventsSheet(target){
   let r=0,from=isoL(new Date()),to=isoL(new Date(Date.now()+30*DAY)),off=new Set(),dest=target||null;
   const chats=C.filter(c=>!c.archived&&!(typeof goneChat==='function'&&goneChat(c)));   // gelöschte Chats nicht anbieten
   openSheet(`<div class="stitle">Termine schicken</div><div class="stext">Wer sie bekommt, entscheidet selbst, was in seinen Kalender kommt.</div>
+   ${dest?`<div class="group glass" style="margin-top:8px">${row('evNeu',ICAL,'','Neuen Termin vorschlagen','Alle können zusagen oder absagen')}</div><div class="section">Aus deinem Kalender</div>`:''}
    <div class="lbl">Zeitraum</div><div class="seg in" id="evSeg"><div class="lens"></div><button>Woche</button><button>Monat</button><button>Ab heute</button><button>Zeitraum</button></div>
    <div class="evrng" id="evR"><input class="inp" type="date" id="evF" value="${from}"><input class="inp" type="date" id="evT" value="${to}"></div>
    <div class="lbl" id="evN"></div><div id="evL"></div>
@@ -86,7 +83,7 @@ window.shareEvents=function(){if(!registered){toast('Erst im Chat anmelden');ret
   // erst wenn die Chat-Seite fertig hereingeglitten ist (App: 440 ms) – sonst laufen zwei Bewegungen gleichzeitig und es ruckelt
   setTimeout(()=>eventsSheet(shown==='pChat'?cur:null),560)};
 /* Im Chat: ＋ → „Termin“ schickt jetzt Termine aus deinem Kalender */
-eventMaker=function(){eventsSheet(cur)};
+const _neuT=eventMaker;eventMaker=function(){eventsSheet(cur);const n=$('evNeu');if(n)n.onclick=_neuT};
 
 /* ---------- Empfangen: Nachricht ---------- */
 function evsHTML(m,mine){const L=m.evs;const k=mine?[]:classify(L);const n=k.filter(x=>x.k==='n').length,c=k.filter(x=>x.k==='c').length,s=k.filter(x=>x.k==='s').length;

@@ -42,21 +42,23 @@
 .pm5s{position:absolute;inset:0;z-index:59;background:rgba(0,0,0,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
   opacity:0;transition:opacity .3s cubic-bezier(.2,.9,.25,1);will-change:opacity}
 .pm5s.on{opacity:1}
-.pm5{position:absolute;z-index:62;width:258px;max-width:calc(100% - 24px);border-radius:20px;overflow:hidden;
-  background:linear-gradient(180deg,rgba(var(--fg),.10),rgba(var(--fg),.05)),var(--sheet);box-shadow:0 18px 50px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(var(--fg),.08);
+.pm5{position:absolute;z-index:62;width:max-content;min-width:230px;max-width:min(310px,calc(100% - 24px));max-height:calc(100% - var(--top,0px) - var(--bot,0px) - var(--bar,0px) - 18px);padding:8px;border-radius:26px;overflow:hidden auto;scrollbar-width:none;
+  background:linear-gradient(var(--sheet),var(--sheet)),var(--bg);box-shadow:0 24px 60px rgba(0,0,0,.30),inset 0 0 0 1px rgba(var(--fg),.07);
   transform-origin:var(--ox,50%) var(--oy,0%);scale:.2;opacity:0;pointer-events:none;will-change:transform,opacity;
   transition:scale .5s var(--spring),opacity .22s cubic-bezier(.2,.9,.25,1),translate .45s var(--spring)}
 .pm5.on{scale:1;opacity:1;pointer-events:auto}
-.pm5.out{transition:scale .28s cubic-bezier(.2,.9,.25,1),opacity .2s}
+.pm5.out{transition:scale .24s var(--zu,ease),opacity .2s var(--zu,ease)}
 .pm5.on.away{opacity:0;scale:.9;pointer-events:none}
-.pm5g+.pm5g{border-top:6px solid rgba(0,0,0,.12)}
-.pm5 .row.pm5i{width:100%;padding:10px 14px;min-height:0;border-radius:0;background:none;gap:12px;opacity:0;translate:0 -6px;
+.pm5g+.pm5g::before{content:"";display:block;height:1px;margin:6px 14px;background:rgba(var(--fg),.1)}
+.pm5 .row.pm5i{width:100%;padding:5px 14px;min-height:48px;border-radius:18px;background:none;box-shadow:none;gap:15px;opacity:0;translate:0 -6px;
   transition:opacity .25s var(--d,0ms),translate .4s var(--spring) var(--d,0ms),background .15s}
 .pm5.on .row.pm5i{opacity:1;translate:0 0}
-.pm5 .row.pm5i+.row.pm5i{box-shadow:inset 0 .5px 0 rgba(var(--fg),.12)}
+.pm5 .row.pm5i .ic{width:22px;height:22px;background:none!important;box-shadow:none;border-radius:0;color:var(--text)!important;opacity:.72}
+.pm5 .row.pm5i .ic svg{width:22px;height:22px;stroke:currentColor!important;stroke-width:1.8}
+.pm5 .row.pm5i.danger .ic{color:#d6393f!important;opacity:1}.pm5 .row.pm5i.danger .tx b{color:#d6393f}[data-theme="dark"] .pm5 .row.pm5i.danger .ic{color:#ff7b80!important}[data-theme="dark"] .pm5 .row.pm5i.danger .tx b{color:#ff7b80}
 .pm5 .row.pm5i.hot,.pm5 .row.pm5i:active{background:rgba(var(--fg),.1)}
 .pm5 .row.pm5i .chev,.pm5 .row.pm5i .val{display:none}
-.pm5 .row.pm5i .tx b{font-size:15px}.pm5 .row.pm5i .tx span{font-size:12px}
+.pm5 .row.pm5i .tx b{font-size:16px;font-weight:500}.pm5 .row.pm5i .tx span{display:none}.pm5 .row.pm5i::before{display:none}   /* nur die Aktion selbst, ohne Erklaerzeile und Linien */
 
 /* Schnellansicht eines Chats */
 .qv5{position:absolute;z-index:60;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;
@@ -77,7 +79,7 @@
 .qv5.on .qb,.qv5 .qb:not([style]){opacity:1;translate:0 0}
 .qv5 .qb i{display:block;font-style:normal;font-size:11.5px;font-weight:700;color:var(--accent);margin-bottom:1px}
 .qv5 .qb.in{align-self:flex-start;background:rgba(var(--fg),.09);border-bottom-left-radius:5px}
-.qv5 .qb.me{align-self:flex-end;background:var(--accent-grad);color:var(--on-accent);border-bottom-right-radius:5px}
+.qv5 .qb.me{align-self:flex-end;display:block;width:auto;margin:0;text-align:left;background:var(--accent-grad);color:var(--on-accent);border-bottom-right-radius:5px}
 .qv5 .qe{align-self:center;color:var(--muted);font-size:13px}
 .qv5 .qr{display:flex;gap:8px;padding:8px 10px 10px;align-items:center;flex:none}
 .qv5 input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:15px;color:var(--text);background:rgba(var(--fg),.08);border-radius:18px;padding:9px 14px;box-shadow:inset 0 0 0 1px rgba(var(--fg),.12)}
@@ -95,17 +97,6 @@
 .l3cap{display:flex;align-items:baseline;gap:8px;margin:0 4px 9px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
 .l3cap span{flex:1}
 .l3cap em{font-style:normal;text-transform:none;letter-spacing:0;font-weight:600}
-.l3now{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 18px;padding:2px 16px 4px;scrollbar-width:none}
-.l3now::-webkit-scrollbar{display:none}
-.l3now button{flex:none;width:64px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600}
-/* Glasring: gleich für alle, Lichtkante oben links und unten rechts; Status zeigt der kleine Punkt */
-.l3now .ring{padding:3px;border-radius:50%;position:relative;
-  background:linear-gradient(135deg,rgba(var(--fg),.42),rgba(var(--fg),.08) 38%,rgba(var(--fg),.04) 62%,rgba(var(--fg),.3));
-  box-shadow:inset 0 0 0 .5px rgba(var(--fg),.25),0 8px 18px -10px rgba(0,0,0,.55)}
-.l3now .ring>.av{display:grid;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
-.l3now .ring>.av .sd{right:0;bottom:0}
-.l3now .nm{max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.l3now .lr{font-size:10px;color:#a98bf2;margin-top:-4px}
 
 /* Umschalter mit gleitender Linse */
 .l3seg{position:relative;display:flex;padding:4px;border-radius:15px;margin-bottom:18px}
@@ -114,7 +105,7 @@
 .l3seg button i{font-style:normal;min-width:17px;height:17px;padding:0 5px;border-radius:9px;font-size:10.5px;display:grid;place-items:center;background:var(--accent-grad);color:var(--on-accent)}
 .l3seg .lens{position:absolute;top:4px;bottom:4px;border-radius:11px;background:rgba(var(--fg),.1);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(var(--fg),.08),0 4px 14px -6px rgba(0,0,0,.4);
-  transition:left .55s cubic-bezier(.2,.9,.25,1.12),width .55s cubic-bezier(.2,.9,.25,1.12)}
+  transition:left .55s var(--spring),width .55s var(--spring)}
 
 /* Gruppen-Karten */
 .l3grp{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
@@ -180,89 +171,13 @@
 #l3body{position:relative;touch-action:pan-y}
 #listScroll{touch-action:pan-y}
 
-/* ===== Übersicht E (11.12.2026): Gruppen-Dock, Kacheln, Wischen ===== */
-/* Dock: Umschalter mit der Gel-Linse der App, Knöpfe mit Symbol + Name; klebt oben und wird beim Scrollen schmal */
-/* sticky zählt ab dem Innenabstand der Liste (Statusleiste + 12) – top:0 heißt also: direkt unter der Statusleiste */
-/* Viele Gruppen: das Dock scrollt nicht (die Linse säße sonst daneben) – ab 4 Gruppen gibt es den Knopf „Gruppen“ mit allen */
-.l3seg.dock5,body.q .l3seg.dock5{position:sticky;top:-4px;z-index:6;display:flex;gap:2px;padding:5px;border-radius:20px;margin-bottom:18px;overflow:visible;
-  transition:padding .45s cubic-bezier(.2,.9,.25,1.12),box-shadow .3s,background-color .3s}
-.dock5::-webkit-scrollbar{display:none}
-.dock5>canvas.qgl{position:absolute;left:-16px;top:-16px;pointer-events:none;z-index:1}
-.dock5>button{z-index:2}
-body.q .dock5>.lens{opacity:0}
-.l3seg.dock5>button,body.q .l3seg.dock5>button{flex:1 1 0;min-width:0;max-width:none;height:68px;border-radius:15px;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-  font-size:11.5px;font-weight:600;color:var(--muted);transition:height .45s cubic-bezier(.2,.9,.25,1.12),color .3s}
-.l3seg.dock5>button.on,body.q .l3seg.dock5>button.on{color:var(--text)}
-/* Symbole (11.12.2026: größer, zweifarbig – Fläche leicht getönt, gewählt in der Farbe des Designs) */
-.dock5 .ic{position:relative;width:38px;height:38px;display:grid;place-items:center;transition:transform .45s cubic-bezier(.2,.9,.25,1.12)}
-.dock5 .ic>svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:color .3s}
-.dock5 .ic>svg .f{fill:currentColor;fill-opacity:.16;stroke:none}
-.dock5 button.on .ic>svg{color:var(--accent)}
-.dock5 button.on .ic>svg .f{fill-opacity:.28}
-.dock5 .ic .av{border-radius:12px;font-size:13px}
-.dock5 button.more .ic>svg{width:28px;height:28px}
-.dock5 .lb{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;max-height:14px;transition:opacity .25s,max-height .45s cubic-bezier(.2,.9,.25,1.12)}
-.dock5 .n3{position:absolute;right:-8px;top:-6px;min-width:18px;height:18px;padding:0 5px;font-size:10px;box-shadow:0 0 0 2px var(--bg)}
-.dock5 button i.lr5,.dock5 button i.n3{font-style:normal;display:grid;place-items:center}
-.dock5 button i.lr5{min-width:0;height:auto;padding:0;background:none}
-.dock5 .lr5{position:absolute;inset:-3px;border-radius:13px;box-shadow:0 0 0 2px #34c77b;opacity:.8;animation:lr5 2.4s ease-in-out infinite;will-change:opacity}
-@keyframes lr5{0%,100%{opacity:.4}50%{opacity:1}}
-.dock5 button.on .lr5{display:none}
-.dock5 button.first{margin-left:8px}
-.dock5 button.first::before{content:"";position:absolute;left:-6px;top:50%;width:2px;height:26px;margin-top:-13px;border-radius:1px;background:rgba(var(--fg),.12)}
-.dock5 button.add .ic>svg{color:var(--accent)}
-.dock5 .lens{top:5px;bottom:5px;border-radius:15px}
-.l3seg.dock5.cmp,body.q .l3seg.dock5.cmp{padding:4px;background:linear-gradient(rgba(var(--fg),.07),rgba(var(--fg),.07)),linear-gradient(var(--sheet,var(--bg)),var(--sheet,var(--bg))),var(--bg)!important;box-shadow:0 10px 26px -8px rgba(0,0,0,.45)!important}
-.l3seg.dock5.cmp>button,body.q .l3seg.dock5.cmp>button{height:48px}
-.dock5.cmp .ic{transform:scale(.9)}
-.dock5.cmp .lb{opacity:0;max-height:0}
-/* Kein Abdeck-Streifen über dem Dock (11.12.2026 auf dem Handy geprüft): eine flache Fläche schnitt das Leuchten des
-   App-Hintergrunds ab. Wie auf allen Seiten der App läuft der Inhalt unter die Statusleiste; das Dock selbst ist deckend. */
-
-/* Kacheln */
-.bento5{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
-.tile5{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;min-width:0;min-height:132px;padding:13px;border-radius:22px;text-align:left;overflow:hidden;transition:transform .55s var(--spring)}
-.tile5.big,.tile5.solo{grid-column:span 2;min-height:0}
-.tile5.unr{box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.45),inset 0 0 26px rgba(var(--accent-rgb),.1)}
-.tile5 .th{display:flex;align-items:center;gap:10px;min-width:0}
-.tile5 .th .tx{flex:1;min-width:0}
-.tile5,.tile5 *{text-align:left}
-.tile5 .th b{color:var(--text);display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile5 .th small{display:block;font-size:12px;color:var(--faint);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile5 .th small.on{color:#34c77b;font-weight:600}
-.tile5 .th .ico{width:15px;height:15px;fill:none;stroke:var(--faint);stroke-width:2;flex:none}
-.tile5 .tm{font-size:13.5px;line-height:1.35;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.tile5 .tm em{font-style:normal;color:var(--text);font-weight:600}
-.tile5 .tm .typ{color:#34c77b;font-weight:600}
-.tile5 .tm svg.k{width:14px;height:14px;fill:none;stroke:var(--accent);stroke-width:2;vertical-align:-2px;margin-right:3px}
-.tile5 .tf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:auto;min-width:0}
-.tile5 .tf .lv,.tile5 .tf .mc{flex-basis:auto!important}
-.tile5 .tf .kc5{margin-left:auto;max-width:100%}
-.tile5 .tf .lv{flex:1;min-width:0;font-size:12.5px;color:#34c77b;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile5 .tf .mc{flex:1;min-width:0;font-size:12.5px;color:var(--faint);display:flex;align-items:center;gap:6px}
-.tile5 .od{width:8px;height:8px;border-radius:50%;background:#34c77b;flex:none}
-.tile5 .stack{display:flex;flex:none}
-.tile5 .stack .av{margin-left:-7px;box-shadow:0 0 0 2px var(--bg)}
-.tile5 .stack .av:first-child{margin-left:0}
-.tile5 .waves{display:flex;align-items:flex-end;gap:3px;height:18px;margin-top:auto;color:#34c77b;font-size:12.5px;font-weight:600}
-.tile5 .waves i{width:3px;border-radius:2px;background:currentColor;animation:wv5 1s ease-in-out infinite;will-change:transform}
-.tile5 .waves i:nth-child(1){height:8px}.tile5 .waves i:nth-child(2){height:14px;animation-delay:.12s}.tile5 .waves i:nth-child(3){height:10px;animation-delay:.24s}.tile5 .waves i:nth-child(4){height:16px;animation-delay:.36s}
-.tile5 .waves span{margin-left:6px}
-@keyframes wv5{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
-.tile5.held{transform:scale(1.02)}
-/* Karten der Gruppe in Worten (ersetzt den Ring, 11.12.2026) */
-.tile5 .kc5{flex:none;display:inline-flex;align-items:center;gap:5px;max-width:60%;padding:5px 9px 5px 7px;border-radius:999px;font-size:12px;font-weight:600;color:var(--muted);
-  background:rgba(var(--fg),.07);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile5 .kc5 svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.tile5 .kc5.all{color:var(--accent);background:rgba(var(--accent-rgb,255,180,138),.14)}
-.ring5{position:relative;width:40px;height:40px;flex:none}
-.ring5 svg{width:40px;height:40px;transform:rotate(-90deg)}
-.ring5 circle{stroke-width:3.5;fill:none}
-.ring5 .bg{stroke:rgba(var(--fg),.12)}
-.ring5 .fg{stroke:var(--accent);stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;transition:stroke-dashoffset 1.4s cubic-bezier(.2,.9,.25,1) .3s}
-.ring5 b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;letter-spacing:-.02em}
-.ring5 b small{font-size:7.5px;font-weight:700;margin-left:.5px}
-
+/* ===== Übersicht (14.12.2026): Umschalter nur mit Text, EINE Liste, Wischen ===== */
+/* Umschalter wie überall in der App (Maße in chat-live.css); die Zahl steht neben dem Wort und verschiebt nichts anderes */
+.l3seg.dock5{margin-bottom:16px}
+.l3seg.dock5>button{flex:1 1 0;min-width:0;gap:6px}
+.l3seg.dock5 .n3{min-width:19px;height:19px;padding:0 5.5px;border-radius:10px;font-size:11.5px;font-weight:650}
+.l3seg.dock5 .n3[hidden]{display:none}
+.drow .l2 em.lz5{flex:none;color:#34c77b;font-size:12px;font-weight:600}
 /* Zeile wischen */
 .l3dm{position:relative}
 .l3dm .drow{touch-action:pan-y;z-index:1}
@@ -270,5 +185,5 @@ body.q .dock5>.lens{opacity:0}
 .sw5.r{left:0;background:rgba(var(--accent-rgb),.16);color:var(--accent)}
 .sw5.l{right:0;background:rgba(52,199,123,.14);color:#34c77b}
 .sw5.hit.r{background:rgba(var(--accent-rgb),.32)}.sw5.hit.l{background:rgba(52,199,123,.3)}
-.sw5 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s cubic-bezier(.2,.9,.25,1.4)}
+.sw5 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s var(--spring2)}
 .sw5.hit svg{transform:scale(1.2)}

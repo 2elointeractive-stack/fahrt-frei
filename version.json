@@ -1,13 +1,13 @@
 {
-    "name":  "0.29.0",
-    "code":  42,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.29.0/Fahrt-frei_0.29.0.apk",
+    "name":  "0.30.0",
+    "code":  43,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.30.0/Fahrt-frei_0.30.0.apk",
     "notes":  [
-                  "Helfer: versteht Alltagssprache und Tippfehler, erklärt erst selbst und zeigt dann die Stelle in der Richtlinie",
-                  "Üben: Lückentext, bessere Auswahl-Antworten und Lösung wahlweise nach jeder Frage oder am Ende",
-                  "Stelle in einer PDF antippen und als Karteikarte speichern",
-                  "Eigene PDFs und Scans liegen unter „Meine Unterlagen“",
-                  "Gruppen: Karten-Duell, Kartei der Gruppe, Aufgaben, Tests, Fragen an den Lehrer und Klassensprecher-Wahl",
-                  "Behoben: Zurück führt im Regal wieder ins Regal, Hinweise liegen nicht mehr hinter den Anlagen"
+                  "Dokumente scannen: Blatt abfotografieren, der Text wird auf dem Gerät erkannt (Meine Sachen › Meine Unterlagen)",
+                  "Chat: eine Liste für alles, Ruhezeiten, selbstlöschende Nachrichten, Chat exportieren, Schreiben auch ohne Netz",
+                  "Gruppen: geordnete Gruppeninfo und Beitreten per QR-Code",
+                  "Einstellungen als eigene Seite, 24 Stapelfarben und neue Chat-Hintergründe",
+                  "Signale sowie Tasten und Melder gestochen scharf, passende Größen für Tablets und Falt-Handys",
+                  "Behoben: Man bleibt beim Zurückgehen, Drehen und Aufklappen an derselben Stelle"
               ]
 }
