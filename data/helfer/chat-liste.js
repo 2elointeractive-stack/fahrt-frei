@@ -56,7 +56,7 @@ const seg5=document.createElement('div');seg5.className='l3seg dock5 glass';seg5
 seg5.innerHTML='<span class="lens"></span>'+[['all','Alle'],['neu','Ungelesen'],['grp','Gruppen']].map(([f,t])=>`<button data-f="${f}"><span>${t}</span><i class="n3" hidden></i></button>`).join('');
 seg5.querySelectorAll('button').forEach(b=>b.onclick=()=>page(b.dataset.f,seg5));
 const linse=inst=>{const l=seg5.querySelector('.lens'),b=seg5.querySelector('button.on');if(!b)return;if(inst)l.style.transition='none';l.style.left=b.offsetLeft+'px';l.style.width=b.offsetWidth+'px';if(inst)requestAnimationFrame(()=>l.style.transition='')};
-function dock(vis){const laut=L=>L.filter(c=>c.unread&&!c.muted).length,z={neu:laut(vis)};
+function dock(vis){const laut=L=>L.filter(c=>c.unread&&!c.muted).length,z={neu:laut(vis)+(window.anfZahl?anfZahl():0)};   // offene Anfragen zählen bei „Ungelesen“ mit
   seg5.querySelectorAll('button').forEach(b=>{const f=b.dataset.f,i=b.querySelector('i'),n=z[f];if(b.classList.contains('on')!==(lf===f))b.classList.toggle('on',lf===f);if(i.hidden!==!n)i.hidden=!n;if(i.textContent!==String(n||''))i.textContent=n||''});
   requestAnimationFrame(()=>linse(true));return seg5}
 function page(f,seg){if(f==='con')return pickPerson();if(lf===f||!PAGES.includes(f))return;const dir=PAGES.indexOf(f)>PAGES.indexOf(lf)?1:-1;seg=seg||body.querySelector('.dock5');

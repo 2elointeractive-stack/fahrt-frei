@@ -1,10 +1,10 @@
 {
-    "name":  "0.30.1",
-    "code":  44,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.30.1/Fahrt-frei_0.30.1.apk",
+    "name":  "0.31.0",
+    "code":  45,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.31.0/Fahrt-frei_0.31.0.apk",
     "notes":  [
-                  "Neue, einheitliche Symbole in der ganzen App: schlanke Linien statt gemischter Zeichen",
-                  "Spurplan: kompaktere Startseite mit Tasten lernen und Nachschlagen auf einen Blick",
-                  "Behoben: Fehler in Chat, Sprachnachrichten, Offline-Betrieb und Sicherung"
+                  "Helfer versteht Fragen genauer: Unterschiede, Zusammenhänge, Reihenfolgen und Rückfragen",
+                  "Updates laden zuverlässig im Hintergrund weiter und bleiben bis zur Installation bereit",
+                  "Behoben: Neue Kontaktanfragen erscheinen sofort, auch unter Ungelesen"
               ]
 }

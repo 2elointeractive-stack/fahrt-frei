@@ -18,15 +18,18 @@ const K={
       (sent||[]).forEach(p=>{const i=ux(p.id);if(!U[i])U[i]={fn:p.first_name||'?',ln:p.last_name||'',c:hashC(p.id)%10,st:'off',on:false,pend:true,ghost:true,img:p.avatar_path?avUrl(p.avatar_path):undefined}});
       K.fremd=false;(rows||[]).forEach(r=>{const i=ux(r.other),p=U[i];if(!p){K.fremd=true;return}
         p.rel=r.status==='accepted'?'contact':(r.dir==='in'?'in':'out');p.via=VIA[r.via]||'Code';p.when=ago(r.created_at)});
-      presRedraw();   // „online nur für Kontakte“ hängt am Kontaktstand
-      K.sig=JSON.stringify(rows);if(registered)home();   // offene Anfragen zählen am Chat-Reiter mit
+      K.sig=JSON.stringify(rows);   // zuerst: ein Fehler beim Zeichnen darunter darf das Neu-Zeichnen der Liste nie verhindern
+      try{presRedraw()}catch(e){}   // „online nur für Kontakte“ hängt am Kontaktstand
+      try{if(registered)home()}catch(e){}   // offene Anfragen zählen am Chat-Reiter mit
       // Neue Anfragen: im Hintergrund sofort aufs Handy melden; gezeigte nicht nochmal vom Hintergrund-Abruf
       const inc=(rows||[]).filter(r=>r.status==='pending'&&r.dir==='in');
       if(APPV){const fresh=K.known?inc.filter(r=>!K.known.has(r.other)):[];
         if(fresh.length&&!visible&&!(window.ruheZeit&&ruheZeit()))fresh.forEach(r=>{const p=U[ux(r.other)]||{};try{Android.notify('kontakt','Neue Kontaktanfrage',((p.fn||'')+' '+(p.ln||'')).trim()+' möchte sich mit dir verbinden')}catch(e){}});
         const lastIn=inc.map(r=>r.created_at).sort().pop();if(lastIn&&(visible||K.known))try{Android.reqSeen(lastIn)}catch(e){}}
       K.known=new Set(inc.map(r=>r.other))}catch(e){}},
-  async refresh(full){if(!LV)return;const old=K.sig;if(full)await loadAll();else await K.load();
+  async refresh(full){if(!LV)return;const old=K.sig,altIn=incoming().join();if(full)await loadAll();else await K.load();
+    // Was die Liste zeigt, zählt: hat sich die Reihe offener Anfragen geändert, immer neu zeichnen (auch wenn ein anderer Abgleich K.sig schon nachgezogen hat)
+    if(incoming().join()!==altIn&&typeof shown!=='undefined'){renderListIfShown();try{home()}catch(e){}}
     // Jemand Neues (Anfrage von einer Person, die die App noch nicht kennt) oder eigene Anfrage angenommen (bis jetzt nur Platzhalter):
     // einmal alles laden, sonst taucht die Person erst nach einem Neustart auf (Fehler 09.12. und 14.12.2026)
     if(!full&&K.sig!==old&&(K.fremd||Object.values(U).some(p=>p&&p.ghost&&p.rel==='contact')))
@@ -271,7 +274,10 @@ const _rl=renderList;renderList=function(anim){_rl(anim);
     const d0=B.querySelector('.dock5');B.insertBefore(e,d0?d0.nextSibling:B.firstChild);   // Dock bleibt oben (Übersicht E, 11.12.2026)
     $('kE1').onclick=()=>addSheet(0);$('kE2').onclick=()=>{newSheet();setTimeout(()=>$('nJ')&&$('nJ').click(),50)}}
   // Anfragen stehen oben in der Liste unter „Alle“
-  const R=lf==='all'?incoming():[],zu=R.length>2&&!anfAuf,r=R.length?(zu?anfZeile(R):reqBlock()):null,d1=B.querySelector('.dock5');if(r)B.insertBefore(r,d1?d1.nextSibling:B.firstChild)};
+  // auch unter „Ungelesen“: eine neue Anfrage ist etwas Neues (15.12.2026 – dort fehlte sie, erst ein Neustart sprang zurück auf „Alle“)
+  const R=lf==='all'||lf==='neu'?incoming():[],zu=R.length>2&&!anfAuf,r=R.length?(zu?anfZeile(R):reqBlock()):null,d1=B.querySelector('.dock5');
+  if(r){if(lf==='neu')B.querySelectorAll('.l3empty').forEach(x=>x.remove());B.insertBefore(r,d1?d1.nextSibling:B.firstChild)}};
+window.anfZahl=()=>{try{return incoming().length}catch(e){return 0}};
 /* Viele Anfragen: erst eine Zeile mit den Gesichtern, Antippen klappt sie auf – sonst verschwänden die Chats nach unten */
 let anfAuf=false;
 function anfZeile(R){const w=document.createElement('div');w.className='l3dm glass l3in';w.dataset.k='kreq';

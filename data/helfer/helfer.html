@@ -704,6 +704,8 @@ function cmpAnswer(A,B){const side=e=>{if(e.sig&&e.sig.ms)return {t:'Mastschild 
   return botSay(h,{chips:['Frag mich dazu ab','Wo steht das?']});}
 function entityOf(txt){txt=txt.replace(/^(dem|der|die|das|den|einem?r?|einen)\s+/i,'').replace(/[?!.]+$/,'').trim();
   const s=findSigs(txt);if(s.length)return{sig:s[0]};
+  /* „Befehl 6“ ist ein bestimmter Befehl, nicht das Arbeitsmittel „Befehle“ – das klärt der Vergleich in helfer-klug.js */
+  if(/\bbefehl\w*\s*(nr\.?\s*)?\d/i.test(txt))return null;
   const w=txt.replace(/[„“"']/g,'');const ta=TAS.filter(t=>t.a===w||nz(t.n).trim()===nz(w).trim());if(ta.length)return{tas:ta[0]};
   const ab=findAbk(w,true);if(ab.length&&w.length<=8){const b2=findBeg(ab[0].t);if(b2.length)return{beg:b2[0]};const r2=search(ab[0].t,{not:['tas']});if(r2.hits.length)return{doc:r2.hits[0].d,T:r2.T};}
   /* Abschnitt, der genau so heißt (z. B. 301 „Vorsignale“), hat Vorrang vor Begriffen, in denen das Wort nur vorkommt */
@@ -731,7 +733,8 @@ async function fallback(q0){/* Füllwörter raus, die sonst falsche Treffer brin
   const ow=ownSearch(q);ownTail(q0);
   const onTopic=r.hits.length&&(r.conf>=.3||r.T.some(t=>t.length>3&&r.hits[0].d.ts.includes(t)));
   {const s=KLUG.satzAntwort(q0);if(s)return s;}
-  if(r.hits.length&&(r.hits[0].cov>.5||r.hits[0].cov===.5&&!KLUG.fremd(q0))&&onTopic){const top=r.hits.slice(0,3);ctx.more.pos=3;const d=top[0].d;ctx.last={kind:'doc',d,ref:d.ref,name:d.title,x:d.text};
+  /* nur, wenn ein Wort der Frage wörtlich dort steht – nicht bloß ein ähnliches („erfunden“ ist nicht „erkunden“) */
+  if(r.hits.length&&(r.hits[0].cov>.5||r.hits[0].cov===.5&&!KLUG.fremd(q0))&&onTopic&&r.T.some(t=>t.length>3&&r.hits[0].d.ts.includes(t))){const top=r.hits.slice(0,3);ctx.more.pos=3;const d=top[0].d;ctx.last={kind:'doc',d,ref:d.ref,name:d.title,x:d.text};
     return botSay(`<p>Genau so steht das ${ctx.ownTail?'in den Richtlinien nicht':'nirgends'}. Am nächsten dran ist <b>${esc(d.title)}</b>:</p>`+simplify(d,r.T)+srcBtn(top.map(o=>exPart(o.d,r.T,true)),srcLabel(top.map(o=>o.d))),{mood:'unsure',chips:['Mehr Treffer','Frag anders: Stichwort']});}
   /* 3. Richtlinien haben nichts: deine Lernkartei (ausdrücklich so gekennzeichnet) */
   if(k){ctx.last={kind:'kart',name:k.q,ref:null,x:k.a};
@@ -1275,13 +1278,18 @@ async function handle1(raw){if(/^ (hallo |hi |hey |na |und )?(wie geht ?s|was ge
   /* Antwort-Karten: die Frage ist klar verstanden */
   {const k=await KLUG.antwort(raw,'sicher');if(k)return k;}
   /* Kernthemen vor dem Smalltalk – „nein warten“ ist Zugmeldungs-Wortlaut, kein Smalltalk */
-  if(!/unterschied|unterscheid|vergleich|gegenuber/.test(n)){const th=themaOf(q);if(th)return themaAnswer(th,q);}
+  /* fragt die Frage etwas Bestimmtes (wann, warum, Reihenfolge …), geht eine passende Karte vor der allgemeinen Themen-Übersicht */
+  if(!/unterschied|unterscheid|vergleich|gegenuber/.test(n)){const th=themaOf(q);if(th){if(KLUG.spezifisch(raw)){const k=await KLUG.antwort(raw,'gut');if(k)return k;}return themaAnswer(th,q);}}
   /* Smalltalk (nur bei kurzen Sätzen ohne Fachwort) */
   const sigs=findSigs(q);
   const fach=/ (tf|fdl|zug\w*|zuge|weiche\w*|gleis\w*|signal\w*|befehl\w*|oberleitung\w*|fahrstrasse\w*|lokfuhrer\w*|triebfahrzeug\w*|bahnubergang\w*|bue?|rangier\w*|funk\w*|melde\w*) /.test(nz(q));
   const satz5=fach&&nz(q).trim().split(' ').length>4;
-  if(!sigs.length&&!satz5){const t=talkMatch(q,true);if(t)return t;}
-  if(!sigs.length&&toks(q).length<=4&&!satz5){const t=talkMatch(q,false);if(t)return t;}
+  /* steckt ein Fachwort drin („räumungsprüfung wie geht's“), erst die Fachantwort versuchen, dann Smalltalk */
+  const fw=sigs.length||satz5?0:KLUG.fach(q);
+  if(fw){const k=await KLUG.antwort(raw,'gut');if(k)return k;}
+  /* zwei und mehr Fachwörter: das ist eine Fachfrage, kein Smalltalk – lieber ehrlich weitersuchen */
+  if(!sigs.length&&!satz5&&fw<2){const t=talkMatch(q,true);if(t)return t;}
+  if(!sigs.length&&toks(q).length<=4&&!satz5&&fw<2){const t=talkMatch(q,false);if(t)return t;}
   if(/zuruck zum lernen|nachstes thema|lieber was fragen|erst was fragen/.test(n))return botSay('<p>Gern. Frag mich, was du wissen willst – ein Signal, einen Begriff, eine Taste oder ein Arbeitsmittel.</p>',{short:true,chips:['Was bedeutet Zs 1?','Was ist ein Befehl?','Was macht die ErsGT?']});
   /* Vergleich */
   const cm=q.match(/unterschied\w*\s+(?:gibt es\s+)?(?:zwischen\s+)?(?:einem\s+|einer\s+|dem\s+|der\s+)?(.+?)\s+(?:und|zu|vs\.?|oder)\s+(.+?)\s*(?:\?|$)/i)||
@@ -1291,7 +1299,7 @@ async function handle1(raw){if(/^ (hallo |hi |hey |na |und )?(wie geht ?s|was ge
     (toks(q).length<=4?q.match(/^(?:was ist )?(.+?)\s+(?:vs\.?|versus)\s+(.+?)\??$/i):null);
   if(sigs.length>=2&&/unterschied|unterscheid|vergleich|gegenuber/.test(n)){const p=cmpAnswer({sig:sigs[0]},{sig:sigs[1]});if(p)return p;}
   if(cm){const A=entityOf(cm[1]),B=entityOf(cm[2]);if(A&&B){const p=cmpAnswer(A,B);if(p)return p;}
-    if(!sigs.length){const v=KLUG.vergleich(raw);if(v)return v;}
+    {const v=KLUG.vergleich(raw);if(v)return v;}
     /* eine Seite unbekannt: ehrlich sagen statt einen Zufallstreffer zu vergleichen */
     const kA=A||themaOf(cm[1]),kB=B||themaOf(cm[2]);
     if(!(kA&&kB)){const cl=s=>s.replace(/[?!.]+$/,'').trim();const miss=[!kA&&cm[1],!kB&&cm[2]].filter(Boolean).map(cl);const known=kA?cl(cm[1]):kB?cl(cm[2]):null;
@@ -1299,7 +1307,7 @@ async function handle1(raw){if(/^ (hallo |hi |hey |na |und )?(wie geht ?s|was ge
         {mood:'unsure',short:true,chips:[known&&'Was ist '+known+'?','Wo kommt '+miss[0]+' vor?'].filter(Boolean)});}}
   if(!cm&&!sigs.length&&/unterschied|unterscheid|vergleich|gegenuber/.test(n)){const v=KLUG.vergleich(raw);if(v)return v;}
   /* Kernthemen: feste, geprüfte Zuordnung Frage → Abschnitt */
-  {const th=themaOf(q);if(th)return themaAnswer(th,q);}
+  {const th=themaOf(q);if(th){if(KLUG.spezifisch(raw)){const k=await KLUG.antwort(raw,'gut');if(k)return k;}return themaAnswer(th,q);}}
   /* "wo steht" */
   if(/^ ?(wo steht|wo finde ich|wo kommt|in welcher|welche richtlinie|welcher abschnitt)/.test(n)){const qq=q.replace(/^(wo steht|wo finde ich|wo kommt|in welcher|welche richtlinie|welcher abschnitt)\s*(etwas\s+)?(uber|über|zu|zum|zur|der|die|das|was)?\s*/i,'').replace(/\s*(vor|in der 408|in der 482)?\s*\??$/i,'').trim();
     const s=findSigs(qq);let r=search(s.length?s[0].n:qq,s.length?{not:['r301']}:{});
@@ -1373,7 +1381,7 @@ function buildVoc(){VOC=new Map();const add=(t,w)=>{for(const m of t.matchAll(/[
   D.forEach(d=>add(d.head+' '+d.text,1));BEGRIFFE.forEach(b=>add(b.t+' '+b.x,3));TAS.forEach(t=>add(t.n,3));
   THEMEN.forEach(t=>add(t.t,5));SIGS.forEach(s=>add((s.m||'')+' '+s.n,2));add('Ersatzsignal Zugmeldung Zugmeldungen Hilfsauflösung Streckenblock Bahnübergang Fahrstraße Räumungsprüfung Rückmelden Abmelden Anbieten Befehl Merkhinweis',20);}
 function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];let mn=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<mn)mn=c[j];}if(mn>max)return max+1;p=c;}return p[b.length];}
-const FUZZ_KEEP=/^(hallo|danke|tschuss|selman|bitte|super|witzig|lustig|genau|nochmal|einfacher|beispiel|erklar\w*|warum|wieso|weshalb|kannst|wissen|frage\w*|fragen|antwort\w*|lernen|prufung\w*|abfragen|machen|einen|einer|eines|welche\w*|unterschied\w*|zwischen|gestort|stort|wieder)$/;
+const FUZZ_KEEP=/^(hallo|danke|tschuss|selman|bitte|super|witzig|lustig|genau|nochmal|einfacher|beispiel|erklar\w*|warum|wieso|weshalb|kannst|wissen|frage\w*|fragen|antwort\w*|lernen|prufung\w*|abfragen|machen|einen|einer|eines|welche\w*|unterschied\w*|zwischen|gestort|stort|wieder|erfunden|erfinden|erfinder|erfindung|uberhaupt|vergesse\w*|vergessen)$/;
 function fuzzyFix(q){if(!VOC){try{buildVoc();}catch(e){return q;}}
   return q.replace(/[A-Za-zÄÖÜäöüß]{5,}/g,w=>{const k=nz(w).trim();if(VOC.has(k)||FUZZ_KEEP.test(k)||k.length<6||OWNP.some(d=>d.s.includes(' '+k)))return w;
     /* gebeugte Formen (…en, …es, …er) gelten als bekannt */

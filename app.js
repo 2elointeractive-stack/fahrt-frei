@@ -449,6 +449,7 @@ const HASH = ['start', 'karten', 'ueben', 'signale', 'spurplan', 'arbeitsmittel'
 /* „Zurück“ wie onBackPressed (MainActivity.kt) – für die Zurück-Taste/-Geste des Browsers. true = etwas geschlossen */
 App.back = function () {
   const qs = document.querySelector('.qrs'); if (qs) { const x = qs.querySelector('.qrx, button'); if (x) x.click(); else qs.remove(); return true; }
+  if (typeof Zoom !== 'undefined' && Zoom.cur) { Zoom.cur(); return true; }   // großes Bild liegt über allem
   if (Frage.close()) return true;   // Nachfrage liegt über allem
   if (Sheet.el && Sheet.el.classList.contains('top')) { Sheet.close(); return true; }   // Blatt liegt über den Anlagen: erst das Blatt zu
   const w = window.WebSheet && WebSheet.top(); if (w) { w.back(); return true; }
@@ -546,7 +547,12 @@ const Tabs = {
   if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
   const [cards, rows] = await data;
   /* erst nach dem Laden: dann sind alle Skripte da (themes.js, sheet.js …) */
-  Themes.update(); setInterval(() => { if (Themes.mode === 'auto' && Themes.update()) { render(App.cur, false); WebSheet.restyle(); } }, 60000);
+  Themes.update(); /* Automatisch hell/dunkel: nicht mitten im Tippen umbauen (Tastatur ginge zu) – dann bis nach dem Tippen warten */
+let themeWarte = false;
+const themeUm = () => { const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { if (!themeWarte) { themeWarte = true; a.addEventListener('blur', () => { themeWarte = false; setTimeout(themeUm, 300); }, { once: true }); } return; }
+  render(App.cur, false); WebSheet.restyle(); };
+setInterval(() => { if (Themes.mode === 'auto' && Themes.update()) themeUm(); }, 60000);
   Content.load(cards);
   Data.rows = rows;
   const saved = Store.get('cal', null); Data.cal = saved || Data.seed(rows); if (!saved) Store.set('cal', Data.cal);

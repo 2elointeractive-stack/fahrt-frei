@@ -193,7 +193,8 @@ html.g4 .glass::after{background:linear-gradient(180deg,var(--g4-gloss),transpar
   function scan() { pend = false; doc.querySelectorAll(SEL).forEach(apply); }
   function later() { if (!pend) { pend = true; requestAnimationFrame(scan); } }
   const ro = new ResizeObserver(later);
-  new MutationObserver(m => { for (const x of m) if (x.addedNodes.length) { later(); x.addedNodes.forEach(n => n.nodeType === 1 && (n.matches(SEL) ? ro.observe(n) : n.querySelectorAll(SEL).forEach(e => ro.observe(e)))); } })
+  // nur neu einlesen, wenn wirklich Glas dazukam – reine Text-Änderungen (Zähler, Symbole) liefen sonst jedes Bild durch alle Glasflächen
+  new MutationObserver(m => { let neu = false; for (const x of m) x.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.matches(SEL)) { ro.observe(n); neu = true; } else { const L = n.querySelectorAll(SEL); if (L.length) { neu = true; L.forEach(e => ro.observe(e)); } } }); if (neu) later(); })
     .observe(doc.body, { childList: true, subtree: true });
   function tune() { style(); pattern(); doc.querySelectorAll(SEL).forEach(e => { delete e.dataset.g4; }); later(); }
   new MutationObserver(tune).observe(html, { attributes: true, attributeFilter: ['data-design', 'data-theme'] });

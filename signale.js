@@ -208,7 +208,8 @@ const Zoom = {
     const paint = () => { im.style.transform = `translate(${x}px,${y}px) scale(${s})`; };
     const clamp = () => { const r = st.getBoundingClientRect(), mx = Math.max(0, (im.offsetWidth * s - r.width) / 2), my = Math.max(0, (im.offsetHeight * s - r.height) / 2); x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
     const to = (ns, nx, ny) => { anim = true; im.style.transition = 'transform .35s var(--ease)'; s = ns; x = nx; y = ny; clamp(); paint(); setTimeout(() => { im.style.transition = ''; anim = false; }, 360); };
-    const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+    const close = () => { if (Zoom.cur === close) Zoom.cur = null; ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+    Zoom.cur = close;   // Zurück-Wischen/Escape schließt erst das große Bild (App.back)
     const pts = new Map(); let d0 = 0, s0 = 1, moved = false, lastTap = 0, tapT = 0, px = 0, py = 0;
     st.addEventListener('pointerdown', (e) => { st.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = false; px = e.clientX; py = e.clientY;
       if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); s0 = s; } });

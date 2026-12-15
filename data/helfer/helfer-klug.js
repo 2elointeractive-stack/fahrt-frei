@@ -12,6 +12,24 @@ const W=typeof WISSEN!=='undefined'?WISSEN:[];
 /* Verschiedene Wörter für dieselbe Sache → ein Grundwort. Gilt für Fragen UND Karten, deshalb treffen sie sich.
    Geprüft wird auf dem vereinfachten Text (klein, ohne Umlaute), Reihenfolge ist wichtig. */
 const KAN=[
+ /* Erzählrahmen und Füllsätze langer Fragen: tragen nichts zum Thema bei */
+ [/ (stell (dir|euch) vor|ich (hab|habe) (folgendes|ein|da ein) (problem|frage)|folgendes problem|folgende frage|kurze frage|mal ne frage|frage an dich|ich bin (der |als )?fdl( im \w+| in \w+| auf \w+)?|bei uns|bei mir|in der prufung|in meiner prufung|was (muss|soll) ich (jetzt |dann |da )?alles (machen|tun)|was jetzt|was nun|und so|oder so|und so weiter|(wie )?(gehts|geht das|geht sowas|lauft das|funktioniert das|macht man das))(?= )/g,' '],
+ [/ nich /g,' nicht '], /* „danach“, „anschließend“ und Titel wie „Nach dem Nothaltauftrag“ treffen sich */
+ [/^ nach (dem|der|einem|einer) /g,' nachher '],[/ (danach|anschliessend|nachher|im anschluss) /g,' nachher '],
+ /* auf einen Auftrag antworten heißt ihn wiederholen */
+ [/ (antworte|antworten|antwortet) (ich |man |der tf )?(\w+ ){0,3}auf (einen |den |ein |eine )?(auftrag|auftrage|befehl|meldung) /g,' wiederhol auftrag '],
+ [/ auf (einen |den |ein |eine )?(auftrag|auftrage|befehl|meldung) (\w+ )?(antworte|antworten|antwortet|reagieren|reagiere) /g,' wiederhol auftrag '],[/ (weiterhin|immer noch|noch immer) /g,' bleib '],
+ /* „Bestätigung bleibt aus“, „bestätigt nicht“, „meldet sich nicht zurück“ */
+ [/ (nicht|keine?|nie) (\w+ ){0,2}(bestatig\w*|quittier\w*)|(bestatigung\w*|ruckmeldung\w*|meldung\w*) (bleibt|bleiben) (aus|weg)|(bleibt|bleiben) (aus|weg)|ausbleib\w*|ausgeblieben/g,m=>(/bestatig|quittier/.test(m)?' bestatig ':/ruckmeld/.test(m)?' ruckmeld ':/meldung/.test(m)?' meldung ':'')+' ausbleib '],
+ /* „wieder in Ordnung“: die Anlage gilt wieder als ordnungsgemäß */
+ [/ (wieder )?(in ordnung|ok|heil|normal) (ist|sind|gilt|gelten)?( wieder)? (?=\W|$)/g,m=>/wieder/.test(m)?' wieder ordnungsgemass ':m],
+ /* Reihenfolge: was kommt zuerst, was danach */
+ [/ (in welcher reihenfolge|reihenfolge|was kommt (zuerst|zurst)|was (zuerst|zurst)|zuerst|zurst|als erstes|erst \w+ (oder|und) dann|vorher oder nachher)(?= )/g,' reihenfolg '],
+ /* „Signal ziehen“ heißt auf Fahrt stellen – nicht „gezogene Sperrfahrt“ */
+ [/ (ziehen|zieh|ziehe|zieht|gezogen) /g,(m,s)=>/signal|esig|asig|zsig/.test(s)&&!/sperrfahrt|lok|schieb/.test(s)?' fahrtstellung ':m],
+ /* trennbare Verben: „lässt … zu“, „stimmt … zu“ */
+ [/ (lass|lasst|lasse|lassen) (.{1,30}?) zu /g,' zulass $2 '],[/ (stimm|stimmt|stimme|stimmen) (.{1,30}?) zu /g,' zustimm $2 '],
+ [/ grund ?stellungs ?tast\w* /g,' grundstell taste '],
  /* Alltag am Gleis: gemeint ist ein Hindernis bzw. eine Person */
  [/ (kuh|kuhe|schaf\w*|pferd\w*|reh|rehe|wildschwein\w*|hund|hunde|tier|tiere|baum|baume|ast|aste|fels\w*|steine?|autos?|lkw|traktor|fahrrad|einkaufswagen|gegenstand\w*) (?=.*(gleis|schiene|strecke|weg|oberleitung))/g,' hindernis '],
  [/ (selbstmord\w*|suizid\w*|selbsttotung\w*|lebensmude\w*) /g,' person selbsttotungsabsicht '],
@@ -27,10 +45,14 @@ const KAN=[
  [/ (bei|uber) rot (\w+ )?(gefahren|drubergefahren|druber ?gefahren|durchgefahren|gerauscht|vorbeigefahren) /g,' signal halt vorbeifahr '],[/ druber ?gefahren /g,' vorbeifahr '],
  [/ (rote?[sn]? (ampel|signal)|signal (auf|zeigt|ist) rot|halt ?zeigende\w* (haupt)?signal\w*) /g,' signal halt '],[/ ampel\w* /g,' signal '],[/ lichter /g,' signal '],
  [/ (geht|kommt|springt|schaltet|lasst sich|wird|will|fallt|bekomm\w*|krieg\w*)( das| die)?( signal| hauptsignal| ausfahrsignal| einfahrsignal)? (einfach |immer noch |noch )?nicht (auf|mehr auf|in) (grun|fahrt|fahrtstellung)( stellen| bringen)? /g,(m)=>(/signal/.test(m)?' signal':'')+' nicht fahrtstellung gestort '],
- [/ (geht|kommt|springt|schaltet|lasst sich|wird|will|fallt|bekomm\w*|krieg\w*)( das| die)?( signal| hauptsignal| ausfahrsignal| einfahrsignal)? (einfach |immer noch |noch )?nicht (auf|mehr auf|wieder auf) (rot|halt|haltstellung)( stellen| bringen| zuruckstellen)? /g,(m)=>(/signal/.test(m)?' signal':'')+' nicht haltstellung gestort '],[/ bleibt (nach \w+ \w+ )?(auf )?(grun|fahrt|auf fahrt) /g,' nicht haltstellung gestort '],[/ bleibt (auf )?(rot|halt) /g,' nicht fahrtstellung gestort '],
+ [/ (geht|kommt|springt|schaltet|lasst sich|wird|will|fallt|bekomm\w*|krieg\w*)( das| die)?( signal| hauptsignal| ausfahrsignal| einfahrsignal)? (einfach |immer noch |noch )?nicht (auf|mehr auf|wieder auf) (rot|halt|haltstellung)( stellen| bringen| zuruckstellen)? /g,(m)=>(/signal/.test(m)?' signal':'')+' nicht haltstellung gestort '],[/ bleibt (nach \w+ \w+ )?(auf )?(grun|fahrt|auf fahrt) /g,' nicht haltstellung gestort '],
+ /* „bleibt rot“: beim Signal kommt es nicht auf Fahrt, beim Gleis- oder Weichenmelder bleibt der Abschnitt besetzt */
+ [/ (bleibt|bleib) (auf )?(rot|halt) /g,(m,s)=>/achs|gleis|weiche|melder|abschnitt|grundstell/.test(s)&&!/signal|esig|asig/.test(s)?' bleib besetzt ':' nicht fahrtstellung gestort '],
+ [/ (bleibt|bleiben|bleib) (einfach |immer |weiter )?(an|eingeschaltet|leuchten|hell|stehen) /g,(m,s)=>/zs ?[178]|ersatz|vorsicht|signal|melder|lampe/.test(s)&&!/ (zug|lok|tf|fahrzeug)\w* (\w+ ){0,3}(bleibt|bleib) (\w+ )?stehen/.test(s)?' nicht erloschen losch ':m],
  [/ (lichthauptsignal|lichtsignal|hauptsignal|formsignal|einfahrsignal|ausfahrsignal|esig|asig|zsig|blocksignal|zwischensignal)(e|en|s)? /g,m=>/ein|esig/.test(m)?' signal einfahr ':/aus|asig/.test(m)?' signal ausfahr ':' signal '],
  [/ (geht|gehen|will|bekomm\w*|krieg\w*) (\w+ ){0,2}nicht (mehr |wieder )?(aus|weg|geloscht) /g,(m)=>' '+(m.match(/zs1|zs7|zs8|signal/)||[''])[0]+' nicht erloschen losch '],[/ nicht (mehr |wieder )?(ausgeht|weggeht|aus geht|weg geht) /g,' nicht erloschen losch '],
  [/ (dunkel|aus ?gefallen|erloschen|kein licht|erlosch\w*|erlischt|ohne licht|leuchtet nicht) /g,m=>/gefallen/.test(m)?' gestort ':' erloschen '],
+ [/ (verbogen|verbeult|verworfen|gleisverwerfung\w*|schienenbruch\w*|schiene gebrochen|gebrochene schiene) /g,(m,s)=>/gleis|schiene/.test(s)?' gleislage schlecht ':m],
  [/ (kaputt|defekt|gestort\w*|storung\w*|spinnt|streikt|hangt|klemmt|tot|lahmgelegt|futsch|im eimer|hinuber|versagt|unregelmassig\w*|funktioniert nicht|funktionieren nicht|klappt nicht|geht nicht( mehr)?|gehen nicht|tut nicht|reagiert nicht) /g,' gestort '],
  [/ (geht|gehen|fahrt|kommt) nicht (runter|zu|hoch|auf|rauf) /g,' gestort '],[/ (schliesst|schliessen|offnet) nicht /g,' gestort '],
  [/ (lauft|laufen|geht|legt sich|stellt sich) nicht (richtig )?(um|in (die )?endlage) /g,' gestort umstell '],[/ lauft nicht /g,' gestort umstell '],
@@ -38,7 +60,7 @@ const KAN=[
  [/ nicht (mehr |richtig |ganz |wieder |sich )*(umlauft|umlaufen|umgeht|umstellt|umstellen lasst|in die endlage (kommt|geht|lauft)) /g,' gestort umstell '],[/ nicht (mehr |richtig |ganz |wieder )*(zugeht|zugehen|zu geht|runtergeht|runter geht|hochgeht|hoch geht|aufgeht|auf geht|schliesst|schliessen|offnet|funktioniert|funktionieren|klappt|geht|gehen|reagiert|tut) /g,' gestort '],
  [/ (d ?wege?|durchrutsch ?wege?s?) /g,' durchrutschweg '],
  [/ (gfma?|gleisfrei ?melde? ?anlage\w*|gleisfrei ?meld\w*) /g,' gleisfreimeld '],[/ achs ?zahler\w* /g,' achszahl gleisfreimeld '],[/ achs ?zahl ?grund ?stell\w* /g,' achszahl grundstell '],[/ gleisstrom ?kreis\w* /g,' gleisstromkreis gleisfreimeld '],
- [/ (rot(e\w*)?|besetzt\w*|belegt\w*) (angezeigt\w* )?(aber|obwohl|trotzdem|doch) (\w+ ){0,4}(frei|leer|nichts|kein zug|niemand) (\w+ ){0,2}/g,' besetzt angezeigt frei '],
+ [/ (rot(e\w*)?|besetzt\w*|belegt\w*) (\w+ ){0,2}(aber|obwohl|trotzdem|doch) (\w+ ){0,4}(frei|leer|nichts|nix|kein zug|keine fahrzeuge|niemand|keiner) (\w+ ){0,2}/g,' besetzt angezeigt frei gleisfreimeld gestort '],
  [/ (zugfolge ?abschnitt\w*|block ?abschnitt\w*) /g,' zugfolgeabschnitt '],[/ (ruck ?block\w*) /g,' ruckblockung '],[/ strecken ?block\w* /g,' streckenblock '],[/ block /g,' streckenblock '],
  [/ (vorzeitig|zu fruh|verfruht) /g,' vorzeitig '],
  [/ (wie schnell|tempo|geschwindigkeit\w*|hochst ?geschwindigkeit\w*|km ?h|kmh|v ?max|stundenkilometer) /g,' geschwindigkeit '],
@@ -47,7 +69,7 @@ const KAN=[
  [/ (brennt|feuer|brand|in flammen|raucht|qualmt) /g,' brand '],[/ (notfall|notruf|gefahr|unfall\w*|not ?halt\w*|mayday) /g,m=>/halt|mayday|ruf/.test(m)?' nothaltauftrag gefahr ':' gefahr '],
  [/ (bleibt liegen|liegen ?geblieben\w*|liegen ?bleib\w*|steht auf freier strecke|bleibt stehen|liegengebliebenen) /g,' liegengeblieben '],
  [/ (vorbei ?gefahren\w*|uberfahren|uberfuhr|vorbei ?gerauscht|fahrt vorbei|vorbeifahrt\w*|vorbei ?fahren) /g,' vorbeifahr '],
- [/ (zuruck )?auf (fahrt|fahrtstellung|grun|gruen) (zu )?(stell\w*|gestellt\w*|geht|gehen|kommt|kommen|schalten|bringen)? ?/g,' fahrtstellung '],[/ (zuruck |wieder )*auf (halt|haltstellung|rot) (zu )?(stell\w*|gestellt\w*|zuruckstell\w*|geht|gehen|kommt|kommen|bringen)? ?/g,' haltstellung halt '],
+ [/ (zuruck )?auf (fahrt|fahrtstellung|grun|gruen) (zu )?(stell\w*|gestellt\w*|geht|gehen|kommt|kommen|schalten|bringen)? ?/g,' fahrtstellung '],[/ (zuruck |wieder )*auf (halt|haltstellung|rot) (zu )?(stell\w*|gestellt\w*|zuruckstell\w*|geht|gehen|kommt|kommen|bringen)? ?/g,m=>/zuruck|wieder/.test(m)?' haltstellung halt zuruck ':' haltstellung halt '],
  [/ nicht (mehr |wieder )*fahrtstellung /g,' nicht fahrtstellung gestort '],[/ nicht (mehr |wieder )*haltstellung /g,' nicht haltstellung gestort '],
  [/ (auffahr\w*|aufgefahren\w*|aufzufahren) /g,' auffahr '],[/ (los ?fahr\w*|ab ?fahr\w*|weg ?fahr\w*) /g,' abfahr '],[/ stromkreis\w* /g,' gleisstromkreis '],[/ (weiter ?fahr\w*) /g,' weiterfahr '],[/ (nochmals?|noch mal|erneut|mehrfach|zweimal|noch einmal) (?=(druck|bedien|geb|anschalt|einschalt|stell))/g,' mehrmals '],[/ (wiederhol\w*|nochmal (sagen|aufsagen)|nachsprechen) /g,' wiederhol '],[/ (um ?stell\w*|um ?gestellt\w*|um ?leg\w*|um ?gelegt|um ?lauf\w*) /g,' umstell '],[/ (stell|stelle|stellt|lege?|legt|stellen|leg) (.{1,40}?) um /g,' umstell $2 '],
  [/ (biet|biete|bietet|biete[ns]) (.{0,40}?)an /g,' anbiet $2'],[/ (an ?biet\w*|an ?geboten\w*|angebot\w*) /g,' anbiet '],
@@ -66,7 +88,7 @@ const KAN=[
  [/ (zug ?stra(ss|s)en?|fahr ?stra(ss|s)en?|fahrweg(e|es|s)?) /g,m=>/zug/.test(m)?' zugstrasse fahrstrasse ':/weg/.test(m)?' fahrweg ':' fahrstrasse '],[/ rangier ?stra(ss|s)en? /g,' rangierstrasse fahrstrasse '],
  [/ (rangier\w*|rangiern|verschub\w*|verschieben|verschiebt) /g,' rangier '],[/ (klein ?wagen\w*) /g,' kleinwagen '],
  [/ (geschoben\w*|schiebt|schieben) /g,' geschoben '],[/ (gezogen\w*|zieht|ziehen) /g,' gezogen '],
- [/ (sperr ?fahrt\w*) /g,' sperrfahrt '],[/ (gleissperr(e|en)) /g,' gleissperre '],[/ (gleis ?sperrung\w*) /g,' gleis sperr '],[/ (ge ?sperrt\w*|sperren|sperre ich|sperrung\w*|dicht ?mach\w*|zu ?mach\w*) /g,' sperr '],
+ [/ (sperr ?fahrt\w*) /g,' sperrfahrt '],[/ (gleissperr(e|en)) /g,' gleissperre '],[/ (gleis ?sperrung\w*) /g,' gleis sperr '],[/ (ge ?sperrt\w*|sperren|sperre ich|sperrung\w*|dicht ?mach\w*|zumach\w*|(gleis|strecke|abschnitt) zu ?mach\w*) /g,(m,x)=>/ (gleis|strecke|abschnitt) /.test(m)?' '+m.trim().split(' ')[0]+' sperr ':' sperr '],
  [/ (befehle?n?s?|bef|schriftliche\w* auftrag\w*) /g,' befehl '],[/ (grund|grunde) (nr|nummer)? ?(\d+) /g,' grund$3 '],[/ befehl (nr |nummer )?(\d{1,2}) /g,' befehl befehl$2 '],
  [/ (tasten?|knopf|knopfe|button|drucken|druck\w*) /g,' taste '],[/ (melder|lampe|lampchen|leuchten?|lampen) /g,' melder '],
  [/ (aus ?mach\w*|aus ?schalt\w*|losch(e|t|en)?|geloscht|weg ?mach\w*|weg ?bekomm\w*|wieder (aus|weg)|abschalt\w*) /g,' losch '],[/ (leuchtet|brennt|angezeigt\w*|zeigt) /g,' anzeig '],[/ auf zeit /g,' aufzeit '],[/ (kein|keine|keinen|keiner|keinem|nie|niemals|verbot\w*|verboten) /g,' nicht '],
@@ -88,16 +110,18 @@ const ART=[
  ['tempo',/ (wie schnell|tempo|geschwindigkeit|km h|kmh|vmax) /],['dauer',/ (wie lange?|wie viel\w* (sekunden|minuten|zeit|stunden|tage|monate|jahre)|wieviel zeit|welche frist|sekunden) /],
  ['wortlaut',/ (wortlaut|was sag\w* (ich|man)|was muss (ich|man) sagen|wie lautet|wie lauten|spruch|was melde (ich|man)) /],
  ['taste',/ (welche\w* (taste\w*|knopf\w*)|tasten) /],['befehl',/ (welche\w* befehl\w*|wofur ist befehl|fur was ist befehl) /],
- ['wer',/ (wer|wem|wessen|von wem) /],['wann',/ (wann|ab wann|wie fruh|fruhestens|spatestens|in welchem fall|in welchen fallen|bei welch\w*|anlasse|anlass) /],
+ ['wer',/ (wer|wem|wessen|von wem) /],['wann',/ (wann|ab wann|wie fruh|fruhestens|spatestens|in welchem fall|in welchen (fallen|storungen|situationen|lagen)|bei welch\w*|anlasse|anlass) /],
  ['wo',/ (wo|wohin|woher|bis wohin|wie weit) /],['warum',/ (warum|wieso|weshalb|wozu|wofur|zweck) /],['zahl',/ (wie ?viele?|anzahl) /],
- ['wie',/ (wie (mach|geh|bedien|stell|funktionier|lauft|verfahr|fuhr|prufe|sperr|nehm|los|lose|widerruf|gebe|melde|biete|bekomm|krieg)\w*|was (muss|soll) (ich|man|der fdl)|was (tun|mach\w*|tue)|vorgehen|ablauf|schritte|was jetzt|was nun) /],
+ ['wie',/ (wie (mach|geh|bedien|stell|funktionier|lauft|verfahr|fuhr|prufe|sperr|nehm|los|lose|widerruf|gebe|melde|biete|bekomm|krieg)\w*|was (muss|soll) (\w+ )?(ich|man|der fdl|der tf|er)|was (tun|mach\w*|tue)|vorgehen|ablauf|schritte|was jetzt|was nun) /],
  ['darf',/^ (darf|durfen|muss|mussen|kann|konnen|ist|sind|gilt|brauch\w*) /],['was',/ (was ist|was sind|was bedeutet|was heisst|definition|erklar\w*|bedeutung) /]];
 const HART={tempo:1,dauer:1,wer:1,wortlaut:1,wo:1,taste:1,warum:1,befehl:1};   /* diese Fragearten müssen passen */
 const artOf=n=>{for(const[a,re]of ART)if(re.test(n))return a;return'';};
 const STOPK=new Set(('der die das den dem des ein eine einer eines einem einen ne nen nem ner und oder ist sind war was wie wo wer wen wem wann warum wieso weshalb wozu wofur welche welcher welches welchen mit von vom zu zum zur im in ins am an auf fur bei es ich du mir mich dir dich man sich bitte mal kannst kann konnen darf durfen muss mussen soll sollen wird werden wurde hat habe hab haben mein meine dein deine ihr unser genau eigentlich gerade jetzt immer beim da dann denn doch ja also als aus uber nach vor so noch auch nur schon mehr sein seine einfach nochmal alles heisst heissen bedeutet bedeutung gibt geben gib sag sage sagen erklar erklare steht stehen mach mache macht machen tun tue tut passiert passieren lang lange viel viele zeit nun los wenn dass dabei dafur davon damit dazu dort hier diese dieser dieses er sie wir ihn ihm mussen brauch brauche brauchen braucht musst darfst gar ganz wirklich schnell kurz sollte konnte wurde sowas etwas irgendwie irgendwas hey hi eh halt bekomm bekomme kriege krieg krieg ich gilt nr nummer fall fallen moglich richtig bis ob').split(' '));
 STOPK.delete('halt');STOPK.delete('an');
+/* Füllwörter aus Umgangssprache und langen Fragen: zählen nicht als Thema */
+'aber obwohl bin wegen is isn isses nix uberhaupt eigentlich davor will willst wollen wollte mochte mochten uns unser unsere unserem weil dass sagt sagen meint meinst ruft alter ey digga folgendes problem schon eben echt vorher betrachte betrachten draussen sehe sieht seh irgendwann ok okay naja'.split(' ').forEach(w=>STOPK.add(w));
 const stemk=t=>{if(/\d/.test(t)||t.length<5)return t;return t.replace(/(ungen|ung|enden|ende|ten|te|en|er|es|em|st|e|n|s|t)$/,x=>t.length-x.length>=4?'':x);};
-const norm=q=>{let s=nz(String(q).replace(/(\d)\s?km\/h/gi,'$1 kmh')).replace(/ /g,'  ');s=' '+s.trim()+' ';for(const[re,r]of KAN)s=s.replace(re,(...m)=>{const x=typeof r==='function'?r(m[0].replace(/ +/g,' ')):r.replace(/\$(\d)/g,(_,i)=>m[+i]||'');return ' '+x+' ';}).replace(/ +/g,'  ');return s.replace(/ +/g,' ');};
+const norm=q=>{let s=nz(String(q).replace(/(\d)\s?km\/h/gi,'$1 kmh')).replace(/ /g,'  ');s=' '+s.trim()+' ';for(const[re,r]of KAN)s=s.replace(re,(...m)=>{const x=typeof r==='function'?r(m[0].replace(/ +/g,' '),String(m[m.length-1])):r.replace(/\$(\d)/g,(_,i)=>m[+i]||'');return ' '+x+' ';}).replace(/ +/g,'  ');return s.replace(/ +/g,' ');};
 /* KAN-Muster sind mit einfachen Leerzeichen geschrieben, der Text hat doppelte (damit Nachbarwörter beide treffen) */
 KAN.forEach(k=>{k[0]=new RegExp(k[0].source.replace(/ \?/g,'\u0001').replace(/ /g,' +').replace(/\u0001/g,' *'),'g');});
 /* Tippfehler: unbekannte Wörter auf das ähnlichste Wort aus Karten und Unterlagen ziehen, bevor Umgangssprache übersetzt wird */
@@ -106,18 +130,21 @@ function rawV(){if(RAWV)return RAWV;RAWV=new Map();const add=(s,w)=>nz(strip(s))
   W.forEach(c=>{add(c.t,6);(c.f||[]).forEach(f=>add(f,4));add(c.k,3);(c.p||[]).forEach(p=>add(p,2));});D.forEach(d=>add(d.title+' '+d.text,1));KAN.forEach(k=>k[0].source.replace(/[\\\[\]?+*(){},.]/g,' ').split(/[ |]+/).forEach(x=>{if(x.length>=4)RAWV.set(x,(RAWV.get(x)||0)+2);}));
   'wann warum wieso weshalb welche welcher welches welchen machen gemacht eigentlich nochmal erklaren erklar kannst bitte lange schnell schreiben brauche bedeutet heisst frage fragen beispiel einfacher lernen'.split(' ').forEach(x=>RAWV.set(x,50));return RAWV;}
 /* Alltagswörter, die nicht in ein ähnliches Fachwort „verbessert“ werden dürfen */
-const ECHT=new Set('angst aufs kopf klo toilette schlafen leite geleitet antwortet klingelt wichtiger baum kuh hund tier auto raucht check checke raff raffe kapier kapiere peil peile verdruckt gedruckt freund mutter essen trinken pause feierabend langweilig nervos aufgeregt stress gestresst traurig krank mude'.split(' '));
+const ECHT=new Set('angst aufs kopf klo toilette schlafen leite geleitet antwortet klingelt wichtiger baum kuh hund tier auto raucht check checke raff raffe kapier kapiere peil peile verdruckt gedruckt freund mutter essen trinken pause feierabend langweilig nervos aufgeregt stress gestresst traurig krank mude alter digga uberhaupt weiterhin draussen betrachte betrachten folgendes problem verbogen erfunden erfinden erfinder erfand erfindung'.split(' '));
 function korrW(w){if(ECHT.has(w))return w;if(korrC.has(w))return korrC.get(w);let r=w;const V=rawV();if(w.length>=4&&!/\d/.test(w)&&!V.has(w)&&!V.has(w.replace(/(en|es|er|em|e|n|s|t|st)$/,''))){const max=w.length>=9?2:w.length>=5?1:(w.length===4?1:0);let bs=0;
     for(const[v,c]of V){if(Math.abs(v.length-w.length)>max)continue;if(v[0]!==w[0]&&v[1]!==w[0]&&w.length<7)continue;const d=dist(w,v,max);if(d<=max){const s=(3-d)*10+Math.log(c+1)-(v[0]!==w[0]?3:0);if(c>=3&&s>bs){bs=s;r=v;}}}}korrC.set(w,r);return r;}
 const korr=q=>nz(q).trim().split(' ').map(korrW).join(' ');
-function kt(q){const out=[];norm(q).trim().split(' ').forEach(t=>{if(!t||STOPK.has(t)||(t.length<2&&!/\d/.test(t)))return;const s=stemk(t);if(!out.includes(s))out.push(s);});return out;}
+/* Tasten- und Zählwerk-Abkürzungen (ErsGT, FHT, WHZ …) stehen für ihren langen Namen: beide Schreibweisen treffen sich */
+let ABKM=null;const abk=()=>{if(ABKM)return ABKM;if(typeof TAS==='undefined'||!TAS.length)return new Map();ABKM=new Map();TAS.forEach(t=>{if(/^[A-ZÄÖÜ][A-Za-zäöüÄÖÜ]*[TZ]$/.test(t.a)&&t.a.length>=3&&t.n){const k=nz(t.a).trim();if(!ABKM.has(k))ABKM.set(k,t.n);else if(ABKM.get(k)!==t.n)ABKM.set(k,'');}});return ABKM;};
+function kt(q){const out=[],add=t=>{if(!t||STOPK.has(t)||(t.length<2&&!/\d/.test(t)))return;const s=stemk(t);if(!out.includes(s))out.push(s);};
+  norm(q).trim().split(' ').forEach(t=>{add(t);const l=abk().get(t);if(l)norm(l).trim().split(' ').forEach(add);});return out;}
 
 /* ---------- Verzeichnis der Antwort-Karten ---------- */
 let IDX=null;
 function build(){if(IDX)return IDX;const df=new Map(),C=[];
   for(const c of W){const ph=[c.t,...(c.f||[])].map(f=>({n:nz(f),T:kt(f),a:artOf(nz(f))})).filter(p=>p.T.length);
     const bag=new Set(ph.flatMap(p=>p.T));const body=new Set(kt([c.k,...(c.p||[]),c.w||''].join(' ').replace(/<[^>]+>/g,' ')));
-    const tn=nz(c.t);bag.forEach(t=>df.set(t,(df.get(t)||0)+1));C.push({c,ph,bag,body,sp:spezOf(tn+(/^e-(rang|sperr|ab)/.test(c.id)?' rangier ':/^d-selbstblock/.test(c.id)?' selbstblock ':/^d-zb65/.test(c.id)?' zentralblock ':'')),q8:/^408/.test((c.s||[])[0]||'')});}
+    const tn=nz(c.t);bag.forEach(t=>df.set(t,(df.get(t)||0)+1));C.push({c,ph,bag,body,txt:strip([c.k,...(c.p||[]),c.w||''].join(' ')),ntxt:nz(strip([c.k,...(c.p||[])].join(' . '))),kette:/→/.test(c.k)?new Set(kt(strip(c.k))):null,sp:spezOf(tn+(/^e-(rang|sperr|ab)/.test(c.id)?' rangier ':/^d-selbstblock/.test(c.id)?' selbstblock ':/^d-zb65/.test(c.id)?' zentralblock ':'')),q8:/^408/.test((c.s||[])[0]||'')});}
   const voc=new Map();C.forEach(x=>{x.bag.forEach(t=>voc.set(t,(voc.get(t)||0)+3));x.body.forEach(t=>voc.set(t,(voc.get(t)||0)+1));});
   const N=Math.max(1,C.length);IDX={C,df,voc,idf:t=>Math.log(1+N/(1+(df.get(t)||0))),byId:new Map(W.map(c=>[c.id,c]))};return IDX;}
 /* Tippfehler: Abstand mit vertauschten Buchstaben (Damerau) */
@@ -140,18 +167,44 @@ const bestIn=(m,set)=>{let b=0;for(const[v,s]of m)if(s>b&&set.has(v))b=s;return 
 
 /* ---------- Suchen ---------- */
 /* Der Fragende ist Fahrdienstleiter – „fdl“ und „zug“ unterscheiden kaum, „nicht“ zählt fest */
-const LEICHT={fdl:.25,jedem:.8,jede:.8,jed:.8,beach:.4,dran:.3,drin:.3,spurplan:.4,genau:.3,trotzd:.4,zug:1.4,nich:1.6,bekomm:.6,lass:.6,fahr:1.6,richt:1.5,mitein:.5};
-function find(T,art,ctxT,ctxC){const I=build();if(!I.C.length||!T.length)return[];
-  const all=T.map(t=>({t,w:1})).concat((ctxT||[]).filter(t=>!T.includes(t)).map(t=>({t,w:.75})));
-  const Q=all.map(q=>({m:sims(q.t),w:q.w*(LEICHT[q.t]||Math.min(6,I.voc.has(q.t)||!/^[a-z]+$/.test(q.t)?I.idf(q.t):sims(q.t).size?4.2:2.4))}));const sw=Q.reduce((a,q)=>a+q.w,0);const neg=T.includes('nich'),sq0=spezOf(' '+T.join(' ')+' '+(ctxT||[]).join(' ')+' '),regel=/^(wann|wer|darf|befehl|wortlaut)$/.test(art),hand=/^(wie|taste)$/.test(art);
+const LEICHT={nachh:.3,bevor:.5,reihenfolg:.3,nehm:.45,warten:.6,bleib:.8,fdl:.25,jedem:.8,jede:.8,jed:.8,beach:.4,dran:.3,drin:.3,spurplan:.4,genau:.3,trotzd:.4,zug:1.4,nich:1.6,bekomm:.6,lass:.6,fahr:1.6,richt:1.5,mitein:.5};
+/* Was genau gefragt ist, über die Frageart hinaus:
+   bed   = Voraussetzung („was muss ich prüfen, bevor …“, „darf ich …, wenn …“)
+   folge = Reihenfolge („was kommt zuerst“, „in welcher Reihenfolge“)
+   multi = mehrere Teilfragen in einem Satz („welcher Befehl, welcher Merkhinweis, welche Sperre“) */
+function fxOf(n){const qw=(n.match(/ (welche[rnms]?|wann|wer|wem|warum|wieso|wie (schnell|lange?|viele?|mache|bediene|raume|lose|stelle|lautet)|was (muss|mache|tue|mach|gilt|passiert)) /g)||[]).length;
+  return{bed:/ (bevor|voraussetzung\w*|bedingung\w*|unter welchen|was muss (\w+ ){0,4}(vorliegen|erfullt|gegeben|feststehen)) /.test(n)||/^ (darf|kann|muss|durfen) (ich|man|der \w+|die \w+) .* (wenn|obwohl|solange) /.test(n),
+    folge:/ (in welcher reihenfolge|reihenfolge?|zuerst|zurst|als erstes|erst \w+ (oder|und) dann|erst (\w+ ){1,4}oder (erst )?\w+|vorher oder nachher|davor oder danach|was kommt (danach|dann|als nachstes)) /.test(n),
+    multi:qw>=2&&/ (und|,|oder) /.test(n.replace(/[,]/g,' , '))};}
+const BEDT=/^(wann (darf|kann|dürfen)|unter welchen)|bedingung|voraussetzung|vorliegen|\berst\b|was muss .*(prüfen|feststellen)/i,FOLGET=/ablauf|reihenfolge|komplett|kette|→/i;
+function find(T,art,ctxT,ctxC,fx){const I=build();if(!I.C.length||!T.length)return[];fx=fx||{};if(fx.multi&&HART[art])art='';
+  const all=T.map(t=>({t,w:1})).concat((ctxT||[]).filter(t=>!T.includes(t)).map(t=>({t,w:(n=>n>=3?.4:n>=1&&(ctxT||[]).length>=4?.55:.75)(T.filter(t=>t!=='nich').length)})));
+  /* Wörter, die es in keiner Karte gibt und die keinem Kartenwort ähneln, verwässern nur: wenig Gewicht */
+  const Q=all.map(q=>({m:sims(q.t),w:q.w*(LEICHT[q.t]||Math.min(6,I.voc.has(q.t)||!/^[a-z]+$/.test(q.t)?I.idf(q.t):sims(q.t).size?3.6:1.1))}));const sw=Q.reduce((a,q)=>a+q.w,0);const neg=T.includes('nich'),sq0=spezOf(' '+T.join(' ')+' '+(ctxT||[]).join(' ')+' '),regel=/^(wann|wer|darf|befehl|wortlaut)$/.test(art),hand=/^(wie|taste)$/.test(art);
+  /* „wenn ich nicht hinsehen kann“: Karten, in denen genau dieses Wort verneint vorkommt („Kannst du nicht selbst hinsehen …“) */
+  const negO=neg?T.filter(t=>t!=='nich'&&t.length>=4&&/^[a-z]+$/.test(t)):[],negRe=negO.length?new RegExp(' (nicht|kein\\w*)( \\w+){0,3} ('+negO.join('|')+')\\w*| ('+negO.join('|')+')\\w*( \\w+){0,2} (nicht|kein\\w*) '):null;
   const res=[];for(const x of I.C){let hit=0;const inBag=Q.map(q=>{const s=bestIn(q.m,x.bag);hit+=s;return s;});const inBody=Q.map((q,i)=>Math.max(inBag[i],.7*bestIn(q.m,x.body)));
     const covB=Q.reduce((a,q,i)=>a+q.w*inBody[i],0)/sw;if(covB<.3)continue;
     let bp=0,bpA=false,bt=0;for(const p of x.ph){let cq=0,cp=0,pw=0;const S=new Set(p.T);for(const q of Q)cq+=q.w*bestIn(q.m,S);cq/=sw;const pn=S.has('nich');
       for(const t of p.T){const w=LEICHT[t]||Math.min(6,I.idf(t));pw+=w;let b=0;for(const q of Q){const s=q.m.get(t)||0;if(s>b)b=s;}cp+=w*b;}cp/=pw;
       let s=Math.pow(cq,.62)*Math.pow(cp,.38);if(pn!==neg)s-=neg?.15:.1;if(art&&p.a===art)s+=.09;else if(art&&p.a&&art!==p.a)s-=.04;if(art&&p.a===art);else if(art&&p.a&&HART[art]&&p.a!==art)s-=.07;if(p===x.ph[0])bt=s;if(s>bp){bp=s;bpA=p.a===art;}}
     let s=.66*bp+.34*covB+.05*bt;if(art!=='wortlaut'&&/wortlaut/i.test(x.c.t)&&!T.includes('wortlau'))s-=.06;const arts=new Set(x.ph.map(p=>p.a));
-    if(art&&HART[art]){if(arts.has(art))s+=.03;else s-=ctxC?.2:.09;}if(bpA)s+=.06;if(x.sp.some((v,i)=>v&&!sq0[i]))s-=.08;if(regel&&x.q8||hand&&!x.q8)s+=.02;if(art==='wortlaut'&&x.c.w)s+=.05;
+    if(art&&HART[art]){if(arts.has(art))s+=.03;else s-=ctxC?.2:.09;}if(bpA)s+=.06;if(x.sp.some((v,i)=>v&&!sq0[i]))s-=.11;
+    /* Frage nach Dauer, Tempo, Wortlaut: die Karte muss eine Zeit, eine Geschwindigkeit bzw. einen festen Satz enthalten */
+    if(/^(dauer|tempo|wortlaut)$/.test(art)&&BEWEIS[art])s+=BEWEIS[art].test(x.txt)?.04:-.04;
+    /* „wann …?“: eine Karte ohne jede Bedingung (wenn, bevor, sobald …) beantwortet das nicht */
+    if(art==='wann'&&!BEWEIS.wann.test(x.txt))s-=.05;
+    /* „warum …?“: Karten, die einen Zweck nennen (damit, dient, Zweck, schützt …), gehen vor */
+    if(art==='warum')s+=/\b(damit|dient|Zweck|schützt|sicher(n|stellen)|verhinder\w*|sonst|weil|deshalb|darum)\b/.test(x.txt)?.03:-.03;if(regel&&x.q8||hand&&!x.q8)s+=.02;if(art==='wortlaut'&&x.c.w)s+=.05;
     if(ctxC&&ctxC!==x.c&&(ctxC.s||[])[0]&&(x.c.s||[]).some(r=>r.split('|')[0]===ctxC.s[0].split('|')[0]))s+=.05;
+    /* Wortlaut-Karten beantworten nicht „wann“, „wer“, „warum“ oder „darf ich“ */
+    if(/^(wann|wer|warum|darf|dauer|tempo|zahl|wo)$/.test(art)&&x.ph[0].a==='wortlaut'&&!arts.has(art))s-=.1;
+    /* seltene Wörter im Titel, nach denen nicht gefragt ist („Zs 1“ in „Was hat Zs 1 mit … zu tun?“): die Karte handelt von etwas anderem */
+    if(ctxT&&ctxT.length){let ex=0;for(const t of x.ph[0].T){if(I.idf(t)>=3&&!Q.some(q=>(q.m.get(t)||0)>=.8))ex++;}s-=Math.min(.06,.02*ex);}
+    if(negRe&&negRe.test(x.ntxt))s+=.09;    if(fx.bed&&BEDT.test(x.c.t))s+=.1;if(fx.folge&&(FOLGET.test(x.c.t)||FOLGET.test(x.c.k)))s+=.08;
+    /* Reihenfolge-Frage und eine Karte, deren Kern die Kette „A → B → C“ ist, in der mindestens zwei der gefragten Schritte stehen */
+    if(fx.folge&&x.kette){const n=T.filter(t=>t!=='reihenfolg'&&bestIn(sims(t),x.kette)>=.8).length;if(n>=2)s+=.2*n;}
+    if(fx.folge&&!x.kette&&!/\b(erst|zuerst|danach|dann|bevor|nachdem|vorher|anschließend|Reihenfolge)\b|→/.test(x.txt))s-=.05;if(fx.multi&&/^z-/.test(x.c.id))s+=.06;
     res.push({c:x.c,s,cov:covB,ph:bp});}
   return res.sort((a,b)=>b.s-a.s);}
 
@@ -159,20 +212,33 @@ function find(T,art,ctxT,ctxC){const I=build();if(!I.C.length||!T.length)return[
 const PRON=/ (das|dies|diese|dieser|dieses|es|da|dabei|dafur|davon|damit|dazu|dort|ihn|ihm|sie|er|denen|deren|hierbei|hierfur) /;
 function isFollow(n,T,raw){if(!ctx.topicT||!ctx.topicT.length)return false;
   if(/^ (und|aber|oder|ok und|okay und|also|auch|dann) /.test(n)&&T.length<=4)return true;
+  /* „was ist, wenn er das nicht bestätigt?“, „warum muss ich danach …“: knüpft an das Thema davor an */
+  if(/^ (was ist|was passiert|was mache ich|was mach ich|was dann|und was) ?,? wenn /.test(n)&&T.length<=4&&PRON.test(n))return true;
+  if(/ (danach|nachher|davor|vorher|anschliessend|dabei|dazu|dafur) /.test(n)&&T.filter(t=>t!=='nachher').length<=3)return true;
   if(T.length<=2&&PRON.test(n)&&!/ (was ist das|was bedeutet das) [a-z]/.test(n))return true;
+  /* „welche Taste?“, „und welcher Befehl?“: nur nach einem Teil des Themas davor gefragt */
+  if(T.length&&T.every(t=>ASPW.has(t)))return true;
   return T.length===0&&/ (wer|wann|wie|wo|warum|welche\w*|wie lange|wie schnell|muss|darf) /.test(n);}
+const ASPW=new Set(['taste','tast','befehl','sperr','sperre','merkhinwei','merkhinweis','nachh','wortlau','eintrag','zahlwerk','melder','meld']);
 function remember(T,c,q){if(T&&T.length){ctx.topicT=T.slice(0,7);ctx.topicC=c||null;ctx.topicQ=q;ctx.topicArt=artOf(nz(q));if(c){(ctx.hist=ctx.hist||[]).push({q,t:c.t});if(ctx.hist.length>30)ctx.hist.shift();}}}
-function look(raw){const kr=korr(raw),n=nz(kr),T=kt(kr);let art=artOf(n);if(art==='wortlaut'&&T.length>1&&T.includes('wortlau'))T.splice(T.indexOf('wortlau'),1);const fol=isFollow(n,T,raw);
-  let R=find(T,art),mode='solo';
+function look(raw){const kr=korr(raw),n=nz(kr),T=kt(kr);let art=artOf(n);if(art==='wortlaut'&&T.length>1&&T.includes('wortlau'))T.splice(T.indexOf('wortlau'),1);const fol=isFollow(n,T,raw);const fx=fxOf(n);
+  let R=find(T,art,null,null,fx),mode='solo';
   /* „Was muss ICH machen?“: Gefragt ist der Fahrdienstleiter, nicht der Tf */
   if(/ (ich|fdl) /.test(n)&&!/ (als tf|der tf (mach|tun|muss)\w*) /.test(n)){R.forEach(r=>{if(/(macht|muss|tut|darf) der (Tf|Ww|Rb)\b/.test(r.c.t))r.s-=.14;});R.sort((a,b)=>b.s-a.s);}
-  if(fol){const newT=T,old=ctx.topicT.filter(t=>!/^(geschwindigkeit|wortlaut|taste)$/.test(t)||!art);if(!art&&ctx.topicArt&&HART[ctx.topicArt])art=ctx.topicArt;
+  if(fol){const newT=T.every(t=>ASPW.has(t))&&HART[art]?[]:T,old=ctx.topicT.filter(t=>!/^(geschwindigkeit|wortlaut|taste)$/.test(t)||!art);if(!art&&ctx.topicArt&&HART[ctx.topicArt])art=ctx.topicArt;
     /* dieselbe Karte nur noch einmal, wenn das Neue dort in den Punkten steht („und wenn sie geschoben wird?“) */
     const I=build(),tc=ctx.topicC&&I.C.find(x=>x.c===ctx.topicC),inBody=tc&&newT.length&&newT.filter(t=>Math.max(bestIn(sims(t),tc.body),bestIn(sims(t),tc.bag))>=.7).length>=newT.length/2;
     if(old.some(t=>TAS.some(x=>nz(x.a).trim()===t))&&!old.includes('taste'))old.push('taste');
     if(!newT.length&&art==='dauer'&&old.includes('taste')&&I.byId.has('f-bed-5sek'))return{R:[{c:I.byId.get('f-bed-5sek'),s:.95}],T:old,art,mode:'folge',n,neu:[]};
+    /* Rückfrage nach einem Teil des Themas („und welche Sperre?“, „und wann ist sie wieder in Ordnung?“): steht er in der Karte davon, genau diesen Punkt zeigen */
+    if(tc){const A=gefragt(raw);if(A.length===1){const P=[ctx.topicC.k,...(ctx.topicC.p||[])],PA=P.filter(p=>A[0][2].test(strip(p))),p=PA[0];
+      /* nur, wenn genau ein Punkt das Gefragte enthält – sonst ist unklar, welcher gemeint ist */
+      if(PA.length===1){const S=new Set(kt(strip(p))),nt=newT.filter(t=>!ASPW.has(t)&&t!=='nich');if(nt.every(t=>bestIn(sims(t),S)>=.8))return{R:[{c:ctx.topicC,s:.95}],T:old,art,mode:'folge',n,neu:[],punkt:p};}}}
     if(!newT.length&&HART[art]&&tc&&BEWEIS[art]){const p=[...(ctx.topicC.p||[])].find(p=>BEWEIS[art].test(strip(p)));if(p)return{R:[{c:ctx.topicC,s:.95}],T:old,art,mode:'folge',n,neu:[],punkt:p};}
-    let R2=newT.length?find(newT,art,old,ctx.topicC):find(old.length?old:ctx.topicT,art,[],ctx.topicC);if(!inBody&&newT.length)R2=R2.filter(r=>r.c!==ctx.topicC);else if(inBody)R2.forEach(r=>{if(r.c===ctx.topicC)r.s+=.12;});R2.sort((a,b)=>b.s-a.s);
+    let R2=newT.length?find(newT,art,old,ctx.topicC,fx):find(old.length?old:ctx.topicT,art,[],ctx.topicC,fx);if(!inBody&&newT.length)R2=R2.filter(r=>r.c!==ctx.topicC);else if(inBody)R2.forEach(r=>{if(r.c===ctx.topicC)r.s+=.12;});R2.sort((a,b)=>b.s-a.s);
+    /* das Neue der Rückfrage („… muss ich das eintragen?“) muss in der Antwort-Karte vorkommen, sonst ist es nur wieder das alte Thema */
+    {const nt=newT.filter(t=>t!=='nich'),hat=r=>{const x=I.C.find(y=>y.c===r.c);return nt.filter(t=>Math.max(bestIn(sims(t),x.body),bestIn(sims(t),x.bag))>=.8).length>=Math.ceil(nt.length/2);};
+      if(nt.length&&R2.length&&!hat(R2[0])){const i=R2.slice(0,8).findIndex(hat);if(i>0&&R2[i].s>=R2[0].s-.15)R2.unshift(R2.splice(i,1)[0]);}}
     if(R2.length&&!(R.length&&!PRON.test(n)&&(R[0].s>=.93&&T.length>=3||R[0].s>=1.02&&T.length>=2))){R=R2;mode='folge';return{R,T:[...new Set([...newT,...old])],art,mode,n,neu:newT};}}
   return{R,T,art,mode,n};}
 
@@ -210,6 +276,32 @@ function setLast(c){const d=docsOf((c.s||[])[0]||'')[0];const pl=[c.k,...(c.p||[
   ctx.last={kind:'doc',karte:c.id,thema:c.id,d,ref:d?d.ref:null,name:c.t,x:pl.join('\n'),ov:pl};ctx.more=null;}
 /* Anknüpfen wie im Gespräch – nicht jedes Mal, nie zweimal dasselbe */
 let lastLead='';const lead=a=>{if(Math.random()<.45)return'';const L=a.filter(x=>x!==lastLead);lastLead=pick(L.length?L:a);return lastLead;};
+/* Teilfragen: wonach genau gefragt ist (Taste, Befehl, Merkhinweis, Sperre, Tempo, Dauer, Wortlaut, Eintrag) und woran man die Antwort darauf erkennt */
+const ASP=[['Taste',/ (welche\w* |mit welche\w* |die )?(taste\w*|knopf\w*)\b| womit (bediene|schalte|losche|stelle|lose)/,/\b[A-Z][A-Za-z]*T\b|[Tt]aste/],
+ ['Befehl',/ welche\w* befehl| befehl\w* (brauch|bekomm|krieg|gibt|geb|muss)| was fur (einen )?befehl/,/Befehle? \d/],
+ ['Merkhinweis',/ merkhinwei\w*/,/Merkhinweis|„(AP|RP|BUE|ARB|BEF|BGL|KL|NLF|LUE|LF|!)“/],
+ ['Sperre',/ welche\w* sperre| sperre (nr|nummer|bring|kommt)| und sperre /,/Sperre Nr/],
+ ['Geschwindigkeit',/ (wie schnell|geschwindigkeit|km ?h)/,/km\/h/],
+ ['Dauer',/ (wie lange?|wie viele? (sekunden|minuten))/,/Sekunden|Minuten/],
+ ['Wortlaut',/ (wortlaut|wie lautet|was sag\w* (ich|man))/,/„[^“]{6,}“/],
+ ['Eintrag',/ (eintrag\w*|eintrag|nachweis\w*|aufschreib\w*|wo (trag|schreib)\w*)/,/Zugmeldebuch|Fernsprechbuch|Störungsbuch|nachweis|einträgst|eintragen/i],
+ ['Ende',/ (wieder (in ordnung|ordnungsgemass|normal)|bis wann|wann (ist|endet|hort) (das|die|der|sie|es) (\w+ )?(auf|vorbei|wieder|beendet|zu ende))/,/wieder als ordnungsgemäß|wirkt die Anlage wieder|wieder ordnungsgemäß|^Ende|Ende:|bis eine Fachkraft|durchfahren worden|Beseitigung/i]];
+const gefragt=q=>{const n=nz(q);return ASP.filter(a=>a[1].test(n));};
+/* Punkte, die das Gefragte beantworten, nach vorn; fehlt etwas Gefragtes ganz, die passende Nachbarkarte dazu */
+function teilAntwort(c,L,q){const A=gefragt(q);
+  /* Frage nach der Reihenfolge: der Punkt, der die Reihenfolge der genannten Dinge nennt, kommt nach vorn */
+  if(!A.length&&fxOf(norm(q)).folge&&L&&L.T&&(c.p||[]).length){const T=L.T.filter(t=>t!=='reihenfolg'),hat=p=>{const S=new Set(kt(strip(p)));return T.filter(t=>bestIn(sims(t),S)>=.8).length;};
+    const P=c.p;let i=-1,b=0;P.forEach((p,j)=>{if(!/im Anschluss|zuerst|danach|vorher|erst |→|bevor|nachdem/.test(strip(p)))return;const h=hat(p);if(h>b){b=h;i=j;}});
+    if(i>0&&!/→/.test(strip(c.k)))return{c:{...c,p:[P[i],...P.filter((_,j)=>j!==i)]},dazu:''};}
+  if(!A.length)return{c,dazu:''};const P=c.p||[],has=(re,s)=>re.test(strip(s));
+  const vorn=P.filter(p=>A.some(a=>has(a[2],p))),rest=P.filter(p=>!vorn.includes(p));const c2=vorn.length?{...c,p:[...vorn,...rest]}:c;
+  const fehlt=A.filter(a=>!has(a[2],c.k)&&!has(a[2],c.t)&&!P.some(p=>has(a[2],p))&&!(c.w&&a[0]==='Wortlaut'));if(!fehlt.length||!L||!L.R)return{c:c2,dazu:''};
+  const I=build(),T=L.T||[];const extra=[];for(const a of fehlt){const r=L.R.slice(1,12).find(r=>r.c!==c&&!extra.some(e=>e.c===r.c)&&r.s>=.5&&T.filter(t=>bestIn(sims(t),I.C.find(x=>x.c===r.c).bag)>=.8).length>=Math.max(Math.min(2,T.length),Math.ceil(.5*T.length))
+    /* der Punkt mit dem Gefragten muss selbst vom Thema handeln (ein Wort der Frage im Punkt oder im Titel) */
+    &&[r.c.k,...(r.c.p||[])].some(p=>has(a[2],p)&&(S=>T.some(t=>t.length>=4&&bestIn(sims(t),S)>=.8))(new Set(kt(strip(p+' '+r.c.t))))));if(r)extra.push({a,c:r.c});}
+  if(!extra.length)return{c:c2,dazu:''};
+  const kern=x=>{const s=[x.k,...(x.p||[])].find(s=>extra.some(e=>e.c===x&&has(e.a[2],s)))||x.k;return rich(s);};
+  return{c:c2,dazu:extra.map(e=>`<div class="lbl">Zur Frage nach ${e.a[0]==='Eintrag'?'dem Eintrag':e.a[0]==='Dauer'?'der Dauer':e.a[0]==='Geschwindigkeit'?'der Geschwindigkeit':e.a[0]==='Taste'||e.a[0]==='Sperre'?'der '+e.a[0]:'dem '+e.a[0]}</div><div class="rows"><button class="rw" data-ask="${esc(e.c.t)}" data-karte="${esc(e.c.id)}"><b>${esc(e.c.t)}</b><span>${kern(e.c)}</span></button></div>`).join('')};}
 function cardSay(c,L,q,others,sure){setLast(c);
   let intro='';if(L.mode==='folge')intro=lead(['Genau, dazu gehört:','Gute Anschlussfrage.','Bleiben wir dabei:','Dazu:'])||'';
   if(!sure)intro=pick(['Ich glaube, du meinst das hier:','Wenn ich dich richtig verstehe, geht es darum:','Am besten passt das:']);
@@ -220,7 +312,8 @@ function cardSay(c,L,q,others,sure){setLast(c);
   const dazu=zwei.length?`<div class="lbl">Passt auch dazu</div><div class="rows">${zwei.map(o=>`<button class="rw" data-ask="${esc(o.c.t)}" data-karte="${esc(o.c.id)}"><b>${esc(o.c.t)}</b><span>${rich(o.c.k)}</span></button>`).join('')}</div>`:'';
   remember(L.T,c,q);
   const ei=L.einfach||EINF.an,ch=[ei&&einfach(c.id)?'':'Einfacher erklärt','Zusammenhang zeigen',...(c.v||[]).filter(v=>{const r=find(kt(korr(v)),artOf(nz(v)))[0];return r&&r.s>=KLAR&&r.c!==c;}).slice(0,2),'Frag mich dazu ab'].filter(Boolean);
-  return botSay(cardHtml(c,q,{intro,punkt,dazu,einfach:ei})+alt,{mood:sure?'happy':'unsure',chips:ch,raw:1});}
+  const ta=punkt?{c,dazu:''}:teilAntwort(c,L,q);
+  return botSay(cardHtml(ta.c,q,{intro,punkt,dazu:ta.dazu+dazu,einfach:ei})+alt,{mood:sure?'happy':'unsure',chips:ch,raw:1});}
 
 /* Passender Satz aus der Richtlinie, wenn es keine Karte gibt: Abschnitte in Absätze zerlegt, Frageart zählt mit */
 let CH=null;
@@ -256,7 +349,9 @@ async function antwort(raw,stufe){const n=nz(korr(raw));if(!W.length)return null
   if(L.mode==='solo'&&R[0].s<.9){const X=L.T.filter(t=>fremd(t));if(X.length&&X.length>=L.T.length/2)return null;}
   const top=R[0],oth=R.slice(1,4).filter(r=>r.s>top.s-.16&&r.s>.45);
   const lim=L.mode==='folge'?(stufe==='not'?.48:.56):stufe==='sicher'?SICHER:stufe==='not'?.46:KLAR;
-  if(top.s<lim&&!(stufe==='sicher'&&L.mode==='solo'&&top.s>=.64&&L.T.length>=2&&(R.length<2||top.cov>=.75&&top.s-R[1].s>.07||top.s-R[1].s>.13))&&!(stufe==='sicher'&&L.mode==='solo'&&L.T.length>=4&&top.s>=.58&&R.length>1&&top.s-R[1].s>=.08&&(raw.match(/\b\d+\b/g)||[]).every(z=>new RegExp('\\b'+z+'\\b').test(strip(top.c.t+' '+top.c.k+' '+(top.c.p||[]).join(' '))))))return null;
+  /* lange Fragen mit Erzählung drumherum erreichen nie die volle Deckung: klarer Vorsprung und gute Abdeckung reichen dann */
+  const lang=stufe!=='sicher'&&L.mode==='solo'&&L.T.length>=6&&top.s>=.5&&top.cov>=.6&&(R.length<2||top.s-R[1].s>=.04);
+  if(top.s<lim&&!lang&&!(stufe==='sicher'&&L.mode==='solo'&&top.s>=.64&&L.T.length>=2&&(R.length<2||top.cov>=.75&&top.s-R[1].s>.07||top.s-R[1].s>.13))&&!(stufe==='sicher'&&L.mode==='solo'&&L.T.length>=4&&top.s>=.58&&R.length>1&&top.s-R[1].s>=.08&&(raw.match(/\b\d+\b/g)||[]).every(z=>new RegExp('\\b'+z+'\\b').test(strip(top.c.t+' '+top.c.k+' '+(top.c.p||[]).join(' '))))))return null;
   return cardSay(top.c,L,raw,oth,top.s>=(L.mode==='folge'?.6:SICHER)||(top.s>=.7&&(R.length<2||top.s-R[1].s>.08)));}
 /* Frage, für die es keine Karte gibt: der passende Absatz, gekürzt auf die Sätze mit der Antwort */
 function satzAntwort(raw){const L=look(raw);const r=satz(L.T,L.art);if(!r||r.best.s<.74||(r.best.h<2&&L.T.length>1))return null;
@@ -378,24 +473,47 @@ async function vorab(raw){const n=nz(raw);const O=ctx.oral;
   if(/ (lernplan|lern plan) | was soll(te)? ich (heute |jetzt |als nachstes |morgen |noch )*lernen | wie bereite ich mich .*vor | wie (soll|lerne) ich .*(prufung|lek) /.test(n))return lernplan();
   if(/ (woruber|wovon) haben wir | was hab(e)? ich (dich )?(alles |vorhin |eben )*gefragt | zuruck zum thema | wo waren wir /.test(n))return rueckblick();
   if(/ (zusammenhang|zusammenhange) | (hangt|hangen) .* zusammen | (hat|haben) .* (zu tun|gemeinsam) /.test(n)){const v=vergleich(raw);if(v)return v;}
+  /* Unterschied zweier Dinge: beide Seiten zeigen, nicht nur die Karte zu einer Seite (Signale vergleicht helfer.html mit Bildern) */
+  /* gibt es eine Karte, die beide Seiten schon im Titel nennt, beantwortet die normale Suche das besser */
+  if(/ (unterschied\w*|unterscheid\w*) /.test(n)&&findSigs(raw).length<2){const P=paar(raw),top=P&&look(raw).R[0],TS=top&&new Set(kt(top.c.t));
+    if(P&&!(top&&top.s>=.7&&P.every(p=>kt(korr(p)).some(t=>bestIn(sims(t),TS)>=.8)))){const v=vergleich(raw);if(v)return v;}}
   return null;}
 /* Vergleich und Zusammenhang: zu beiden Seiten die passende Karte, darunter was sie gemeinsam haben */
 function seite(txt,zus){const T=kt(korr(txt));if(!T.length)return null;const R=find(T,'was').filter(r=>T.every(t=>bestIn(sims(t),build().C.find(x=>x.c===r.c).bag)>=.6));
   const karte=r=>({n:txt,k:strip(r.c.k),c:r.c,docs:(r.c.s||[]).flatMap(docsOf)});
   /* nur Karten, die das Wort wirklich erklären („Was ist …“, „Wofür ist …“, „Was bedeutet …“) */
-  const imT=r=>{const S=new Set(kt(r.c.t));return S.size<=T.length+1&&T.every(t=>bestIn(sims(t),S)>=.8);};
+  const imT=r=>{const S=new Set(kt(r.c.t).filter(t=>!/^(zug|zuge|laut|lautet|wortlau|fdl)$/.test(t)));return S.size<=T.length+1&&T.every(t=>bestIn(sims(t),S)>=.8);};
   const gz=r=>{const S=new Set(kt(r.c.t));return T.every(t=>S.has(t))&&nz(r.c.t).includes(nz(txt).trim());},WAS=/^(was (ist|sind|bedeutet|heißt|macht)|wofür (ist|sind)|wozu)/i;
   const r=R.find(r=>gz(r)&&imT(r)&&(/^e-def/.test(r.c.id)||WAS.test(r.c.t)))||R.find(r=>/^e-def/.test(r.c.id)&&imT(r))||R.find(r=>imT(r)&&/^(was (ist|sind|bedeutet|heißt|macht)|wofür (ist|sind))/i.test(r.c.t));if(r)return karte(r);
   const s=findSigs(txt)[0];if(s&&!s.ms)return{n:s.n,k:sigMean(s),sig:s,docs:[]};const b=findBeg(txt)[0];if(b)return{n:b.t,k:plain(sentences(b.x)[0]),docs:D.filter(d=>d.type==='beg'&&d.title===b.t).slice(0,1)};
-  const a=findTas(txt,txt)[0];if(a)return{n:a.a,k:a.n+(a.was?' – '+a.was:''),docs:[]};return zus&&R[0]&&R[0].s>=.6?{n:txt,k:'',docs:[]}:null;}
+  const a=findTas(txt,txt)[0]||TAS.find(t=>nz(t.a).trim()===nz(txt).trim());if(a)return{n:a.a,k:a.n+(a.was?' – '+a.was:''),docs:[]};
+  /* keine Begriffskarte: die Karte, die das Wort am besten erklärt (alle Wörter im Titel oder in den Beispielfragen) */
+  /* nur, wenn die Karte das Wort wirklich erklärt: eine ihrer Fragen ist „Was ist …“ dazu oder nennt nur dieses Wort */
+  if(!zus){const r=R.slice(0,6).find(r=>r.s>=.7&&imT(r));if(r)return karte(r);}
+  if(!zus&&R[0]&&R[0].s>=.7){const x=build().C.find(y=>y.c===R[0].c);if(x.ph.some(p=>(p.a==='was'||p.T.length<=T.length)&&T.every(t=>bestIn(sims(t),new Set(p.T))>=.8)))return karte(R[0]);}
+  return zus&&R[0]&&R[0].s>=.6?{n:txt,k:'',docs:[]}:null;}
 const putz=s=>s.replace(/^[\s,]+|[\s?!.,]+$/g,'').replace(/^(?:(?:ein|eine|einem|einer|eines|der|die|das|dem|den|des|vom|zum|zur)\s+)+/i,'').trim();
-function paar(raw){const s=raw.replace(/\b(mal|bitte|eigentlich|denn|genau|nochmal|gibt es|erklär\w*|mir|kurz)\b/gi,' ').replace(/\s+/g,' ');
+function paar(raw){const s=raw.replace(/\bzw\.?\s+/gi,'zwischen ').replace(/(^|\s)u\.\s+/gi,' und ').replace(/\b(wo|was|worin)\s+(ist|liegt|besteht)\s+(da\s+|denn\s+|hier\s+)?(eigentlich\s+)?(der|die|n)\s+(?=unterschied)/gi,'').replace(/\b(was|wo)\s+(is|ist)\s+(n|der|da der)\s+(?=unterschied)/gi,'').replace(/\b(mal|bitte|eigentlich|denn|genau|nochmal|gibt es|erklär\w*|mir|kurz)\b/gi,' ').replace(/\s+/g,' ');
+  /* „gezogene und geschobene Sperrfahrt“, „Unterschied gezogene geschobene Sperrfahrt“: das Hauptwort gilt für beide Seiten */
+  const adj=/^\S+(e|en|er|es)$/i;let ma=s.match(/(?:unterschied\w*|vergleich\w*)\s+(?:zwischen\s+)?(\S+)\s+(?:und\s+|oder\s+)?(\S+)\s+(\S+)\W*$/i);
+  if(ma&&adj.test(ma[1])&&adj.test(ma[2])&&!/^(und|oder|zu|von|mit)$/i.test(ma[2])&&ma[3].length>4)return[ma[1]+' '+ma[3],ma[2]+' '+ma[3]];
   let m=s.match(/(?:unterschied\w*|unterscheid\w*(?:\s+sich)?|vergleich\w*)\s+(?:zwischen\s+)?(.+?)\s+(?:und|zu|vs\.?|oder|von|mit|gegenüber)\s+(.+?)$/i)||s.match(/(?:was|wie)\s+(?:hat|haben|hängt|hängen|haengt|haengen|hangt)\s+(.+?)\s+(?:mit|und)\s+(.+?)\s+(?:zu tun|zusammen|gemeinsam|miteinander.*)\W*$/i)||s.match(/zusammenhang\s+(?:zwischen\s+|von\s+)?(.+?)\s+(?:und|mit)\s+(.+?)$/i)||s.match(/^(.+?)\s+(?:und|vs\.?|oder)\s+(.+?)\s*[,:–-]?\s*(?:unterschied\w*|zusammenhang|vergleich)/i);
-  if(m)return[putz(m[1]),putz(m[2])];m=s.match(/(?:unterschied\w*|vergleich\w*)\s+(\S+)\s+(\S+)\W*$/i);return m?[putz(m[1]),putz(m[2])]:null;}
+  if(m){let a=putz(m[1]),b=putz(m[2]);if(adj.test(a)&&!/\s/.test(a)&&/\s/.test(b)&&adj.test(b.split(' ')[0]))a+=' '+b.split(' ').slice(1).join(' ');return[a,b];}m=s.match(/(?:unterschied\w*|vergleich\w*)\s+(\S+)\s+(\S+)\W*$/i);return m?[putz(m[1]),putz(m[2])]:null;}
 function vergleich(raw){const P=paar(raw);if(!P)return null;
   /* gibt es genau dafür eine Karte („Was hat A mit B zu tun?“, „Unterschied A und B“), ist sie die beste Antwort */
   {const z=/zusammen|zu tun|gemeinsam/i.test(raw),TT=[kt(korr(P[0])),kt(korr(P[1]))],re=z?/zu tun|zusammen/i:/unterschied|^\S+ oder \S+/i;
-    if(TT.every(T=>T.length)&&String(TT[0])!==String(TT[1])){const c=W.filter(c=>re.test(c.t)&&(S=>TT.every(T=>T.every(t=>S.has(t))))(new Set(kt(c.t)))).sort((a,b)=>a.t.length-b.t.length)[0];if(c)return cardSay(c,{T:[...TT[0],...TT[1]].slice(0,6),mode:'solo'},raw,[],true);}}const zus=/zusammen|zu tun|gemeinsam/i.test(raw),A=seite(P[0],zus),B=seite(P[1],zus);if(!A||!B||A.c&&A.c===B.c)return null;
+    if(TT.every(T=>T.length)&&String(TT[0])!==String(TT[1])){const c=W.filter(c=>re.test(c.t)&&(S=>TT.every(T=>T.every(t=>S.has(t))))(new Set(kt(c.t)))).sort((a,b)=>a.t.length-b.t.length)[0];if(c)return cardSay(c,{T:[...TT[0],...TT[1]].slice(0,6),mode:'solo'},raw,[],true);
+    /* sonst die beste Karte, die genau diesen Zusammenhang bzw. Unterschied erklärt und beide Seiten enthält */
+    if(TT.every(T=>T.length)){const I=build(),reT=z?/zu tun|zusammen|hängen|hängt|Ablauf|komplett/i:/unterschied|^[^,]{3,40} oder [^,]{3,40}[?:]|wann .*, wann|\bvs\b/i;
+      const both=r=>{const x=I.C.find(y=>y.c===r.c),S=new Set([...x.bag,...x.body]);return TT.every(T=>T.some(t=>bestIn(sims(t),S)>=.8));};
+      const r=find([...new Set([...TT[0],...TT[1]])],'',null,null,{}).filter(r=>reT.test(r.c.t)&&r.s>=.6).find(both);
+      if(r)return cardSay(r.c,{T:[...TT[0],...TT[1]].slice(0,6),mode:'solo'},raw,[],true);}}}
+  const zus=/zusammen|zu tun|gemeinsam/i.test(raw),A=seite(P[0],zus),B=seite(P[1],zus);if(!A||!B)return null;
+  /* beide Seiten stehen in derselben Karte (z. B. gezogene und geschobene Sperrfahrt): dann ist das die Antwort */
+  if(A.c&&A.c===B.c||!A.c&&!B.c&&A.n===B.n){if(String(kt(korr(P[0])))===String(kt(korr(P[1]))))return null;
+    /* die Karte, in der beide Seiten mit allen Wörtern vorkommen („gezogene“ und „geschobene“ Sperrfahrt) */
+    const ta=kt(korr(P[0])),tb=kt(korr(P[1])),I=build(),voll=r=>{const x=I.C.find(y=>y.c===r.c),S=new Set([...x.bag,...x.body]);return[ta,tb].every(T=>T.every(t=>bestIn(sims(t),S)>=.8));};
+    const r=find([...new Set([...ta,...tb])],'',null,null,{}).slice(0,8).find(r=>r.s>=.55&&voll(r));if(r)return cardSay(r.c,{T:[...ta,...tb].slice(0,6),mode:'solo'},raw,[],true);if(!A.c)return null;return cardSay(A.c,{T:[...kt(korr(P[0])),...kt(korr(P[1]))].slice(0,6),mode:'solo'},raw,[],true);}
   /* Stellen, in denen beide zusammen vorkommen */
   const ta=kt(korr(P[0])),tb=kt(korr(P[1]));const beide=build().C.filter(x=>x.c!==A.c&&x.c!==B.c&&[ta,tb].every(T=>T.every(t=>bestIn(sims(t),new Set([...x.bag,...x.body]))>=.8))).map(x=>({x,s:[...ta,...tb].filter(t=>x.bag.has(t)).length})).sort((a,b)=>b.s-a.s).slice(0,4).map(o=>o.x.c);
   if(zus&&!beide.length&&(!A.k||!B.k))return null;
@@ -409,13 +527,27 @@ function teile(raw){if(ctx.quiz&&ctx.quiz.cur&&!ctx.quiz.cur.done||ctx.oral&&ctx
   if(P.length===1&&raw.length>45&&!/unterschied|zusammen|vergleich/i.test(raw)){const FR='(?:was|wie|welche[rnms]?|wer|wem|wann|muss|darf|wo|warum|für wen|als was|wohin|bis wann)';const g=look(raw).R[0];
     for(const m of raw.matchAll(new RegExp('(,? und)\\s+(?='+FR+'\\s)','gi'))){const m1=raw.slice(0,m.index).trim(),m2=raw.slice(m.index+m[0].length).trim();if(m1.length<12||m2.length<10||!kt(m1).length||!kt(m2).length)continue;
       const fr=/(^|\s)(was|wie|welche\w*|wer|wem|wann|muss|darf|wo|wenn|wohin|warum)\s/i.test(' '+m1+' '),und=/und/i.test(m[1]);if(!fr&&!und)continue;
-      const a=look(m1).R[0];if(a&&a.s>=(fr?.7:.8)&&(!g||g.s<.85||und&&fr&&g.s<1))return[m1,'und '+m2.replace(/^und\s+/i,'')];}}
+      /* fragt der zweite Teil nach etwas (Eintrag, Taste, Befehl …), das die beste Karte zur ganzen Frage nicht enthält, gehört er eigens beantwortet */
+      const fehlt=g&&gefragt(m2).some(as=>!as[2].test(strip(g.c.k+' '+(g.c.p||[]).join(' ')+' '+(g.c.w||''))));
+      const a=look(m1).R[0];if(a&&a.s>=(fr?.7:.8)&&(!g||g.s<.85||und&&fr&&g.s<1||fehlt))return[m1,'und '+m2.replace(/^und\s+/i,'')];}}
   if(P.length<2||P.length>4||P.some(p=>nz(p).trim().split(' ').length<2)||P.filter(p=>/\?$/.test(p)).length<2)return[raw];return P;}
 /* Nichts Passendes gefunden: die nächstliegenden Fragen anbieten */
-function vorschlag(raw){const T=kt(raw);if(!T.length||!W.length)return null;const I=build();const known=T.filter(t=>I.voc.has(t)||[...sims(t).values()].some(v=>v>=.72));if(!known.length||known.length/T.length<=.5&&T.length>1)return null;
+function vorschlag(raw){const T=kt(raw);if(!T.length||!W.length)return null;const I=build();const known=T.filter(t=>I.voc.has(t)||[...sims(t).values()].some(v=>v>=.72));
+  /* ein klares Fachwort reicht, auch wenn der Rest unbekannt ist („vergesse“, „überhaupt“ …) */
+  const stark=known.filter(t=>t.length>=5&&I.voc.has(t)&&I.idf(t)>=2.5&&(I.df.get(t)||0)>=3);
+  if(!known.length||known.length/T.length<=.5&&T.length>1&&!stark.length)return null;
+  /* Frage außerhalb der Unterlagen („wer hat die Eisenbahn erfunden“) ohne echtes Fachwort: keine Zufallsvorschläge */
+  if(!stark.length&&fremd(raw))return null;
   const R=find(known,artOf(nz(raw))).filter(r=>r.s>.33).slice(0,4);if(!R.length)return null;
-  return botSay(`<p>${pick(['Ganz sicher bin ich mir nicht, was du meinst.','Das kann ich verschieden verstehen.'])} Ist es eine davon?</p><div class="rows">${R.map(r=>`<button class="rw" data-ask="${esc(r.c.t)}" data-karte="${esc(r.c.id)}"><b>${esc(r.c.t)}</b></button>`).join('')}</div>`,{short:true,mood:'unsure'});}
+  /* ehrlich sagen, was verstanden ist, wenn nicht alles bekannt ist */
+  const wo=raw.split(/[\s,.;:!?]+/).filter(w=>w.length>=4&&kt(w).some(t=>stark.includes(t)));const teil=known.length<T.length&&wo.length;
+  return botSay(`<p>${teil?`Genau diese Frage steht so nicht in deinen Unterlagen. Verstanden habe ich: <b>${esc([...new Set(wo)].join(', '))}</b>.`:''}${teil?'':pick(['Ganz sicher bin ich mir nicht, was du meinst.','Das kann ich verschieden verstehen.'])} Ist es eine davon?</p><div class="rows">${R.map(r=>`<button class="rw" data-ask="${esc(r.c.t)}" data-karte="${esc(r.c.id)}"><b>${esc(r.c.t)}</b></button>`).join('')}</div>`,{short:true,mood:'unsure'});}
 const nach=raw=>{if(ctx.topicQ!==raw&&!ctx.oral&&!ctx.quiz)merke(raw);};
+/* Fragt die Frage etwas Bestimmtes (wann, wer, warum, wie lange, Reihenfolge, Voraussetzung, Zusammenhang, mehrere Teilfragen)?
+   Dann ist eine allgemeine Themen-Übersicht die falsche Antwort, wenn es eine passende Karte gibt. */
+function spezifisch(raw){const n=nz(korr(raw)),a=artOf(n),f=fxOf(n);return /^(wann|wer|warum|dauer|tempo|wo|zahl|befehl|taste)$/.test(a)||f.bed||f.folge||f.multi||/ (zusammenhang|zusammenhange|zu tun|hangt|hangen|passiert|vergess\w*|bevor|nachdem|danach|warum|wieso|weshalb|wozu) /.test(n);}
+/* Wie viele Fachwörter stecken in der Frage? Fachwort = kommt in Karten vor und ist nicht allgemein (hohe Seltenheit) */
+function fach(raw){const I=build();return kt(korr(raw)).filter(t=>t.length>=4&&!/^(zug|fahr|zuge|mach|frag|lern|prufung|pruf|zeit|heut|morg)$/.test(t)&&(I.voc.has(t)&&I.idf(t)>=2.2||[...sims(t)].some(([v,s])=>s>=.86&&I.idf(v)>=2.2))).length;}
 setTimeout(()=>{try{build();}catch(e){console.warn(e);}},400);
-return{fremd,unklar,alltag,korr,einfach,einfachAntwort,verwandt,EINF,vergleich,vorab,teile,nach,vorschlag,zuThema,rate,facts,W,kt,norm,artOf,find,look,antwort,satzAntwort,satz,merke,remember,docsOf,cardHtml,cardSay,setLast,build,rich,isFollow,sims};
+return{fxOf,spezifisch,fach,fremd,unklar,alltag,korr,einfach,einfachAntwort,verwandt,EINF,vergleich,vorab,teile,nach,vorschlag,zuThema,rate,facts,W,kt,norm,artOf,find,look,antwort,satzAntwort,satz,merke,remember,docsOf,cardHtml,cardSay,setLast,build,rich,isFollow,sims};
 })();
