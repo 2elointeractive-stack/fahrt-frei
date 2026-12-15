@@ -26,8 +26,11 @@ async function signed(path){const s=SIGN[path];if(s&&s.exp>Date.now())return s.u
 window.mediaUrl=signed;
 
 /* Fotos nachladen: Bild-Adresse holen, dann die Nachricht neu zeichnen */
+/* Ging das Holen schief (Foto gelöscht, Fehler): 5 Minuten Ruhe für diese Datei – sonst bei jedem Abruf eine neue Anfrage */
+const SIGNFAIL={};
 function wantSrc(m){if(!m.path||m.src)return;const s=SIGN[m.path];if(s&&s.exp>Date.now()){m.src=s.u;return}
-  signed(m.path).then(u=>{m.src=u;if(cur&&cur.msgs.includes(m)&&shown==='pChat'&&gtab===0)refresh(m)}).catch(()=>{})}
+  if((SIGNFAIL[m.path]||0)>Date.now())return;
+  signed(m.path).then(u=>{m.src=u;if(cur&&cur.msgs.includes(m)&&shown==='pChat'&&gtab===0)refresh(m)}).catch(()=>{SIGNFAIL[m.path]=Date.now()+300000})}
 
 /* Die Adressen des Speichers gelten 6 Stunden. Bleibt die App länger offen, lädt ein Bild sonst nicht mehr: einmal neu holen. */
 document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||!/\/object\/sign\//.test(im.src))return;
@@ -44,7 +47,7 @@ async function loadActs(ids,replace){ids=ids.filter(i=>!isTmp(i));const changed=
   return changed}
 function applyActs(m){const A=AX[m.id]||[],by=k=>A.filter(x=>x.k===k);
   if(m.t==='poll')m.poll.opts.forEach((o,i)=>o.v=by('vote').filter(x=>Array.isArray(x.v)&&x.v.includes(i)).map(x=>x.u));
-  if(m.t==='event'){const r={yes:[],maybe:[],no:[]};by('rsvp').forEach(x=>r[x.v]&&r[x.v].push(x.u));m.ev.rsvp=r}
+  if(m.t==='event'){const r={yes:[],maybe:[],no:[]};by('rsvp').forEach(x=>(x.v==='yes'||x.v==='maybe'||x.v==='no')&&r[x.v].push(x.u));m.ev.rsvp=r}
   if(m.t==='quiz'){const r={};by('score').forEach(x=>r[x.u]=+x.v||0);m.quiz.res=r}
   if(m.t==='focus'){const w=[m.f];by('join').forEach(x=>{if(x.v===false)return;if(!w.includes(x.u))w.push(x.u)});
     by('join').forEach(x=>{if(x.v===false){const i=w.indexOf(x.u);if(i>=0)w.splice(i,1)}});m.focus.who=w;
@@ -174,7 +177,8 @@ async function vSpiel(m){vPause();if(typeof stopVoice==='function')stopVoice();c
   const aus=t=>{if(AU!==o)return;vPause();geht();if(t)toast(t)};
   try{a.src=m.path?await signed(m.path):URL.createObjectURL(m.blob)}catch(e){aus('Abspielen ging nicht');return}
   if(AU!==o)return;a.playbackRate=a.defaultPlaybackRate=TEMPO;const ab=m.pos&&m.pos<.98?m.pos:0;if(ab)a.addEventListener('loadedmetadata',()=>{a.currentTime=ab*(laenge(a)||m.dur)},{once:true});
-  a.onplaying=()=>{geht();if(AU===o){cancelAnimationFrame(o.raf);vLauf()}};a.onerror=()=>aus('Abspielen ging nicht');
+  a.onplaying=()=>{geht();if(AU===o){cancelAnimationFrame(o.raf);vLauf()}};
+  a.onpause=()=>{if(AU===o&&!a.ended)vPause()};   // vom Handy angehalten (Anruf, Kopfhörer raus): Zeichnen stoppena.onerror=()=>aus('Abspielen ging nicht');
   a.onended=()=>{if(AU!==o)return;m.pos=0;vPause();const v=vw(m);v&&v.mal(0);const c=cur,i=c?c.msgs.indexOf(m):-1,n=i>=0&&c.msgs[i+1];if(n&&n.t==='voice'&&n.f!==0&&!n.del&&m.f!==0&&ungehoert(n))setTimeout(()=>{if(!AU&&cur===c&&shown==='pChat')vSpiel(n)},350)};
   a.play().then(()=>{gehoert(m);const w=vw(m);w&&w.neu(false)}).catch(()=>aus('Abspielen ging nicht'))}
 wireVoice=function(w,m){const pb=w.querySelector('.play'),wv=w.querySelector('.wv'),vt=w.querySelector('.vt'),sp=w.querySelector('.spd');

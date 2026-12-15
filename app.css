@@ -625,6 +625,9 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 .tprog{display:flex;font-size:12px;color:var(--muted);margin-top:12px}.tprog span{flex:1}.tprog b{color:var(--text)}
 .tday .pbar{margin-top:6px}
 .splearn{padding:16px}.splearn .kcap{margin-right:14px}
+.sprw{display:flex;align-items:center}.sprw .tx{flex:1;min-width:0}.sprw .tx b{display:block;font-size:16px}.sprw .tx span{display:block;font-size:13px;color:var(--muted);padding-top:3px}
+.splearn .row2{margin-top:14px}.splearn .row2 .btn{min-height:44px;font-size:14.5px}
+.spintro{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mb10{margin-bottom:10px}.mb12{margin-bottom:12px}.mb8{margin-bottom:8px}.mt4{margin-top:4px}.mt8{margin-top:8px}
 .sph1{font-size:26px;font-weight:700;margin-bottom:12px}
 .spchips{gap:8px;margin:10px 0 6px}.spchips .chip{display:inline-flex;align-items:center}

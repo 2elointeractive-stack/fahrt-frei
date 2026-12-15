@@ -2,7 +2,7 @@
    Alles hier ist Vorschau: Namen und Nachrichten sind ausgedacht, die Karteikarten sind echt (aus der Lernkartei der App). */
 'use strict';
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const now=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const red=s=>esc(s).replace(/\[\[(.+?)\]\]/g,'<b class="rd">$1</b>');

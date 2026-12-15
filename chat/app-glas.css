@@ -16,7 +16,8 @@ html[data-bar=vG] body.q{--q2:color-mix(in srgb,var(--accent) 70%,#ffffff)}
 body.q .seg .slens{opacity:0}
 /* nur eine Linse je Umschalter (glas.js setzt .q1): alte CSS-Linsen weg, sonst zwei Pillen übereinander (12.12.2026) */
 body.q .q1>.lens,body.q .q1>.slide,body.q .q1>.slens{opacity:0!important;box-shadow:none!important;background:none!important}
-body.q .seg>canvas.qgl{position:absolute;left:-16px;top:-16px;pointer-events:none;z-index:1}
+/* jede Linsen-Leinwand schwebt (auch .l3seg) – lag sie im Fluss, wuchs der Umschalter bei jedem Bild um 32 px (Vorschau chat.html, 15.12.2026) */
+body.q .seg>canvas.qgl,body.q .l3seg>canvas.qgl{position:absolute;left:-16px;top:-16px;pointer-events:none;z-index:1}
 /* Tipp auf einen Knopf der Leiste: drückt sich ein und federt zurück (eigene „scale“-Eigenschaft, die Linse nutzt „transform“) */
 body.q .q1>button{transition:scale .42s var(--spring2)}
 body.q .q1>button.qdown{scale:.9;transition:scale .12s cubic-bezier(.2,.9,.25,1)}

@@ -176,7 +176,9 @@ const Content = {
       Store.set('cardsDel', Store.get('cardsDel', []).filter(x => !ids.includes(x))); if (ex) Store.set('decksOwn', this.extra().concat(d)); if (col != null) this.setCol(d, col); this.save(); };
   },
   deleteCard(c) {
-    const i = this.cards.indexOf(c); this.cards.splice(i, 1);
+    // alte Kopie der Karte (nach dem Abgleich neu geladen): über die Kennung suchen – sonst löschte splice(-1) die letzte Karte
+    let i = this.cards.indexOf(c); if (i < 0 && c.id) i = this.cards.findIndex(x => x.id === c.id); if (i < 0) return () => {};
+    c = this.cards[i]; this.cards.splice(i, 1);
     if (c.id && !c.id.startsWith('own|')) Store.set('cardsDel', [...new Set(Store.get('cardsDel', []).concat(c.id))]); this.save();
     return () => { this.cards.splice(Math.min(i, this.cards.length), 0, c); Store.set('cardsDel', Store.get('cardsDel', []).filter(x => x !== c.id)); this.save(); };
   },
@@ -265,7 +267,7 @@ const Home = {
   },
   build(col) {
     const hr = new Date().getHours(), nm = this.name();
-    const hello = (nm ? `Hey ${nm}` : hr < 11 ? 'Guten Morgen' : hr < 17 ? 'Hallo' : 'Guten Abend') + ' 👋';
+    const hello = (nm ? `Hey ${nm}` : hr < 11 ? 'Guten Morgen' : hr < 17 ? 'Hallo' : 'Guten Abend');
     const head = h(`<div class="head"><div class="t"><div class="hello">${esc(hello)}</div><div class="title">Fahrt frei</div></div></div>`);
     head.append(press(h(`<button class="ibtn glass" aria-label="Einstellungen">${ico(ICON.GEAR)}</button>`), () => SettingsPage.open()));
     col.append(head);
@@ -390,6 +392,7 @@ function render(i, top = true) {
   Help.ctx = null; if (window.Nudge) Nudge.open = false;   // die Seite setzt beides selbst, wenn eine Frage offen ist
   App.pages[i].build(col);
   wissenSeg(i, col);
+  if (window.Sym) Sym.walk(col);   // Symbole sofort, sonst hielt Weich jeden Block mit ‹ › ✓ für neu und blendete ihn über
   if (!top) col.querySelectorAll('.in').forEach(c => { c.classList.remove('in'); });
   pg.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p === el));
   el.scrollTop = top ? zurY : keep;

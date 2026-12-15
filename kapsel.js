@@ -54,7 +54,7 @@ overflow:hidden;font-size:14px;font-weight:600;line-height:1.3;text-align:left;c
 pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-10px) scale(.94);transition:opacity .18s cubic-bezier(.4,0,.2,1),transform .2s cubic-bezier(.4,0,.2,1),visibility 0s .2s}
 body>.kap{position:fixed}
 .kap.on{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .42s var(--spring),visibility 0s}
-.kap svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.kap>svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .kap[data-k=ok] svg{stroke-width:2.3}.kap[data-k=nein] svg{stroke:#e2962e}.kap[data-k=weg] svg,.kap[data-k=warten] svg{stroke:var(--muted)}
 .kap button{flex:none;pointer-events:none;margin:0 -10px 0 5px;height:34px;padding:0 13px;border-radius:17px;font:inherit;font-weight:700;color:var(--accent);background:rgba(var(--fg),.09);border:0}
 .kap.on button{pointer-events:auto;cursor:pointer}.kap button:active{background:rgba(var(--fg),.17)}`;

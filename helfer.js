@@ -39,9 +39,9 @@ function figLife(svg, dock) {
     /* er springt aus dem Knopf heraus, ist während der Figur größer und sagt ab und zu einen Satz dazu */
     svg.style.transformOrigin = "50% 62%"; svg.style.scale = n ? 1.24 : 1; if (dock) svg.animate([{ scale: n ? .62 : 1.24 }, { scale: n ? 1.24 : 1 }], { duration: n ? 720 : 420, easing: n ? FEDER : "cubic-bezier(.2,.9,.25,1)" });
     if (dock && n) HelpDock.satz(Rau.f.k[n].t, n === "panzer"); }
-  svg._szene = () => k; svg._wach = () => { clearTimeout(timer); requestAnimationFrame(frame); };
+  svg._szene = () => k; svg._wach = () => { clearTimeout(timer); cancelAnimationFrame(raf); (raf = requestAnimationFrame(frame)); };   // nie zwei Schleifen nebeneinander
   let t0 = performance.now(), last = 0, actEnd = 0, nextAct = t0 + 1800 + R() * 2500, nextBlink = t0 + 1500 + R() * 2000;
-  let blinkEnd = 0, blinkLen = 110, blinkMore = 0, blinkDepth = 1, nodUntil = 0, nodPh = 0, timer = 0, seen = false, tries = 0;
+  let blinkEnd = 0, blinkLen = 110, blinkMore = 0, blinkDepth = 1, nodUntil = 0, nodPh = 0, timer = 0, raf = 0, seen = false, tries = 0;
   function actRau(t) { const d = R() < .5 ? -1 : 1, r = Math.floor(R() * 4); let ms = 2200; flach = r !== 2;
     if (r === 0) { goal[5] = .66; goal[2] = 1.4; goal[0] = 8; goal[4] = 1; }                                          // null Bock
     else if (r === 1) { goal[5] = .08; goal[1] = 2.8 * d; goal[2] = -2.8; goal[0] = 4 * d; ms = 1200; }               // Augen rollen
@@ -82,12 +82,12 @@ function figLife(svg, dock) {
     for (const e of [e1, e2]) { e.setAttribute('cy', cy.toFixed(2)); e.setAttribute('ry', ry); }
     l1.setAttribute('cx', (24 + ax).toFixed(2)); l2.setAttribute('cx', (40 + ax).toFixed(2)); l1.setAttribute('cy', ly); l2.setAttribute('cy', ly);
     const m = x[1] * .4; mo.setAttribute('d', rau ? (flach || k === 'panzer' || k === 'penn' ? 'M27 39.5h10' : 'M27 40.6q5.5 .2 10 -2.6') : `M${(26 + m).toFixed(2)} 38Q${(32 + m).toFixed(2)} ${(42 + x[3] * 2.2).toFixed(2)} ${(38 + m).toFixed(2)} 38`);
-    if (k && dock && HelpDock.visible !== false) timer = setTimeout(() => requestAnimationFrame(frame), 24);   // Figur läuft: rund 30 Bilder je Sekunde reichen
-    else if (moving || t < blinkEnd + 420 || t < nodUntil) requestAnimationFrame(frame);
-    else { last = 0; timer = setTimeout(() => requestAnimationFrame(frame), Math.max(16, Math.min(4000, Math.min(nextBlink, nextAct, actEnd || Infinity, dock && rau ? kEnd : Infinity) - t))); }
+    if (k && dock && HelpDock.visible !== false) timer = setTimeout(() => (raf = requestAnimationFrame(frame)), 24);   // Figur läuft: rund 30 Bilder je Sekunde reichen
+    else if (moving || t < blinkEnd + 420 || t < nodUntil) (raf = requestAnimationFrame(frame));
+    else { last = 0; timer = setTimeout(() => (raf = requestAnimationFrame(frame)), Math.max(16, Math.min(4000, Math.min(nextBlink, nextAct, actEnd || Infinity, dock && rau ? kEnd : Infinity) - t))); }
   }
   // erst loslegen, wenn das Gesicht auf der Seite ist
-  setTimeout(() => requestAnimationFrame(frame), 60);
+  setTimeout(() => (raf = requestAnimationFrame(frame)), 60);
 }
 
 /* Worum es auf der Seite gerade geht – der Helfer-Knopf zeigt es kurz an (Help.ctx in Learn.kt) */

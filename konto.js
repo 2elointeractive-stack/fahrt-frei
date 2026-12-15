@@ -56,11 +56,11 @@ const Konto = {
     if ((!manual && !this.on) || this.busy) return;
     let bk; try { bk = this.local(); } catch (e) { return; }
     const f = this.full(bk); if (!manual && f === this.st().full) return;
-    this.busy = true; let msg = null;
+    this.busy = true; let msg = null, klaeren = false;
     try {
       const s = await this.token(); if (!s) { msg = 'Keine Verbindung – später nochmal'; return; }
       const hd = await this.head(s);
-      if (hd.updated_at && hd.updated_at !== this.st().sync) { this.busy = false; return this.check(true); }   // anderer Stand im Konto → klären statt überschreiben
+      if (hd.updated_at && hd.updated_at !== this.st().sync) { klaeren = true; return; }   // anderer Stand im Konto → klären statt überschreiben (erst nach finally, sonst setzte finally busy mitten im Klären zurück)
       if (this.empty(bk) && hd.cards > 0) return;   // leeres Gerät überschreibt nie eine Sicherung mit Karten
       const row = (await this.api('user_backup?on_conflict=user_id', s, { method: 'POST', prefer: 'resolution=merge-duplicates,return=representation',
         body: JSON.stringify({ user_id: s.uid, data: bk, cards: this.cards(bk), device: /iP(hone|ad|od)/.test(navigator.userAgent) ? 'iPhone' : 'Browser' }) }))[0];
@@ -68,6 +68,7 @@ const Konto = {
       if (manual) msg = 'Gesichert – ' + this.ct(this.cards(bk));
     } catch (e) { msg = 'Keine Verbindung – später nochmal'; }
     finally { this.busy = false; if (manual && msg) toast(msg); }
+    if (klaeren) return this.check(true);
   },
 
   /* ---------- Beim Öffnen: liegt im Konto ein neuerer Stand? ---------- */

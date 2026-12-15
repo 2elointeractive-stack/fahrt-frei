@@ -178,7 +178,7 @@ html.g4 .glass::after{background:linear-gradient(180deg,var(--g4-gloss),transpar
     /* Chat in der Android-App (?app=1, 13.12.2026): kein Biegen – das SVG-Biegen rechnet die WebView bei jedem Bild auf dem
        Prozessor → Chat ruckelte. Liquid Glass dort ohne Filter (klar), Frosted Glass nur Weichzeichnen (Grafikkarte, günstig).
        Web-App und Vorschau bleiben unverändert. */
-    let val = (canBend ? `url(#${filterFor(w, h, Math.round(r), kind)}) ` : '') + `blur(${blur}px) ${rest}`;
+    let val = (canBend && !IN_APP ? `url(#${filterFor(w, h, Math.round(r), kind)}) ` : '') + `blur(${blur}px) ${rest}`;
     // (Versuch „nur äußere Flächen biegen“ am 13.12.2026 verworfen – Nutzer: lieber ruhig ohne Biegen)
     // Glas in einer Glasfläche (Pillen, Knöpfe) nicht noch einmal weichzeichnen – wie in der App, spart Rechenzeit beim Scrollen
     if (IN_APP) val = opt.frost && !el.parentElement.closest(SEL) ? `blur(${blur}px)` : 'none';

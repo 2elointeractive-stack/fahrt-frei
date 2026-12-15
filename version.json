@@ -1,13 +1,10 @@
 {
-    "name":  "0.30.0",
-    "code":  43,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.30.0/Fahrt-frei_0.30.0.apk",
+    "name":  "0.30.1",
+    "code":  44,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.30.1/Fahrt-frei_0.30.1.apk",
     "notes":  [
-                  "Dokumente scannen: Blatt abfotografieren, der Text wird auf dem Gerät erkannt (Meine Sachen › Meine Unterlagen)",
-                  "Chat: eine Liste für alles, Ruhezeiten, selbstlöschende Nachrichten, Chat exportieren, Schreiben auch ohne Netz",
-                  "Gruppen: geordnete Gruppeninfo und Beitreten per QR-Code",
-                  "Einstellungen als eigene Seite, 24 Stapelfarben und neue Chat-Hintergründe",
-                  "Signale sowie Tasten und Melder gestochen scharf, passende Größen für Tablets und Falt-Handys",
-                  "Behoben: Man bleibt beim Zurückgehen, Drehen und Aufklappen an derselben Stelle"
+                  "Neue, einheitliche Symbole in der ganzen App: schlanke Linien statt gemischter Zeichen",
+                  "Spurplan: kompaktere Startseite mit Tasten lernen und Nachschlagen auf einen Blick",
+                  "Behoben: Fehler in Chat, Sprachnachrichten, Offline-Betrieb und Sicherung"
               ]
 }

@@ -1,4 +1,4 @@
-const V = '92c98d7e7674';   // von werkzeuge\web_sw.ps1 geschrieben
+const V = '174244ceb1b4';   // von werkzeuge\web_sw.ps1 geschrieben
 /* Offline-Betrieb der Web-App: das Grundgerüst (sw-files.json) wird beim Installieren gespeichert,
    Bilder und Anlagen-Seiten beim ersten Ansehen. Der Chat (Supabase) geht immer direkt ins Internet. */
 'use strict';
@@ -11,8 +11,13 @@ self.addEventListener('install', (e) => {
     /* einzeln holen: eine fehlende Datei soll nicht alles verhindern; immer frisch vom Server.
        Höchstens 4 gleichzeitig – sonst bremsen 300 Downloads auf dem Handy den ersten Start aus. */
     const todo = ['./'].concat(list);
-    const worker = async () => { for (let u; (u = todo.shift());) { try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) await c.put(u, r); } catch (err) { } } };
+    const fehlt = [];
+    const worker = async () => { for (let u; (u = todo.shift());) { let ok = false; try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) { await c.put(u, r); ok = true; } } catch (err) { } if (!ok) fehlt.push(u); } };
     await Promise.all([worker(), worker(), worker(), worker()]);
+    /* Fehlt ein Teil des Programms (Startseite, Skript, Stil), nicht umsteigen: die alte, vollständige Fassung bleibt,
+       der Browser versucht es später nochmal – sonst öffnete die App ohne Netz leer (15.12.2026) */
+    const kern = fehlt.filter(u => u === './' || /\.(js|css|html)$/.test(u));
+    if (kern.length) { await caches.delete(SHELL); throw new Error('Update unvollständig: ' + kern.slice(0, 3).join(', ')); }
     self.skipWaiting();
   })());
 });
@@ -39,12 +44,13 @@ self.addEventListener('fetch', (e) => {
       const hit = await caches.match('./', { cacheName: SHELL });
       if (hit) return hit;
     }
-    const hit = await caches.match(req, { ignoreSearch: true });
+    // erst die aktuelle Fassung, dann die gemerkten Bilder – sonst verdeckte eine alte gemerkte Datei die neue für immer
+    const hit = await caches.match(req, { cacheName: SHELL, ignoreSearch: true }) || await caches.match(req, { cacheName: MEDIA, ignoreSearch: true });
     if (hit) return hit;
     try {
       const r = await fetch(req);
       /* Bilder, Seiten, Emojis: für später merken */
-      if (r.ok && /\.(png|jpe?g|webp|gif|svg|json|mp3|m4a|woff2?|mjs|wasm|onnx)$|\/ocr\//i.test(url.pathname)) { const c = await caches.open(MEDIA); c.put(req, r.clone()); }
+      if (r.ok && /\.(png|jpe?g|webp|gif|svg|json|mp3|m4a|woff2?|mjs|wasm|onnx)$|\/ocr\//i.test(url.pathname)) { const k = r.clone(); e.waitUntil(caches.open(MEDIA).then(c => c.put(req, k)).catch(() => { })); }
       return r;
     } catch (err) {
       return new Response('', { status: 504, statusText: 'offline' });

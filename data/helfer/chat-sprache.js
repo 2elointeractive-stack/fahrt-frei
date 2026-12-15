@@ -16,6 +16,8 @@ async function ton(m){const q=m.path?await mediaUrl(m.path):URL.createObjectURL(
   const f=(await o.startRendering()).getChannelData(0),p=new Int16Array(f.length);
   for(let i=0;i<f.length;i++){const x=Math.max(-1,Math.min(1,f[i]));p[i]=x<0?x*32768:x*32767}return new Uint8Array(p.buffer)}
 async function umwandeln(m){if(Object.keys(LAUF).length)return toast('Eine Aufnahme wird gerade umgewandelt');LAUF[m.id]=1;refresh(m);
+  // kommt von Android keine Antwort (Dienst beendet), nach 90 s wieder freigeben
+  setTimeout(()=>{if(LAUF[m.id]){delete LAUF[m.id];toast('Umwandeln ging nicht');const x=finde(m.id);if(x&&cur&&cur.msgs.includes(x)&&shown==='pChat')refresh(x)}},90000);
   try{const u=await ton(m);Android.voiceBegin();for(let i=0;i<u.length;i+=393216){Android.voiceChunk(b64(u.subarray(i,i+393216)));await new Promise(r=>setTimeout(r))}Android.voiceRun(String(m.id))}
   catch(e){delete LAUF[m.id];refresh(m);toast('Ging nicht: '+(e.message||'bitte nochmal'))}}
 window.voiceTextDone=(id,t,e)=>{delete LAUF[id];if(t){T[id]=t[0].toUpperCase()+t.slice(1);merken()}else toast(GR[e]||'Umwandeln ging nicht');

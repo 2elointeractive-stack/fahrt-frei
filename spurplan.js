@@ -101,24 +101,30 @@ const Spurplan = (() => {
     Help.ctx = null;
     col.append(titleRow('Spurplan'));
     const nT = S.items.filter(t => t.k === 'T').length, nM = S.items.filter(t => t.k === 'M').length, nZ = S.items.filter(t => t.k === 'Z').length;
-    col.append(h(`<div class="spintro">Tasten &amp; Melder: ${nT} Tasten · ${nM} Melder · ${nZ} Zählwerke. Bilder aus deiner Tasten-Tabelle und vom Stelltisch Kleinstadt, Erklärungen aus der Ril 482.9009, 482.9021 und 482.6201.</div>`));
+    // kurze Zeile statt Absatz (15.12.2026); die Fundstelle steht an jeder Taste selbst
+    col.append(h(`<div class="spintro">${nT} Tasten · ${nM} Melder · ${nZ} Zählwerke</div>`));
     // Taste des Tages: jeden Tag eine andere, bevorzugt eine, die noch nicht sitzt
     const keys = learnSet(), ok = spOk();
     if (keys.length) {
       const day = Math.floor(today0().getTime() / 864e5), open = keys.filter(t => !ok.has(t.id)), pool = open.length ? open : keys;
-      const k = pool[floorMod(day, pool.length)], n = keys.filter(t => ok.has(t.id)).length, N = keys.length;
+      // fest am Tag: ab der Tagesstelle die nächste offene Taste (wie Android)
+      const st = floorMod(day, keys.length), k = keys.map((_, i) => keys[(st + i) % keys.length]).find(t => pool.includes(t)) || keys[st], n = keys.filter(t => ok.has(t.id)).length, N = keys.length;
       const card = h(`<div class="glass padc tday" style="--r:24px"><div class="trow1"><div class="tx"><div class="kick2">TASTE DES TAGES</div><b>${esc(k.n)}</b></div></div>
         ${k.was ? `<p>${esc(k.was)}</p>` : ''}<div class="tprog"><span>${n} von ${N} Tasten sitzen</span><b>${Math.round(n * 100 / N)} %</b></div><div class="pbar"><i style="width:${n * 100 / N}%;background:var(--green)"></i></div></div>`);
       card.firstChild.prepend(keycap(k.a));
       col.append(press(card, () => openItem(k)));
     }
-    const learn = h(`<div class="glass mrow splearn" style="--r:22px"><div class="tx"><b>Tasten lernen</b><span>${keys.length} Karten: Abkürzung vorne – umdrehen: Name, Bedienung, was sie bewirkt</span></div></div>`);
-    learn.prepend(keycap('WGT'));
-    col.append(press(learn, () => { S.idx = 0; S.view = 'cards'; render(4); }));
-    col.append(mrow('Abfragen', 'Abkürzungen, Bedienung und Melder', () => startQuiz()));
-    col.append(mrow('Alle Tasten &amp; Melder', 'Außentasten und Gleisbild mit Tischfeldern, nach Farbe filtern', () => { S.view = 'list'; render(4); }));
-    col.append(mrow('Lageplan- und Verschlussplansymbole', '150 Symbole aus Modul 4 Anlage 2, im Wortlaut, mit Abfragen', () => SymWeb.open()));
-    [...col.children].slice(2).forEach(c => c.classList.add('mb10'));
+    // Lernen: Karten und Abfragen in einer Karte (15.12.2026)
+    const learn = h(`<div class="glass padc splearn" style="--r:22px"><div class="sprw"><div class="tx"><b>Tasten lernen</b><span>Abkürzung vorne, umdrehen: Name, Bedienung, Wirkung</span></div></div><div class="row2"></div></div>`);
+    learn.firstChild.prepend(keycap('WGT'));
+    learn.lastChild.append(btn(keys.length ? `${keys.length} Karten` : 'Karten', '', () => { S.idx = 0; S.view = 'cards'; render(4); }), btn('Abfragen', 'ghost', () => startQuiz()));
+    if (keys.length && col.lastChild) col.lastChild.classList.add('mb10');
+    col.append(learn);
+    // Nachschlagen: beide Listen direkt zusammen
+    const look = glassList();
+    look.append(listRow(leadIcon(ICO.KEYS),'Alle Tasten &amp; Melder', 'Außentasten und Gleisbild, nach Farbe filtern', () => { S.view = 'list'; render(4); }),
+      listRow(leadIcon(ICO.SHAPES), 'Lageplan- und Verschlussplansymbole', '150 Symbole aus Modul 4 Anlage 2', () => SymWeb.open(), null, 2));
+    col.append(h(`<div class="sec s16">Nachschlagen</div>`), look);
   }
 
   // ---------- Liste: ein Bild = eine Zeile, nur Bild und Abkürzungen ----------

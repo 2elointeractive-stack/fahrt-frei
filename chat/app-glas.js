@@ -97,7 +97,7 @@
        zwei Pillen übereinander („Knöpfe doppelt“, gemeldet 12.12.2026 im Gruppen-Chat, galt für alle Umschalter) */
     seg.classList.add('q1');
     seg.querySelectorAll(':scope>canvas.glc').forEach(c => c.remove());
-    const L = new Track(), cv = document.createElement('canvas'); seg._L = L; cv.className = 'qgl'; seg.insertBefore(cv, seg.firstChild); const g = cv.getContext('2d');
+    const L = new Track(), cv = document.createElement('canvas'); seg._L = L; cv.className = 'qgl'; cv.style.position = 'absolute'; /* schwebt immer, auch ohne passendes CSS */ seg.insertBefore(cv, seg.firstChild); const g = cv.getContext('2d');
     const btns = () => [...seg.querySelectorAll(':scope>button')].filter(b => b.offsetWidth),   // ausgeblendete Knöpfe zählen nicht (sonst klemmt die Linse am Rand)
       ctr = b => b.offsetLeft + b.offsetWidth / 2;
     let cur = null, ready = false, running = false, last = 0, acc = 0, W = 0, H = 0, dpr = 1;
@@ -134,12 +134,15 @@
       btns().forEach(bt => { const f = Math.max(0, 1 - Math.abs(ctr(bt) - L.x) / Math.max(1, L.w * .9)), z = 1 + (sc - 1) * f, ty = -2 * lift * f;
         bt.style.transform = f > 0 && (z > 1.001 || ty < -.05) ? `translateY(${ty}px) scale(${z})` : ''; });
     }
-    all.add(() => { W = H = 0; draw(); });
+    // Umschalter weg (Blatt neu gefüllt): Beobachter lösen, sonst bleiben alte Leinwände im Speicher
+    let mo = null, ro = null;
+    const redraw = () => { if (!seg.isConnected) { all.delete(redraw); mo && mo.disconnect(); ro && ro.disconnect(); return; } W = H = 0; draw(); };
+    all.add(redraw);
     const sync = jump => { const b = seg.querySelector(':scope>button.on'); if (b && b !== cur) to(b, jump); };
-    new MutationObserver(() => sync(false)).observe(seg, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    (mo = new MutationObserver(() => sync(false))).observe(seg, { subtree: true, attributes: true, attributeFilter: ['class'] });
     /* Gedreht/aufgeklappt, während die Linse noch glitt: draw() hatte die neue Breite schon übernommen, der Vergleich nur der Breite ließ die Linse an der alten Stelle stehen. Darum zählt, ob ihr Ziel noch auf dem Knopf liegt. */
-    new ResizeObserver(() => { const da = seg.querySelector(':scope>button.on'); if (da && da.offsetWidth) cur = da;
-      if (cur && W && seg.clientWidth === W && seg.clientHeight === H && (L.dragging || Math.abs(L.tx - ctr(cur)) < .6 && Math.abs(L.tw - cur.offsetWidth) < .6)) return; W = H = 0; if (cur && size()) { L.jump(ctr(cur), cur.offsetWidth); const bs = btns(); L.lo = ctr(bs[0]); L.hi = ctr(bs[bs.length - 1]); draw(); } else sync(true); }).observe(seg);
+    (ro = new ResizeObserver(() => { if (!seg.isConnected) return redraw(); const da = seg.querySelector(':scope>button.on'); if (da && da.offsetWidth) cur = da;
+      if (cur && W && seg.clientWidth === W && seg.clientHeight === H && (L.dragging || Math.abs(L.tx - ctr(cur)) < .6 && Math.abs(L.tw - cur.offsetWidth) < .6)) return; W = H = 0; if (cur && size()) { L.jump(ctr(cur), cur.offsetWidth); const bs = btns(); L.lo = ctr(bs[0]); L.hi = ctr(bs[bs.length - 1]); draw(); } else sync(true); })).observe(seg);
     // Seite mitten in der Bewegung neu aufgebaut: Linse läuft von der alten Stelle und mit altem Schwung weiter (Weich in app.js)
     requestAnimationFrame(() => { const e = seg._erbe; seg._erbe = null; if (e && e.w) { Object.assign(L, e, { dragging: false }); ready = true; } sync(!e); draw(); });
     /* Finger (überarbeitet 12.12.2026): Ein TIPP bewegt die Linse nicht mehr sofort zum Finger. Vorher fuhr sie beim Tipp auf
