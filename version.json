@@ -1,13 +1,9 @@
 {
-    "name":  "0.33.0",
-    "code":  48,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.33.0/Fahrt-frei_0.33.0.apk",
+    "name":  "0.33.1",
+    "code":  49,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.33.1/Fahrt-frei_0.33.1.apk",
     "notes":  [
-                  "Karten-Duell für 2 bis 4 Spieler mit 5, 10 oder 15 Fragen",
-                  "Duell-Rangliste je Gruppe und „Meine Duelle“ im Profil",
-                  "Karteikarten: „Alle Karten“ mit Suche und Lese-Ansicht",
-                  "Lehrkräfte können eigene Lehrgänge anlegen",
-                  "Fotos vom iPhone (HEIC) werden beim Hochladen umgewandelt",
-                  "Viele kleine Korrekturen"
+                  "Gruppenbild ändern geht wieder",
+                  "Gruppenbild, Name und Beschreibung dürfen alle Mitglieder ändern (Admins können es einschränken)"
               ]
 }

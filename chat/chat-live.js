@@ -58,10 +58,12 @@ function ux(id){if(!id)return -1;if(S&&id===S.uid)return 0;if(UID[id]===undefine
 const uu=i=>i===0?S.uid:UIDR[i];
 function hashC(id){let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))|0;return Math.abs(h)}
 const PSEL='id,first_name,last_name,avatar_path,status,status_msg,show_online,read_receipts,show_learn,approved,is_admin,banned_until,teacher';
-/* Lehrkraft = Haken vom Admin ODER Lehrkraft in einem laufenden Lehrgang (Server Teil 26: berechnete Spalte is_teacher).
-   Ohne Teil 26 kennt der Server die Spalte nicht (400) → dann zählt nur der Haken. */
-let T26=true;
-const profs=(q='')=>api('profiles?select='+PSEL+(T26?',is_teacher':'')+q).catch(e=>{if(!T26||e.status!==400)throw e;T26=false;return api('profiles?select='+PSEL+q)});
+/* Lehrkraft = Haken vom Admin ODER Lehrkraft in einem laufenden Lehrgang (Server Teil 28: rpc teacher_ids, nur IDs).
+   Keine berechnete Spalte an profiles: die bräuchte Leserecht auf alle Spalten (Fehler 17.12.2026: „permission denied for table profiles“).
+   Fehlt teacher_ids auf dem Server, zählt nur der Haken. */
+let T28=true;
+const tids=()=>T28?api('rpc/teacher_ids',{method:'POST',body:{}}).then(a=>new Set((a||[]).map(x=>typeof x==='string'?x:x.teacher_ids))).catch(e=>{if(e&&e.offline)throw e;if(e&&e.status===404)T28=false;return new Set()}):Promise.resolve(new Set());
+const profs=async(q='')=>{const [rows,t]=await Promise.all([api('profiles?select='+PSEL+q),tids()]);(rows||[]).forEach(p=>{if(t.has(p.id))p.is_teacher=true});return rows};
 /* Profilbilder (Wunsch 10.12.2026): öffentlicher Speicher „avatars“, Ordner = eigene Kennung (server/supabase-chat.sql) */
 const avUrl=p=>p?SB.url+'/storage/v1/object/public/avatars/'+p.split('/').map(encodeURIComponent).join('/'):undefined;
 /* Bild quadratisch zuschneiden (Mitte), 320 px, JPEG – klein genug für schnelle Listen */
