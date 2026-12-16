@@ -403,7 +403,7 @@ function wire(w,m){
   w.querySelectorAll('.reacts button').forEach(b=>b.onclick=()=>reactWho(m,b.dataset.r));
   if(m.del)return;
   if(m.t==='card')wireCard(w.querySelector('.kc'),CARDS[m.card]);
-  if(m.t==='deck'){w.querySelector('.dv').onclick=()=>deckSheet(m);const ds=w.querySelector('.ds');if(ds)ds.onclick=()=>{const n=saveMany(m.deck.ids);if(n)toast(n+' Karten gespeichert – Stapel „'+m.deck.name+'“');refresh(m)}}
+  if(m.t==='deck'){w.querySelector('.dv').onclick=()=>deckSheet(m);const ds=w.querySelector('.ds');if(ds)ds.onclick=()=>{if(askSave(m.deck.ids,m.deck.name,m))return;const n=saveMany(m.deck.ids);if(n)toast(n+' Karten gespeichert – Stapel „'+m.deck.name+'“');refresh(m)}}
   if(m.t==='voice')wireVoice(w,m);
   if(m.t==='poll'){w.querySelectorAll('.opt').forEach(o=>o.onclick=()=>vote(m,+o.dataset.o));w.querySelector('.pvw').onclick=()=>pollSheet(m)}
   if(m.t==='quiz')w.querySelector('.go').onclick=()=>playQuiz(m);
@@ -414,8 +414,11 @@ function wire(w,m){
     const kb=w.querySelector('.fk');if(kb)kb.onclick=e=>{e.stopPropagation();if(!m.focus.who.includes(0)&&b)b.click();studyFocus(m)}}}
 function wireCard(el,c){el.querySelector('.fl').onclick=e=>{e.stopPropagation();el.classList.toggle('open');el.querySelector('.fl').textContent=el.classList.contains('open')?'Antwort verbergen':'Antwort zeigen';
     const B=el.closest('.cbody');if(el.classList.contains('open')&&B)setTimeout(()=>{const r=el.getBoundingClientRect(),b=B.getBoundingClientRect();if(r.bottom>b.bottom)B.scrollBy({top:r.bottom-b.bottom+14,behavior:'smooth'})},220)};
-  const sv=el.querySelector('.sv');if(sv)sv.onclick=e=>{e.stopPropagation();if(saved.has(c.id))return;saved.add(c.id);sv.classList.add('done');sv.textContent='✓ Gespeichert';toast('In deinen Karten gespeichert – Stapel „'+c.deck+'“')}}
+  const sv=el.querySelector('.sv');if(sv)sv.onclick=e=>{e.stopPropagation();if(saved.has(c.id))return;
+    if(askSave([c.id],c.deck,null,ok=>{sv.classList.toggle('done',ok);sv.textContent=ok?'✓ Gespeichert':'Speichern'}))return;saved.add(c.id);sv.classList.add('done');sv.textContent='✓ Gespeichert';toast('In deinen Karten gespeichert – Stapel „'+c.deck+'“')}}
 function saveMany(ids){let n=0;ids.forEach(i=>{if(!saved.has(i)){saved.add(i);n++}});return n}
+/* Karten speichern: in der App öffnet sich erst das Blatt „In deine Karten“ (chat-live.js); hier ohne App gleich speichern → false */
+function askSave(ids,name,m,paint){return false}
 /* Austausch einer Blase (gesendet → zugestellt → gelesen): läuft ihr Hereinfliegen noch, macht die neue genau dort weiter statt ins Ziel zu springen */
 function refresh(m){const el=$('cbody').querySelector(`.m[data-id="${m.id}"]`);if(!el||!cur)return;const i=cur.msgs.indexOf(m);
   const an=el.getAnimations().find(a=>a.animationName==='min'&&a.playState==='running'),n=msgEl(m,cur.msgs[i-1],cur.msgs[i+1],an?0:-1);el.replaceWith(n);
@@ -446,7 +449,7 @@ function openCtx(m,w){if(m.del&&m.f!==0)return;emo(false);const ctx=$('ctx'),P=$
   const mine=m.f===0,items=[];
   if(!blocked()&&!m.del)items.push(['Antworten',I.reply,()=>setReply(m)]);
   if(m.t==='text'&&!m.del)items.push(['Kopieren',I.copy,()=>{navigator.clipboard?.writeText(m.text).catch(()=>{});toast('Kopiert')}]);
-  if(m.t==='card'&&!mine&&!saved.has(m.card))items.push(['In meine Karten',I.save,()=>{saved.add(m.card);refresh(m);toast('In deinen Karten gespeichert')}]);
+  if(m.t==='card'&&!mine&&!saved.has(m.card))items.push(['In meine Karten',I.save,()=>{if(askSave([m.card],CARDS[m.card].deck,m))return;saved.add(m.card);refresh(m);toast('In deinen Karten gespeichert')}]);
   if(m.t==='text'&&!m.del)items.push(['Als Karteikarte',I.newcard,()=>makeCard(m)]);
   if(!m.del)items.push([cur.pin===m.id?'Lösen':'Anheften',I.pin,()=>{cur.pin=cur.pin===m.id?null:m.id;renderHead();toast(cur.pin?'Oben angeheftet':'Gelöst')}]);
   if(!m.del)items.push(['Weiterleiten',I.fwd,()=>fwdSheet(m)]);
@@ -674,7 +677,7 @@ function deckSheet(m){const ids=m.deck.ids;
   openSheet(`<div class="stitle">${esc(m.deck.name)}</div><div class="stext">${ids.length} Karten · geteilt von ${m.f===0?'dir':esc(U[m.f]?.fn)}</div>
    ${m.f!==0?`<button class="btn pri sm" id="dsAll" style="margin:4px 0 12px">Alle speichern (${ids.filter(i=>!saved.has(i)).length})</button>`:''}<div class="gcards" id="dsl"></div>`,()=>{
     ids.forEach((i,k)=>{const d=document.createElement('div');d.className='st';d.style.setProperty('--i',Math.min(k,12));d.innerHTML=cardHTML(CARDS[i],m.f===0);$('dsl').appendChild(d);wireCard(d.querySelector('.kc'),CARDS[i])});
-    const a=$('dsAll');if(a)a.onclick=()=>{const n=saveMany(ids);closeSheet();refresh(m);toast(n?n+' Karten gespeichert':'Schon alle gespeichert')}})}
+    const a=$('dsAll');if(a)a.onclick=()=>{if(askSave(ids,m.deck.name,m)){closeSheet();return}const n=saveMany(ids);closeSheet();refresh(m);toast(n?n+' Karten gespeichert':'Schon alle gespeichert')}})}
 function makeCard(m){openSheet(`<div class="stitle">Als Karteikarte speichern</div><div class="stext">Aus einer Nachricht wird eine Lernkarte in deinen Karten.</div>
   <div class="lbl">Frage (Vorderseite)</div><textarea class="inp" id="mcQ" rows="2">${esc(m.text)}</textarea>
   <div class="lbl">Antwort (Rückseite)</div><textarea class="inp" id="mcA" rows="3" placeholder="Antwort eintragen"></textarea>
@@ -786,7 +789,7 @@ function renderGCards(B){const ids=groupCards(cur);const left=ids.filter(i=>!sav
   const by={};ids.forEach(i=>(by[CARDS[i].deck]=by[CARDS[i].deck]||[]).push(i));let k=0;
   Object.entries(by).forEach(([d,list])=>{B.insertAdjacentHTML('beforeend',`<div class="section">${esc(d)} · ${list.length}</div>`);const g=document.createElement('div');g.className='gcards';B.appendChild(g);
     list.forEach(i=>{const x=document.createElement('div');x.className='st';x.style.setProperty('--i',Math.min(k++,14));x.innerHTML=cardHTML(CARDS[i],false);g.appendChild(x);wireCard(x.querySelector('.kc'),CARDS[i])})});
-  const sa=$('saveAll');if(sa)sa.onclick=()=>{const n=saveMany(left);toast(n+' Karten in deinen Karten gespeichert');renderChat(false)}}
+  const sa=$('saveAll');if(sa)sa.onclick=()=>{const ds=new Set(left.map(i=>CARDS[i].deck));if(askSave(left,ds.size===1?[...ds][0]:'',null,()=>renderChat(false)))return;const n=saveMany(left);toast(n+' Karten in deinen Karten gespeichert');renderChat(false)}}
 function renderMedia(B){const L=t=>cur.msgs.filter(m=>m.t===t&&!m.del).reverse(),ph=L('photo'),fi=L('file'),vo=L('voice'),wer=m=>(m.f===0?'Du':esc(U[m.f]?.fn||''))+' · '+(m.at?dayLabel(m.at)+', ':'')+m.time;
   if(!ph.length&&!fi.length&&!vo.length){B.insertAdjacentHTML('beforeend',`<div class="mleer st"><i>${I.photo}</i><b>Noch keine Medien</b><span>Fotos, Dateien und Sprachnachrichten aus diesem Chat stehen hier gesammelt.</span></div>`);return}
   const teil=(n,L,h)=>L.length?`<div class="section">${n} · ${L.length}</div>${h}`:'',zeile=(m,ic,k,t)=>`<button class="row" data-j="${m.id}"><span class="ic ${k}">${ic}</span><span class="tx"><b>${t}</b><span>${wer(m)}</span></span><span class="chev">›</span></button>`;

@@ -79,19 +79,10 @@ const Data = {
     let n = 0; while (log[iso(c)] > 0 && n < 400) { n++; c.setDate(c.getDate() - 1); }
     return n;
   },
-  /* Startstand aus termine.json – gleiche Regeln wie Data.seedList */
-  seed(rows) {
-    return rows.map((r, i) => {
-      const type = r[6], imp = type !== 'own', x = r[7];
-      let title = r[3]; if (type === 'lek') title = title.replace(/^LEK\s*(\d+)/, 'LEK $1');
-      return { id: i + 1, type, date: r[0], time: r[1], end: r[2], title, loc: r[4], note: r[5], rem: imp ? '1w' : 'none', cd: imp,
-        n: type === 'lek' ? (parseInt(x) || 0) : 0, sub: type === 'ex' ? x : '' };
-    });
-  },
 };
 /* Data um Felder erweitern – mit get/set (Object.assign würde nur den momentanen Wert kopieren, Speichern ginge verloren) */
 const extend = (o, add) => Object.defineProperties(o, Object.getOwnPropertyDescriptors(add));
-const kindColor = (t) => t === 'lek' ? 'var(--accent)' : t === 'ex' ? 'var(--red)' : 'var(--green)';
+const kindColor = (t) => t === 'lek' ? 'var(--accent)' : t === 'ex' ? 'var(--red)' : t === 'lg' ? '#8cb8ff' : 'var(--green)';   // lg = Termin des Lehrgangs (lehrgang.js)
 
 /* ---------- Karten (Content.kt) ---------- */
 const DECKS = ['Modul 1 & 2', 'Modul 3', 'Modul 4', 'Modul 10', 'Modul 5', 'Modul 6', 'Modul 7', 'Modul 8', 'Modul 9', 'Modul 11', 'Modul 12'];
@@ -237,15 +228,14 @@ const Home = {
     if (!Content.cards.length) return { title: 'Noch keine Karteikarten', why: 'Leg deine ersten an – oder lass dir Karten und Stapel im Chat schicken.', open: 0, weak: 0, n: 0, deck: 'Alle', empty: true };
     const lek = Data.leks().find(e => !Data.isOver(e));
     if (lek && lek.n > 0) {
-      const mc = Content.modCards(lek.n), o = mc.filter(c => !Content.known(c)).length;
+      const mc = Content.modCards(lek.n).filter(c => !window.Lg || Lg.cardOk(c)), o = mc.filter(c => !Content.known(c)).length;   // gesperrte Module zählen nicht
       if (o > 0) { const k = Math.min(o, this.GOAL), cnt = {};
         mc.filter(c => !Content.known(c)).forEach(c => cnt[c.deck] = (cnt[c.deck] || 0) + 1);
         const deck = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Alle';
         return { title: `${karten(k)} aus Modul ${lek.n}`, why: `Für die LEK ${lek.n} – ${Data.left(Data.daysTo(lek.date))}.`, open: o, weak: mc.filter(c => c.weak).length, n: k, deck }; }
     }
-    const w = Content.cards.filter(c => c.weak).length;
-    if (w > 0) { const k = Math.min(w, this.GOAL); return { title: `${karten(k)} wiederholen`, why: 'Die du zuletzt nicht sicher wusstest.', open: Content.openCount(), weak: w, n: k, deck: 'Unsicher' }; }
-    const o = Content.openCount();
+    const C = window.Lg ? Lg.cards() : Content.cards, w = C.filter(c => c.weak).length, o = C.filter(c => !Content.known(c)).length;
+    if (w > 0) { const k = Math.min(w, this.GOAL); return { title: `${karten(k)} wiederholen`, why: 'Die du zuletzt nicht sicher wusstest.', open: o, weak: w, n: k, deck: 'Unsicher' }; }
     if (o > 0) { const k = Math.min(o, this.GOAL); return { title: `${karten(k)} lernen`, why: `Noch ${karten(o)} nicht gewusst.`, open: o, weak: 0, n: k, deck: 'Alle' }; }
     return { title: 'Alles gelernt', why: 'Eine Runde zur Sicherheit hält es frisch.', open: 0, weak: 0, n: 10, deck: 'Alle' };
   },
@@ -272,6 +262,7 @@ const Home = {
     head.append(press(h(`<button class="ibtn glass" aria-label="Einstellungen">${ico(ICON.GEAR)}</button>`), () => SettingsPage.open()));
     col.append(head);
     col.append(press(h(`<div class="search">${ico(ICON.SEARCH)}<span>Alles durchsuchen …</span></div>`), () => { SearchPage.reset(); go(SEARCH); }));
+    if (window.Lg) Lg.homeCard(col);   // Lehrerzimmer bzw. eigener Lehrgang (lehrgang.js)
 
     col.append(h(`<div class="sec s16">Heute</div>`));
     const t = this.todo(), done = Data.learnedToday(), streak = Data.streak(), small = innerWidth < 370;
@@ -296,7 +287,7 @@ const Home = {
     const sw = Content.sigWeak.length;
     const tile = (i, c1, c2, title, sub, f) => press(h(`<div class="tile tinted" style="--hero-a:${c1};--hero-b:${c1}"><div class="chip" style="background:linear-gradient(180deg,${c1},${c2})">${ico(ICON.TAB[i])}</div><h4>${title}</h4><p>${sub}</p></div>`), f);
     const tiles = h(`<div class="tiles"></div>`);
-    tiles.append(tile(3, '#e88b6a', '#c9603f', 'Signale', sw > 0 ? `${sw} unsicher – üben` : 'Bilder, Begriffe, Wortlaut', () => sw > 0 ? Signals.startWeak() : go(3)),   // wie HomePage.kt: unsichere gleich üben
+    tiles.append(tile(3, '#e88b6a', '#c9603f', 'Signale', sw > 0 ? `${sw} unsicher – üben` : 'Bilder, Begriffe, Wortlaut', () => sw > 0 && !(window.Lg && Lg.lockOf('wissen:sig')) ? Signals.startWeak() : go(3)),   // wie HomePage.kt: unsichere gleich üben
       tile(4, '#4fd0a6', '#1e9e78', 'Spurplan', 'Tasten und Melder', () => go(4)));
     col.append(tiles);
 
@@ -321,9 +312,10 @@ const Home = {
 
     const mine = h(`<div class="glass" style="margin-top:10px"></div>`);
     /* Anlagen: fester Platz auf der Startseite (14.12.2026) – standen nur ganz unten in den Einstellungen */
-    mine.append(press(h(`<div class="lrow"><div class="lead">${ico(ICON.BOOK)}</div><div class="tx"><b>Anlagen</b><span>Richtlinien lesen und durchsuchen</span></div>${ico(ICON.CHEV, 'i chev')}</div>`), () => AnlWeb.open()));
+    mine.append(press(h(`<div class="lrow"><div class="lead">${ico(ICON.BOOK)}</div><div class="tx"><b>Anlagen</b><span>Richtlinien lesen und durchsuchen</span></div>${ico(ICON.CHEV, 'i chev')}</div>`), () => { const lk = window.Lg && Lg.lockOf('wissen:anl'); if (lk) toast('Anlagen: ' + lk); else AnlWeb.open(); }));
     const nw = Recv.newCount();   // Merker heißt „nw“ (wie Android Recv) – mit !r.seen blieb „1 neu“ für immer stehen
     mine.append(press(h(`<div class="lrow"><div class="lead">${ico(ICON.BOX)}</div><div class="tx"><b>Meine Sachen</b><span>${Content.cards.length} Karten · Speicherstand</span></div>${nw > 0 ? `<span class="tag">${nw} neu</span>` : ''}${ico(ICON.CHEV, 'i chev')}</div>`), () => go(MINE)));
+    const lj = window.Lg && Lg.joinRow(); if (lj) mine.append(lj);   // ohne Lehrgang: mit Code beitreten
     col.append(mine);
     stagger(col);
   },
@@ -390,7 +382,7 @@ function render(i, top = true) {
   const neuOrt = Ort.von(i), zurY = top ? Ort.stelle(alt, neuOrt) : 0; Ort.jetzt = neuOrt;
   const keep = el.scrollTop, col = el.firstChild, weich = Weich.vor(el, col); col.innerHTML = '';
   Help.ctx = null; if (window.Nudge) Nudge.open = false;   // die Seite setzt beides selbst, wenn eine Frage offen ist
-  App.pages[i].build(col);
+  if (!(window.Lg && Lg.gate(i, col))) App.pages[i].build(col);   // vom Lehrgang noch nicht freigegeben → Schloss statt Inhalt
   wissenSeg(i, col);
   if (window.Sym) Sym.walk(col);   // Symbole sofort, sonst hielt Weich jeden Block mit ‹ › ✓ für neu und blendete ihn über
   if (!top) col.querySelectorAll('.in').forEach(c => { c.classList.remove('in'); });
@@ -541,11 +533,11 @@ const Tabs = {
 
 /* ---------- Start ---------- */
 (async function boot() {
-  const data = Promise.all([fetch('data/karten.json').then(r => r.json()), fetch('data/termine.json').then(r => r.json())]);
+  const data = Promise.all([fetch('data/karten.json').then(r => r.json())]);
   /* Erst starten, wenn ALLE Skripte geladen sind: kommen die Daten schneller (Offline-Speicher), fehlten sonst
      themes.js/start.js … – die App blieb leer (Fehler „AppLock/Themes is not defined“, 10.12. auf Android) */
   if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
-  const [cards, rows] = await data;
+  const [cards] = await data;
   /* erst nach dem Laden: dann sind alle Skripte da (themes.js, sheet.js …) */
   Themes.update(); /* Automatisch hell/dunkel: nicht mitten im Tippen umbauen (Tastatur ginge zu) – dann bis nach dem Tippen warten */
 let themeWarte = false;
@@ -554,8 +546,9 @@ const themeUm = () => { const a = document.activeElement;
   render(App.cur, false); WebSheet.restyle(); };
 setInterval(() => { if (Themes.mode === 'auto' && Themes.update()) themeUm(); }, 60000);
   Content.load(cards);
-  Data.rows = rows;
-  const saved = Store.get('cal', null); Data.cal = saved || Data.seed(rows); if (!saved) Store.set('cal', Data.cal);
+  // Der Kalender startet leer (Termine kommen vom Lehrgang oder werden selbst angelegt). Bestehende Einträge – auch die früher
+  // mitgelieferten – liegen schon gespeichert unter „cal“ und bleiben ganz normale eigene Einträge.
+  const saved = Store.get('cal', null); Data.cal = Array.isArray(saved) ? saved : []; if (!saved) Store.set('cal', Data.cal);
   Tabs.init(); HelpDock.init();
   const start = HASH.indexOf(location.hash.slice(1));
   go(start > 0 && App.pages[start] ? start : 0); Tabs.jump(App.cur);
@@ -569,7 +562,9 @@ setInterval(() => { if (Themes.mode === 'auto' && Themes.update()) themeUm(); },
   if (hc) history.replaceState(history.state, '', location.pathname + '#start');   // Puffer (go) behalten
   Splash.run(() => Legal.check(() => {
     if (gate || AppLock.el) return;
-    if (hc) { const id = hc[1] ? decodeURIComponent(hc[1]) : ''; ChatWeb.open(id ? `typeof openChatId==='function'&&openChatId(${JSON.stringify(id)})` : ''); return; }
+    if (hc) { const id = hc[1] ? decodeURIComponent(hc[1]) : '';
+      if (id === 'lehrgang' || id === 'lehrerzimmer') { (id === 'lehrgang' ? LgWeb : LzWeb).open(); return; }   // Lehrgangs-Mitteilung (Teil 21)
+      ChatWeb.open(id ? `typeof openChatId==='function'&&openChatId(${JSON.stringify(id)})` : ''); return; }
     if (!Store.get('name', '')) setTimeout(() => Welcome.open(), 600);
     else setTimeout(() => { if (!Sheet.el) OpenHint.open(); }, 700);
   }));

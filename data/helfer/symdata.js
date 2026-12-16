@@ -33,7 +33,7 @@ const SYM=[
 {id:'stw-el-fern',g:'stw',p:1,n:'Elektrisches Stellwerk, fernsteuerbar',r:[700,731,1450,853]},
 {id:'w3-pr',g:'wei',p:1,n:'Weiche 3',z:'fernbedient, Grundstellung rechts, Zungenprüfer\n(Bezeichnung Pr kann entfallen, wenn alle Weichen damit ausgerüstet sind)',r:[700,990,1400,1214]},
 {id:'w5-pr',g:'wei',p:1,n:'Weiche 5',z:'ortsbediente Weiche, Grundstellung links, Zungenprüfer\n(Bezeichnung Pr kann entfallen, wenn alle Weichen damit ausgerüstet sind)',r:[700,1248,1400,1486]},
-{id:'w7',g:'wei',p:1,n:'Weiche 7',z:'ortsbediente Weiche, Folgeabhängigkeit mit Gs 10\n(Handverschluss an der Gleissperre, gekuppeltes Riegelschloss an der Weiche)',r:[700,1535,1400,1776]},
+{id:'w7',g:'wei',p:1,n:'Weiche 7',z:'ortsbediente Weiche, Folgeabhängigkeit mit Gs 10\n(Handverschluss an der Gleissperre, gekuppeltes Riegelschloss an der Weiche)',r:[745,1535,1400,1776]},
 {id:'w8',g:'wei',p:1,n:'Weiche 8',z:'Bogenweiche mit Mittelprüfer',r:[700,1860,1400,2009]},
 // ---- Seite 2
 {id:'w4',g:'wei',p:2,n:'Weiche 4',z:'einfache Weiche als Rückfallweiche',r:[760,41,1560,206]},

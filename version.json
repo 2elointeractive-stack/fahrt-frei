@@ -1,10 +1,12 @@
 {
-    "name":  "0.31.0",
-    "code":  45,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.31.0/Fahrt-frei_0.31.0.apk",
+    "name":  "0.32.0",
+    "code":  46,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.32.0/Fahrt-frei_0.32.0.apk",
     "notes":  [
-                  "Helfer versteht Fragen genauer: Unterschiede, Zusammenhänge, Reihenfolgen und Rückfragen",
-                  "Updates laden zuverlässig im Hintergrund weiter und bleiben bis zur Installation bereit",
-                  "Behoben: Neue Kontaktanfragen erscheinen sofort, auch unter Ungelesen"
+                  "Lehrgang mit Lehrerzimmer: Pinnwand, Aufgaben und Abgaben, Unterlagen, Klassenstand, Lehrerzimmer-Chat",
+                  "Wochenplan und Fragen an die Lehrkräfte",
+                  "Chat im Lehrgang ohne Kontaktanfrage",
+                  "Kalender auf allen Geräten",
+                  "Signal Ts 3; Lageplan-Symbole flüssig und scharf; Bilder für alle Tasten"
               ]
 }

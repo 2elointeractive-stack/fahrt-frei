@@ -4,8 +4,8 @@
    Den gedruckten Text liest PP-OCRv5 (PaddleOCR, Apache 2.0) mit onnxruntime-web (MIT) auf dem Gerät. Nichts verlässt das Gerät. */
 (function () {
   'use strict';
-  if (typeof OWNV === 'undefined' || !OWNV) return;
-  const inAndroid = typeof Android !== 'undefined' && !!Android.scanStart, inWeb = typeof Android !== 'undefined' && !!Android.scanSave;
+  if ((typeof OWNV === 'undefined' || !OWNV) && !window.OCR_NUR) return;   // OCR_NUR: nur Texterkennung (Lehrerzimmer, Stoffplan aus Foto)
+  const inAndroid = typeof Android !== 'undefined' && !!Android.scanStart, inWeb = typeof Android !== 'undefined' && (!!Android.scanSave || (!!window.OCR_NUR && !inAndroid));
   if (typeof Android !== 'undefined' && !inAndroid && !inWeb) return;   // App ohne Scanner-Anschluss
   const OCRBASE = inAndroid ? 'https://fahrtfrei.local/ocr/' : new URL(inWeb ? '../ocr/' : 'ocr/', location.href).href;   // Android: PdfPages.intercept liefert die Dateien aus der App
   const q = (s, r) => (r || document).querySelector(s), qa = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -126,6 +126,7 @@
     catch (e) { const b2 = await createImageBitmap(bl); if (!self.ort) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = OCRBASE + 'ort.wasm.min.js'; s.onload = ok; s.onerror = () => no(new Error('Texterkennung fehlt')); document.head.append(s); }); hier = hier || kern(); return hier.lesen(b2, OCRBASE); }
   }
   function aufraeumen() { if (wk) { wk.terminate(); wk = null; } offen.clear(); hier = null; }   // Speicher (~150 MB) frei
+  if (window.OCR_NUR) { window.OCR = { lesen, aufraeumen, load, findSheet, warp, clear }; return; }
 
   /* ================= PDF bauen (Bilder als JPEG, jede Seite A4-breit) ================= */
   async function pdf(seiten) {

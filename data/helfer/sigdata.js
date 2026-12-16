@@ -64,6 +64,7 @@ const SIGS=[
  {k:'zg2',n:'Zg 2',g:'Signale am Zug',sec:'Signal Zg 2',mod:'301.1101',v:[{l:'Rote Lichter',d:'zg2'},{l:'Schilder',d:'zg2_alt'}]},
  {k:'fz2',n:'Fz 2',g:'Signale am Zug',sec:'Signal Fz 2',mod:'301.1201',v:[{l:'Fahne',d:'fz2_tag',nt:'fz2_nacht',ntown:true}]},
 
+ {k:'ts3',n:'Ts 3',g:'Weitere Signale',sec:'Signal Ts 3',mod:'301.0401',v:[{l:'Scheibe',d:'ts3_form'}]},
  {k:'zp1',n:'Zp 1',g:'Weitere Signale',sec:'Signal Zp 1',mod:'301.0901',v:[{l:'Hörsignal',d:'zp1_ton',ton:true}]},
  {k:'el6',n:'El 6',g:'Weitere Signale',sec:'Signal El 6',mod:'301.1001',v:[{l:'Formsignal',d:'el6_form'}]},
 

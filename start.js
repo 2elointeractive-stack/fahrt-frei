@@ -359,6 +359,8 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location
   /* Mitteilung angetippt (sw.js notificationclick) → diesen Chat öffnen */
   navigator.serviceWorker.addEventListener('message', (e) => {
     const id = e.data && e.data.openChat; if (id == null) return;
+    // Lehrgangs-Mitteilung (Teil 21, Art „note“): Lehrgang bzw. Lehrerzimmer statt Chat
+    if (id === 'lehrgang' || id === 'lehrerzimmer') { if (window.LgWeb) (id === 'lehrgang' ? LgWeb : LzWeb).open('typeof reload===\'function\'&&reload(false)'); return; }
     ChatWeb.open(`typeof openChatId==='function'&&openChatId(${JSON.stringify(String(id))})`);
   });
 }

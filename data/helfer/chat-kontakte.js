@@ -13,8 +13,11 @@ function ago(iso){const s=(Date.now()-Date.parse(iso))/1000;if(s<90)return 'gera
 const K={
   async load(){if(!LV||typeof S==='undefined'||!S)return;
     try{const [mc,rows,sent]=await Promise.all([rpc('my_contact'),rpc('my_contacts'),rpc('sent_names')]);
-      if(mc){me.code=fmt(mc.code);me.findMail=mc.find_by_mail!==false}
-      Object.values(U).forEach(p=>{if(p){delete p.rel;delete p.via;delete p.when}});
+      if(mc){me.code=fmt(mc.code);me.findMail=mc.find_by_mail!==false;me.courseDm='course_dm' in mc?mc.course_dm!==false:undefined}
+      // Lehrgang (Server Teil 21): wen ich über einen gemeinsamen Lehrgang ohne Anfrage erreiche – ohne Teil 21 einfach niemand
+      const mates=await rpc('my_course_mates').catch(()=>null);
+      Object.values(U).forEach(p=>{if(p){delete p.rel;delete p.via;delete p.when;delete p.lg}});
+      (mates||[]).forEach(r=>{const p=U[ux(r.user_id)];if(p)p.lg=r.course_name||'Lehrgang'});
       (sent||[]).forEach(p=>{const i=ux(p.id);if(!U[i])U[i]={fn:p.first_name||'?',ln:p.last_name||'',c:hashC(p.id)%10,st:'off',on:false,pend:true,ghost:true,img:p.avatar_path?avUrl(p.avatar_path):undefined}});
       K.fremd=false;(rows||[]).forEach(r=>{const i=ux(r.other),p=U[i];if(!p){K.fremd=true;return}
         p.rel=r.status==='accepted'?'contact':(r.dir==='in'?'in':'out');p.via=VIA[r.via]||'Code';p.when=ago(r.created_at)});
@@ -93,7 +96,7 @@ if(!LV){
 
 const ids=()=>Object.keys(U).map(Number).filter(u=>u!==0&&U[u]);
 const inGroupWith=u=>C.some(c=>c.grp&&(c.mem||[]).includes(0)&&(c.mem||[]).includes(u));
-window.canSee=u=>{const p=U[u];if(!p||p.blocked||p.ghost)return false;return p.rel==='contact'||inGroupWith(u)||C.some(c=>!c.grp&&c.with===u)};
+window.canSee=u=>{const p=U[u];if(!p||p.blocked||p.ghost)return false;return p.rel==='contact'||!!p.lg||inGroupWith(u)||C.some(c=>!c.grp&&c.with===u)};
 const incoming=()=>ids().filter(u=>U[u].rel==='in'&&!U[u].blocked);
 const outgoing=()=>ids().filter(u=>U[u].rel==='out');
 
@@ -102,14 +105,17 @@ pickPerson=function(){
   const ok=u=>!U[u].pend&&!U[u].ban&&!U[u].blocked;
   const KK=ids().filter(u=>ok(u)&&U[u].rel==='contact').sort((a,b)=>name(a).localeCompare(name(b),'de'));
   const G=ids().filter(u=>ok(u)&&U[u].rel!=='contact'&&inGroupWith(u)).sort((a,b)=>name(a).localeCompare(name(b),'de'));
+  // Lehrgang: Mitglieder gemeinsamer Lehrgänge (ohne Anfrage), sofern nicht schon Kontakt oder in einer Gruppe
+  const LG=ids().filter(u=>ok(u)&&U[u].lg&&U[u].rel!=='contact'&&!inGroupWith(u)).sort((a,b)=>name(a).localeCompare(name(b),'de'));
   // Das Adressbuch: alle Kontakte von A bis Z, darunter Leute aus gemeinsamen Gruppen. Ab 7 Leuten mit Suche
-  const O=outgoing().length,viele=KK.length+G.length>6;
+  const O=outgoing().length,viele=KK.length+G.length+LG.length>6;
   const pr=u=>`<button class="row" data-u="${u}" data-n="${esc(name(u).toLowerCase())}">${av(u,40)}<span class="tx"><b>${esc(name(u))}</b><span>${dotOf(u)[0]}</span></span></button>`;
   openSheet(`<div class="stitle">Neuer Chat</div>
     ${viele?`<label class="l3search glass nks"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="nkQ" placeholder="Name suchen" autocomplete="off"></label>`:''}
     <div id="nkL"><div class="group glass nkA">${row('kAdd',I.userp||I.user,'b','Kontakt hinzufügen',O?(O===1?'1 Anfrage wartet':O+' Anfragen warten')+' auf Antwort':'Per QR-Code, Code oder E-Mail')}${row('kGrp',I.grp,'u','Neue Gruppe','Klasse, Lerngruppe oder Kurs')}</div>
     ${KK.length?`<div class="section">${KK.length===1?'1 Kontakt':KK.length+' Kontakte'}</div><div class="group glass nkG">${KK.map(pr).join('')}</div>`:'<div class="l3empty"><b>Noch keine Kontakte</b>Mit Kontakten kannst du jederzeit schreiben, auch ohne gemeinsame Gruppe.</div>'}
-    ${G.length?`<div class="section">Aus deinen Gruppen</div><div class="group glass nkG">${G.map(pr).join('')}</div>`:''}</div>`,()=>{
+    ${G.length?`<div class="section">Aus deinen Gruppen</div><div class="group glass nkG">${G.map(pr).join('')}</div>`:''}
+    ${LG.length?`<div class="section">Aus deinem Lehrgang</div><div class="group glass nkG">${LG.map(pr).join('')}</div>`:''}</div>`,()=>{
     $('kAdd').onclick=()=>addSheet(0);$('kGrp').onclick=()=>{newSheet();$('nG').click()};
     if($('nkQ'))$('nkQ').oninput=()=>{const q=$('nkQ').value.trim().toLowerCase();document.querySelector('#nkL .nkA').hidden=!!q;
       document.querySelectorAll('#nkL .nkG').forEach(g=>{let n=0;g.querySelectorAll('[data-n]').forEach(b=>{const da=!q||b.dataset.n.includes(q);b.hidden=!da;n+=da});g.hidden=!n;g.previousElementSibling.hidden=!n})};

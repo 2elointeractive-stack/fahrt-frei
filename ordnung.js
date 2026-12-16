@@ -69,7 +69,7 @@ const SearchPage = {
   },
   results(q) {
     const f = fold(q.trim()); if (!f) return [];
-    const cards = Content.cards.filter(c => hitText(plain(c.q + ' ' + c.a), f)).map(c => ({
+    const cards = (window.Lg ? Lg.cards() : Content.cards).filter(c => hitText(plain(c.q + ' ' + c.a), f)).map(c => ({
       t: plain(c.q), s: this.snippet(plain(c.a).replace(/\n- /g, ' · ').replace(/^- /, '').replace(/\n/g, ' '), f, hitAt(fold(plain(c.q)), f) >= 0), deck: c.deck,
       open: () => { Cards.openCard(c); go(1); } }));
     const terms = Data.all().filter(e => hitText(`${Data.headOf(e)} ${e.title} ${e.loc} ${Data.subOf(e)}`, f)).map(e => ({
@@ -77,7 +77,9 @@ const SearchPage = {
       s: Data.fmtS(e.date) + (e.time ? ' · ' + Data.timeRange(e) : '') + (e.loc ? ' · ' + e.loc : ''), icon: 'CAL', open: () => Home.openInCal(e.date, e) }));
     /* Reihenfolge: Titel beginnt mit dem Suchwort > Titel enthält es > nur im Text. Gruppen mit dem besten Treffer zuerst. */
     const rank = (x) => { const i = hitAt(fold(x.t), f); return i === 0 ? 0 : i > 0 ? 1 : 2; };
-    return [['Karten', cards], ['Signale', Signals.search(f)], ['Tasten und Melder', Spurplan.search(f)], ['Arbeitsmittel', AmPage.search(f)], ['Termine', terms]]
+    /* Bereiche, die der Lehrgang noch nicht freigegeben hat, fehlen in der Suche */
+    const open = (area, l) => (window.Lg && Lg.lockOf(area)) ? [] : l();
+    return [['Karten', cards], ['Signale', open('wissen:sig', () => Signals.search(f))], ['Tasten und Melder', open('wissen:tm', () => Spurplan.search(f))], ['Arbeitsmittel', open('wissen:am', () => AmPage.search(f))], ['Termine', terms]]
       .filter(([, l]) => l.length).map(([g, l]) => [g, l.slice().sort((a, b) => rank(a) - rank(b))]).sort((a, b) => rank(a[1][0]) - rank(b[1][0]));
   },
   fill(anim) {

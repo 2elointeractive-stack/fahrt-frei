@@ -45,7 +45,10 @@ function mail(){if(!LV)return $('mail').value||'name@beispiel.de';
 PAGES=function(k){const b=gesperrt();switch(k){
   case 'privacy':return [
     {h:'Was andere sehen',items:[['wahl','online','Wer sieht, dass ich online bin','',WER[onlineWer()]],['sch','receipts','Lesebestätigungen','Andere sehen, dass du ihre Nachricht gelesen hast',me.receipts!==false],['sch','learn','Lernzeit in Gruppen','„Gelernt diese Woche“ bei den Mitgliedern',me.learn!==false]]},
-    {h:'Kontakt zu dir',items:[['sch','mail','Per E-Mail findbar','Wer deine Adresse kennt, kann dir eine Anfrage schicken',me.findMail!==false],['link','blocked','Blockiert',b.length?b.length+(b.length===1?' Person':' Personen'):'Niemand']]},
+    {h:'Kontakt zu dir',items:[['sch','mail','Per E-Mail findbar','Wer deine Adresse kennt, kann dir eine Anfrage schicken',me.findMail!==false],
+      // Lehrgang (Server Teil 21): nur zeigen, wenn der Server die Einstellung kennt (my_contact liefert course_dm); in der Vorschau immer
+      ...(me.courseDm!==undefined||!LV?[['sch','lehrgang','Lehrgang ohne Anfrage','Mitglieder deiner Lehrgänge dürfen dich ohne Kontaktanfrage anschreiben',me.courseDm!==false]]:[]),
+      ['link','blocked','Blockiert',b.length?b.length+(b.length===1?' Person':' Personen'):'Niemand']]},
     {foot:'„Alle“ sind deine Kontakte und die Leute aus deinen Gruppen. Wer dich nicht kennt, sieht dich nicht.'}];
   case 'ruhe':return [
     {items:[['sch','quiet','Ruhezeiten','Keine Mitteilungen aus dem Chat',EP.quiet],...(EP.quiet?[['zeit','quiet_from','Von',EP.quiet_from],['zeit','quiet_to','Bis',EP.quiet_to]]:[])]},
@@ -71,6 +74,7 @@ const _row=setRow;setRow=function(it){const [t,a,b,c,d]=it;
 const SCH={
   receipts:v=>{me.receipts=v;LV&&saveStatus()},learn:v=>{me.learn=v;LV&&saveStatus()},
   mail:v=>{me.findMail=v;K.findMail(v).catch(e=>{me.findMail=!v;drawSet('privacy');fehler(e)})},
+  lehrgang:v=>{me.courseDm=v;if(LV)rpc('set_course_dm',{on_:v}).then(()=>K.load()).catch(e=>{me.courseDm=!v;drawSet('privacy');fehler(e)})},
   quiet:v=>{EP.quiet=v;sichern();setTimeout(()=>drawSet('ruhe'),260)}};
 const _draw=drawSet;drawSet=function(p){_draw(p);const B=$('sbody');
   B.querySelectorAll('[data-sch]').forEach(b=>b.onclick=()=>{const t=b.querySelector('.tog'),on=!t.classList.contains('on');t.classList.toggle('on',on);b.setAttribute('aria-checked',on);SCH[b.dataset.sch](on)});
@@ -122,9 +126,10 @@ async function chatExport(c){closeSheet();toast('Chat wird zusammengestellt …'
 async function meineDaten(){toast('Daten werden zusammengestellt …');
   try{const j=new Date(),D={App:'Fahrt frei','Erstellt am':j.toISOString(),'E-Mail':mail()};
     const pers=ids=>ids.map(u=>name(u)),alleU=Object.keys(U).map(Number).filter(u=>u!==0&&U[u]);
-    if(LV){const [p,n,pr,sich,f]=await Promise.all([api('profiles?select=*&id=eq.'+S.uid),alle('messages?select=id,chat_id,kind,body,file_name,created_at,edited_at&sender=eq.'+S.uid),
+    if(LV){const [p,n,pr,sich,f]=await Promise.all([api('profiles?select=id,first_name,last_name,avatar_path,status,status_msg,status_until,show_online,read_receipts,show_learn,approved,role,created_at&id=eq.'+S.uid),alle('messages?select=id,chat_id,kind,body,file_name,created_at,edited_at&sender=eq.'+S.uid),
         api('user_prefs?select=*&user_id=eq.'+S.uid).catch(()=>[]),api('user_backup?select=*&user_id=eq.'+S.uid).catch(()=>[]),rpc('my_files').catch(()=>[])]);
-      D.Profil=p&&p[0]||{};D['Einstellungen im Chat']=pr&&pr[0]||{};
+      D.Profil=p&&p[0]||{};try{const lm=await rpc('user_learn_min',{u:S.uid});if(lm!=null)D.Profil.Lernminuten_Woche=lm}catch(e){}
+      D['Einstellungen im Chat']=pr&&pr[0]||{};
       const cn=id=>{const c=C.find(x=>x.id===id);return c?cName(c):'Chat '+id};
       D['Deine Nachrichten']=n.filter(m=>m.kind!=='sys').map(m=>({Chat:cn(m.chat_id),Zeit:m.created_at,Art:m.kind,Text:m.body||'',...(m.file_name?{Datei:m.file_name}:{}),...(m.edited_at?{Bearbeitet:m.edited_at}:{})}));
       D['Deine Dateien auf dem Server']=(f||[]).map(x=>x.name);D['Sicherung im Konto']=sich&&sich[0]||{}}

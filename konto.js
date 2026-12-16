@@ -1,6 +1,7 @@
 /* Fahrt frei – Sicherung im Konto (Wunsch 12.12.2026, Vorschau prototype/konto-sicherung.html) · 2Elo Interactive
-   Gleiches Verfahren wie Konto.kt in der Android-App: Karten, Lernstand, eigene Termine und Einstellungen liegen zusätzlich
+   Gleiches Verfahren wie Konto.kt in der Android-App: Karten, Lernstand und Einstellungen liegen zusätzlich
    im eigenen Konto (Supabase, Tabelle user_backup). Inhalt = derselbe Speicherstand wie die Datei (Backup.make).
+   Der Kalender liegt einzeln im Konto (my_events, Privat in geraete.js); sobald das hier läuft, bleibt er in der Sicherung draußen.
    Grund: Wer die Web-App vom Home-Bildschirm löscht, verliert sonst alles, was im Browser gespeichert war.
    - Gesichert wird beim Verlassen der App und jede Minute, wenn sich etwas geändert hat; „Jetzt sichern“ in den Einstellungen.
    - Beim Öffnen: neuerer Stand im Konto → leeres Gerät: „Deine Sicherung ist da“ · hier nichts geändert: still übernehmen ·
@@ -19,11 +20,14 @@ const Konto = {
   /* ---------- Stand vergleichen ---------- */
   hash(s) { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return String(x); },
   v(bk, k) { const o = bk && bk.data && bk.data[k]; return o ? String(o.v) : ''; },
-  mean(bk) { return this.hash(this.v(bk, 'cards') + '|' + this.v(bk, 'cal')); },   // nur was zählt: Karten + Kalender
+  mean(bk) { return this.hash(this.v(bk, 'cards')); },   // nur was zählt: Karten (der Kalender wird einzeln abgeglichen, Privat in geraete.js)
   full(bk) { return this.hash(JSON.stringify(bk.data || {})); },
   cards(bk) { try { return JSON.parse(this.v(bk, 'cards') || '[]').length; } catch (e) { return 0; } },
   empty(bk) { const l = this.v(bk, 'learnfirst'); return this.cards(bk) === 0 && (!l || l === '0'); },
-  local() { return JSON.parse(Backup.make()); },
+  /* Eigener Stand für die Sicherung im Konto. Läuft der Kalender-Abgleich (Privat.active), bleibt der Kalender draußen:
+     eine Quelle (my_events), und Zurückholen überschreibt nie neuere Termine. Die Datei „Speicherstand“ nimmt ihn weiter mit. */
+  calOwn() { return !!(window.Privat && Privat.active()); },
+  local() { const b = JSON.parse(Backup.make()); if (this.calOwn() && b.data) delete b.data.cal; return b; },
   ct(n) { return n === 1 ? '1 Karte' : `${n} Karten`; },
   when(iso) { const d = new Date(iso); if (isNaN(d)) return 'kürzlich'; const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}. um ${p(d.getHours())}:${p(d.getMinutes())}`; },
 
@@ -64,7 +68,7 @@ const Konto = {
       if (this.empty(bk) && hd.cards > 0) return;   // leeres Gerät überschreibt nie eine Sicherung mit Karten
       const row = (await this.api('user_backup?on_conflict=user_id', s, { method: 'POST', prefer: 'resolution=merge-duplicates,return=representation',
         body: JSON.stringify({ user_id: s.uid, data: bk, cards: this.cards(bk), device: /iP(hone|ad|od)/.test(navigator.userAgent) ? 'iPhone' : 'Browser' }) }))[0];
-      this.put({ sync: row.updated_at, full: f, mean: this.mean(bk), at: Date.now(), cards: this.cards(bk) });
+      this.put({ sync: row.updated_at, full: f, mean2: this.mean(bk), at: Date.now(), cards: this.cards(bk) });
       if (manual) msg = 'Gesichert – ' + this.ct(this.cards(bk));
     } catch (e) { msg = 'Keine Verbindung – später nochmal'; }
     finally { this.busy = false; if (manual && msg) toast(msg); }
@@ -87,13 +91,28 @@ const Konto = {
     } catch (e) { if (manual) toast('Keine Verbindung – später nochmal'); }
     finally { this.busy = false; if (next) next(); }
   },
+  /* Gemerkter Vergleichswert von früher (Karten + Kalender, „mean“) → neue Berechnung (nur Karten, „mean2“).
+     Nur wenn sich belegen lässt, dass die Karten seit dem letzten Abgleich gleich sind: Der alte Wert passt zu den Karten
+     von jetzt mit dem Kalender von jetzt (auch ohne die Kennungen, die der Kalender-Abgleich ergänzt). Sonst bleibt „mean2“
+     leer, und ein echter Unterschied wird weiter gefragt. Gleich wie Konto.kt. */
+  migrateMean(bk) {
+    const k = this.st(); if ('mean2' in k) return;
+    let ok = false;
+    if (k.mean) try {
+      const all = JSON.parse(Backup.make()), cards = this.v(all, 'cards'), cal = this.v(all, 'cal');
+      let bare = cal; try { bare = JSON.stringify(JSON.parse(cal).map(e => { const c = Object.assign({}, e); delete c.pid; delete c.pu; return c; })); } catch (e) {}
+      ok = [cal, bare].some(c => this.hash(cards + '|' + c) === k.mean);
+    } catch (e) {}
+    const n = this.st(); delete n.mean; n.mean2 = ok ? this.mean(bk) : ''; localStorage.setItem('ffk', JSON.stringify(n));
+  },
   decide(row, manual) {
     const srv = row.data, u = row.updated_at; let bk; try { bk = this.local(); } catch (e) { return; }
+    this.migrateMean(bk);
     const k = this.st();
     if (manual) return this.ask(row, bk, !this.empty(bk));
     if (this.empty(bk)) { if (this.cards(srv) > 0 || !this.empty(srv)) return this.ask(row, bk, false); this.put({ sync: u }); return this.push(); }
-    if (this.mean(srv) === this.mean(bk)) { this.put({ sync: u, mean: this.mean(bk) }); return this.push(); }
-    if (k.sync && this.mean(bk) === k.mean) return this.take(row, true);
+    if (this.mean(srv) === this.mean(bk)) { this.put({ sync: u, mean2: this.mean(bk) }); return this.push(); }
+    if (k.sync && this.mean(bk) === k.mean2) return this.take(row, true);
     this.ask(row, bk, true);
   },
 
@@ -103,10 +122,11 @@ const Konto = {
     if ((Sheet.el && Sheet.el.isConnected) || document.querySelector('.legal')) { setTimeout(() => this.ask(row, bk, conflict), 800); return; }
     const srv = row.data, dev = esc(row.device || 'Gerät'), n = this.cards(srv);
     let nCal = 0; try { nCal = JSON.parse(this.v(srv, 'cal') || '[]').length; } catch (e) {}
+    const calTx = srv && srv.data && srv.data.cal ? `, ${nCal} Kalender-Einträge` : '';
     Sheet.open((col) => {
       if (!conflict) {
         col.append(h(`<h2 class="shh">Deine Sicherung ist da</h2>`),
-          h(`<p class="shtext">In deinem Konto liegt ein Stand vom ${this.when(row.updated_at)} (${dev}): ${this.ct(n)}, ${nCal} Kalender-Einträge, dazu Lernstand und Einstellungen.</p>`),
+          h(`<p class="shtext">In deinem Konto liegt ein Stand vom ${this.when(row.updated_at)} (${dev}): ${this.ct(n)}${calTx}, dazu Lernstand und Einstellungen.</p>`),
           btn('Alles zurückholen', '', () => { Sheet.close(); this.take(row, false); }),
           btn('Neu anfangen', 'ghost mt10', () => { this.put({ sync: row.updated_at }); Sheet.close(); toast('Deine Sicherung wird ersetzt, sobald du hier etwas lernst'); }));
       } else {
@@ -121,8 +141,15 @@ const Konto = {
   },
   /* Stand aus dem Konto übernehmen: wie „Speicherstand hochladen“, danach neu laden */
   take(row, quiet) {
-    try { Backup.restore(JSON.stringify(row.data)); } catch (e) { toast('Zurückholen hat nicht geklappt'); return; }
-    this.put({ sync: row.updated_at, full: '', mean: this.mean(row.data), at: Date.now(), cards: this.cards(row.data) });
+    // Kalender bleibt, wenn er schon einzeln abgeglichen wird oder die Sicherung keinen hat (my_events = die eine Quelle).
+    // Eine ältere Sicherung mit Kalender auf einem Gerät ohne Abgleich: übernehmen; Privat verknüpft die Einträge danach
+    // über Titel + Datum + Uhrzeit mit dem Konto, ohne Doppelte.
+    try {
+      const d = JSON.parse(JSON.stringify(row.data));
+      if (d.data && (this.calOwn() || !d.data.cal)) { Store.set('cal', Data.cal); d.data.cal = { t: 's', v: JSON.stringify(Data.cal) }; }
+      Backup.restore(JSON.stringify(d));
+    } catch (e) { toast('Zurückholen hat nicht geklappt'); return; }
+    this.put({ sync: row.updated_at, full: '', mean2: this.mean(row.data), at: Date.now(), cards: this.cards(row.data) });
     sessionStorage.setItem('ff.toast', quiet ? 'Neuer Stand aus deinem Konto übernommen' : 'Alles zurückgeholt – ' + this.ct(this.cards(row.data)));
     location.reload();
   },

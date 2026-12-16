@@ -162,7 +162,7 @@ const Pool = {
   },
 
   /* Aus jeder Karte wird eine Frage; passt nichts, dann aus dem Kopf antworten und selbst bewerten */
-  fromCard(c, all = Content.cards) {
+  fromCard(c, all = window.Lg ? Lg.cards() : Content.cards) {   // falsche Antworten nur aus freigegebenen Karten
     const a = this.clean(c), q = plain(c.q).trim(), K = Content.KIND[c.kind]; if (!a || !q) return null;
     const tick = () => this.yesno(c) || this.signal(c, all) || this.pairs(c) || this.series(c, all) || this.define(c, all);
     let r;
@@ -373,16 +373,20 @@ const Exam = {
   label(k) { return (this.SRC.find(s => s[0] === k) || [k, k])[1]; },
   /* Fragen je Bereich: Karteikarten eines Moduls/Stapels oder Lerninhalte der App */
   qs(k, n) {
+    if (this.lk(k)) return [];
     if (k === 'sig') return Signals.questions(n);
     if (k === 'tm') return shuffle(Spurplan.questions(n * 2)).slice(0, n);
     if (k === 'am') return shuffle(AmData.allQuestions());
-    return Pool.take(Content.cards.filter(c => c.deck === k), n);
+    return Pool.take(this.C().filter(c => c.deck === k), n);
   },
+  /* Vom Lehrgang noch nicht freigegeben (Modul oder Bereich der App): Grund, sonst null (lehrgang.js) */
+  lk(k) { return window.Lg ? Lg.lockOf({ sig: 'wissen:sig', tm: 'wissen:tm', am: 'wissen:am' }[k] || Lg.deckArea(k)) : null; },
+  C: () => window.Lg ? Lg.cards() : Content.cards,
   picks() {
-    const nx = Data.nextLek(), done = [...new Set(Data.leks().filter(e => Data.lekDone(e)).map(e => Pool.deckOf(e.n)))].filter(d => Content.cards.some(c => c.deck === d));
-    const nw = Content.cards.filter(c => c.weak).length + Content.sigWeak.length;
+    const C = this.C(), nx = Data.nextLek(), done = [...new Set(Data.leks().filter(e => Data.lekDone(e)).map(e => Pool.deckOf(e.n)))].filter(d => C.some(c => c.deck === d));
+    const nw = C.filter(c => c.weak).length + (this.lk('sig') ? 0 : Content.sigWeak.length);
     return [
-      nx && { id: 'next', t: `Für LEK ${nx.n}`, s: `${Pool.deckOf(nx.n)} · ${Data.fmt(nx.date)} · ${Data.inDays(Data.daysTo(nx.date))}` + (Content.cards.some(c => c.deck === Pool.deckOf(nx.n)) ? '' : ' · noch keine Karten'), keys: [Pool.deckOf(nx.n)] },
+      nx && { id: 'next', t: `Für LEK ${nx.n}`, s: `${Pool.deckOf(nx.n)} · ${Data.fmt(nx.date)} · ${Data.inDays(Data.daysTo(nx.date))}` + (this.lk(Pool.deckOf(nx.n)) ? ' · noch nicht freigegeben' : C.some(c => c.deck === Pool.deckOf(nx.n)) ? '' : ' · noch keine Karten'), keys: [Pool.deckOf(nx.n)] },
       done.length && { id: 'sofar', t: 'Alles bisher', s: done.join(', '), keys: done },
       { id: 'weak', t: 'Nur Unsichere', s: nw ? `${nw} Karten und Signale, die noch nicht sitzen` : 'Gerade sitzt alles', keys: [] },
     ].filter(Boolean);
@@ -421,23 +425,26 @@ const Exam = {
         this.saveSel(); this.fill(); })); });
     // LEK-Modul gewählt, aber noch ohne Karten: gleich sagen, woran es liegt
     const nx = Data.nextLek(), nd = nx && Pool.deckOf(nx.n);
-    if (nd && this.sel.has(nd) && !Content.cards.some(c => c.deck === nd)) {
+    if (nd && this.sel.has(nd) && !this.lk(nd) && !Content.cards.some(c => c.deck === nd)) {
       const e = panel(20, 'ubnone'); e.append(h(`<div class="rex">Zu ${esc(nd)} hast du noch keine Karten. Sobald du welche anlegst, entstehen daraus die Fragen.</div>`), btn('Zu den Karten', 'ghost mt14', () => go(1))); this.pb.append(e); }
     const decks = Content.decks();
     this.mf.innerHTML = '';
-    if (decks.length) decks.forEach(d => this.mf.append(chip(d, this.sel.has(d), () => this.toggle(d))));
+    if (decks.length) decks.forEach(d => this.mf.append(this.lkChip(d, d) || chip(d, this.sel.has(d), () => this.toggle(d))));
     else this.mf.append(h(`<p class="ubsub" style="margin:0">Noch keine Karteikarten – leg unter „Karten“ welche an oder lass sie dir im Chat schicken.</p>`));
     this.af.innerHTML = '';
-    this.SRC.forEach(([k, t]) => this.af.append(chip(t, this.sel.has(k), () => this.toggle(k))));
+    this.SRC.forEach(([k, t]) => this.af.append(this.lkChip(k, t) || chip(t, this.sel.has(k), () => this.toggle(k))));
     const n = this.sel.size;
     this.go.textContent = this.pick === 'weak' ? 'Los geht’s · Unsichere' : n === 1 ? `Los geht’s · ${this.label([...this.sel][0])}` : n > 1 ? `Los geht’s · ${n} Bereiche gemischt` : 'Los geht’s';
   },
   toggle(k) { if (this.sel.has(k)) this.sel.delete(k); else this.sel.add(k); this.pick = null; this.saveSel(); this.fill(); },
+  /* Gesperrter Stapel/Bereich: blasser Chip mit Schloss, Antippen sagt warum (wie die Stapel-Chips unter „Karten“) */
+  lkChip(k, t) { const why = this.lk(k); if (!why) return null;
+    const c = chip(t, false, () => toast(`${t}: ${why}`)); c.classList.add('lglk'); c.insertAdjacentHTML('beforeend', ` <svg viewBox="0 0 24 24" class="lgi"><path d="${Lg.ICO.LOCK}"/></svg>`); return c; },
 
   start() {
     const n = [10, 20, 30][this.count], weak = this.pick === 'weak';
     let set;
-    if (weak) set = shuffle(Pool.take(Content.cards.filter(c => c.weak), n).concat(Signals.questions(Math.min(n, Content.sigWeak.length * 2), true))).slice(0, n);
+    if (weak) set = shuffle(Pool.take(this.C().filter(c => c.weak), n).concat(this.lk('sig') ? [] : Signals.questions(Math.min(n, Content.sigWeak.length * 2), true))).slice(0, n);
     else {
       if (!this.sel.size) return toast('Wähle mindestens einen Stapel oder einen Bereich');
       // gleichmäßig aus allen gewählten Bereichen nehmen, dann mischen
@@ -447,6 +454,7 @@ const Exam = {
     }
     if (!set.length) {
       if (weak) return toast('Gerade ist nichts unsicher – stark!');
+      if ([...this.sel].every(k => this.lk(k))) return toast('Das Gewählte ist für deinen Lehrgang noch nicht freigegeben.');
       if ([...this.sel].includes('am') && !AmData.list.length) return toast('Die Arbeitsmittel laden noch – gleich nochmal versuchen');
       return toast('Dazu gibt es noch keine Fragen. Leg Karten unter „Karten“ mit + an.');
     }

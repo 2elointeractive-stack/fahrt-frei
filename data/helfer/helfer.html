@@ -41,6 +41,7 @@ html.app .sheet .open{display:none}
 .srcbtn.on .ar{transform:rotate(90deg)}
 .srcbtn.fb{color:var(--book);background:rgba(var(--book-rgb),.1);box-shadow:inset 0 0 0 1px rgba(var(--book-rgb),.22)}
 .srcbox{overflow:hidden;animation:srcIn .55s var(--ease-in)}
+.lgnote{margin:12px 0 0;padding:10px 12px;border-radius:13px;font-size:13.5px;line-height:1.4;color:var(--muted);box-shadow:inset 0 0 0 1px rgba(127,127,127,.25)}
 @keyframes srcIn{from{opacity:0;transform:translateY(-6px)}}
 .srcbox .sh{font-size:12px;font-weight:700;color:var(--text);margin:12px 0 2px}
 .m .ex{margin:4px 0 8px;padding-left:18px}.m .ex li{margin:3px 0}
@@ -436,7 +437,7 @@ function markT(html,T){if(!T.length)return html;/* markiert Wortanfänge der Suc
    3. der Kernsatz des passenden Richtlinien-Absatzes – vereinfacht und als Liste. Fachbuch nur, wenn die Richtlinien nichts haben. */
 const KART=(typeof KARTEN!=='undefined'?KARTEN:[]).filter(k=>k.q&&k.a&&!/^Hier steht später/.test(k.a)).map(k=>({...k,nq:nz(k.q),T:[...new Set(toks(k.q.replace(/\b(was|wie|wer|wo|wann|welche[rsnm]?|wozu|wofür|wofur|sind|ist|gibt|es|kennen|sie|man|versteht|unter|einem?r?|bedeutet)\b/gi,' ')))]}));
 function kartFind(q,minCov=.75){const T=qToks(q.replace(/\b(was|wie|wer|wo|wann|welche[rsnm]?|wozu|erklär\w*|erklar\w*|mir|bitte|kurz|genau|nochmal|sind|ist|versteht man unter|bedeutet|heißt|heisst)\b/gi,' '));if(!T.length)return null;
-  let best=null;for(const k of KART){if(!k.T.length)continue;let h=0;T.forEach(t=>{if(k.T.some(x=>x===t||(t.length>=5&&(x.startsWith(t)||t.startsWith(x)))))h++;});
+  let best=null;for(const k of KART){if(!k.T.length||lockOf(deckArea(k.d)))continue;let h=0;   /* Module, die der Lehrgang noch nicht freigegeben hat, bleiben zu */T.forEach(t=>{if(k.T.some(x=>x===t||(t.length>=5&&(x.startsWith(t)||t.startsWith(x)))))h++;});
     const covQ=h/T.length,covK=h/k.T.length;if(covQ<minCov||covK<.5)continue;const s=covQ*2+covK-(k.a.length>700?.3:0);if(!best||s>best.s)best={k,s};}
   return best?best.k:null;}
 /* Karten-Antwort lesbar machen: [[rot markiert]] = fett, Zeilen = Liste */
@@ -456,9 +457,20 @@ function simplify(d,T,maxS=2){const x=d.text;
   const S=sentences(intro.replace(/^\(\d+\)\s*/,'')).slice(0,maxS).map(plain);
   return`<p>${linkify(markT(esc(S.join(' ')),T),[nz(d.title).trim()])}</p>`;}
 /* Knopf unter der Erklärung: öffnet die Auszüge (Wortlaut + Fundstelle) */
-function srcBtn(parts,label,fb){parts=parts.filter(Boolean);if(!parts.length)return'';
+function srcBtn(parts,label,fb){parts=parts.filter(Boolean);let note='';
+  /* Lehrgang: Anlagen noch nicht freigegeben → statt der Auszüge ein sachlicher Satz; Auszüge aus eigenen Unterlagen bleiben */
+  const lk=parts.length?anlLock():'';if(lk){const own=parts.filter(p=>/data-pg="own/.test(p));
+    if(own.length<parts.length){note=`<p class="lgnote">${esc(lk)}</p>`;parts=own;label=own.length>1?own.length+' Auszüge aus deinen Unterlagen':'Auszug aus deinen Unterlagen';fb=false;}}
+  if(!parts.length)return note;
   const l=label||(parts.length>1?parts.length+' Auszüge aus den Richtlinien':'Auszug aus der Richtlinie');
-  return`<button class="srcbtn${fb?' fb':''}" data-src data-l="${esc(l)}">📖 <span>${esc(l)} zeigen</span><i class="ar">›</i></button><div class="srcbox" hidden>${parts.join('')}</div>`;}
+  return note+`<button class="srcbtn${fb?' fb':''}" data-src data-l="${esc(l)}">📖 <span>${esc(l)} zeigen</span><i class="ar">›</i></button><div class="srcbox" hidden>${parts.join('')}</div>`;}
+/* Lehrgang (App): Satz, wenn ein Bereich für den Lehrgang noch nicht freigegeben ist, sonst leer */
+function lockOf(a){if(!a)return'';try{return typeof Android!=='undefined'&&Android.lock?String(Android.lock(a)||''):'';}catch(e){return'';}}
+function anlLock(){return lockOf('wissen:anl');}
+/* Bereich eines Karten-Moduls („Modul 1 & 2“ → karten:m1u2) und einer Fundstelle (Ril 301 = Signale, 482/Tasten = Spurplan, sonst Anlagen) */
+function deckArea(d){const n=String(d||'').match(/\d+/g);return n?'karten:m'+n.join('u'):'';}
+function srcArea(s){s=String(s||'');return/^(Ril )?301/.test(s)?'wissen:sig':/482|Tasten|Stelltisch/.test(s)?'wissen:tm':'wissen:anl';}
+const anlZu=d=>!/^own/.test(d||'')&&anlLock();
 function exPart(d,T,head){return(head?`<div class="sh">${esc(d.head)}</div>`:'')+`<div class="wl${d.text.length>420?' clip':''}">${markT(esc(d.text),T||[])}</div>${d.text.length>420?'<button class="wlmore">Ganzen Wortlaut zeigen</button>':''}<div>${fsChip(d.ref,T)}</div>`;}
 function isRil(ref){return ref&&/^(Ril|482|408|301)/.test(ref.r||'')&&ref.d!=='tasten'&&ref.d!=='fachbuch';}
 /* Fachbuch (Sp Dr 60) – nur als Hintergrund, wenn die Richtlinien nichts haben */
@@ -557,7 +569,7 @@ let msgH=0;new ResizeObserver(()=>{const h=msgs.clientHeight,d=msgH-h;msgH=h;if(
 function addMe(t){const e=document.createElement('div');e.className='m me';e.textContent=t;msgs.appendChild(e);scrollEnd();}
 function fsChip(ref,T){if(!ref)return'';const lbl=(ref.r||'')+(ref.s&&ref.s!=='Begriff'?' · '+ref.s:'')+(ref.p?' · S. '+ref.p:'');
   return `<button class="fs${ref.d==='tasten'?' book':''}" data-pg="${esc(ref.d)}|${ref.p}|${esc(ref.r)}|${esc((T||[]).join(' '))}">📄 ${esc(lbl)}</button>`;}
-function wlBox(x,ref,T,clip){const long=x.length>420&&clip!==false;return `<div class="lbl">Wortlaut</div><div class="wl${long?' clip':''}">${markT(esc(x),T||[])}</div>${long?'<button class="wlmore">Ganzen Wortlaut zeigen</button>':''}<div>${fsChip(ref,T)}</div>`;}
+function wlBox(x,ref,T,clip){if(ref&&anlZu(ref.d))return`<p class="lgnote">${esc(anlLock())}</p>`;const long=x.length>420&&clip!==false;return `<div class="lbl">Wortlaut</div><div class="wl${long?' clip':''}">${markT(esc(x),T||[])}</div>${long?'<button class="wlmore">Ganzen Wortlaut zeigen</button>':''}<div>${fsChip(ref,T)}</div>`;}
 /* Begriffe und Signale im Text antippbar machen */
 let LINKRE=null;const LINKMAP=new Map();
 function buildLinks(){const names=[];SIGS.forEach(s=>{names.push(s.n.replace(' ','\\s?'));LINKMAP.set(nz(s.n).trim().replace(/\s/g,''),'Was bedeutet '+s.n+'?');});
@@ -616,7 +628,8 @@ function nextSig(s){const g=SIGS.filter(x=>x.g===s.g&&x!==s);return g.length?g[0
 function related(name,not,n=3){const q=nz(name).trim();const res=[];for(const d of D){if(not.includes(d.type))continue;if(d.s.includes(' '+q.replace(/ /g,' ')+' ')||d.s.includes(' '+q+' '))res.push(d);}
   /* 408 und 482 zuerst, dann Arbeitsmittel und Tasten */const ord={abs:0,am:1,tas:2,beg:3,r301:4};res.sort((a,b)=>(ord[a.type]-ord[b.type])||(a.text.length-b.text.length));
   const seen=new Set();return res.filter(d=>{const k=d.head;if(seen.has(k))return false;seen.add(k);return true;}).slice(0,n).map(d=>({d,T:[q]}));}
-function rowHtml(o){const d=o.d;return `<button class="rw" data-doc="${d.i}" data-t="${esc((o.T||[]).join(' '))}"><b>${esc(d.head.length>90?d.head.slice(0,88)+' …':d.head)}</b><span>${markT(esc(bestSnip(d,o.T||[],150)),o.T||[])}</span></button>`;}
+function rowHtml(o){const d=o.d,zu=anlZu(d.ref&&d.ref.d);/* Anlagen gesperrt (Lehrgang): nur die Überschrift, kein Wortlaut */
+  return `<button class="rw" data-doc="${d.i}" data-t="${esc((o.T||[]).join(' '))}"><b>${esc(d.head.length>90?d.head.slice(0,88)+' …':d.head)}</b>${zu?'':`<span>${markT(esc(bestSnip(d,o.T||[],150)),o.T||[])}</span>`}</button>`;}
 
 function srcLabel(docs){const n=docs.length,ril=docs.every(d=>isRil(d.ref));return ril?(n>1?n+' Auszüge aus den Richtlinien':'Auszug aus der Richtlinie'):(n>1?n+' Auszüge aus deinen Unterlagen':'Auszug aus deinen Unterlagen');}
 /* Antwort zu einer Stelle: Überschrift, Erklärung (Lernkartei oder vereinfacht), darunter der Knopf mit allen Auszügen */
@@ -749,19 +762,24 @@ async function fallback(q0){/* Füllwörter raus, die sonst falsche Treffer brin
   ctx.last=null;return chat(q0);}
 
 /* ================= Quiz ================= */
-function mkQuiz(topic){const pool=[];const am=topic&&topic.am;
-  if(!topic||topic.k==='am'||am)AM.filter(a=>!am||a===am).forEach(a=>(a.fragen||[]).forEach(f=>pool.push({q:f.q,opts:f.a,r:f.r,ref:f.f,src:a.n})));
-  if(!topic||topic.k==='sig'){SIGS.forEach(s=>{const r=r301For(s);const m=!s.ms&&r&&sigMean(s);if(!m)return;
+/* Bereich je Quiz-Thema (Lehrgang): gesperrt = keine Fragen daraus */
+const QAREA={am:'wissen:am',sig:'wissen:sig',abk:'wissen:anl',beg:'wissen:anl'};
+function mkQuiz(topic){const pool=[];const am=topic&&topic.am;const zu=k=>lockOf(QAREA[k]);
+  if((!topic||topic.k==='am'||am)&&!zu('am'))AM.filter(a=>!am||a===am).forEach(a=>(a.fragen||[]).forEach(f=>pool.push({q:f.q,opts:f.a,r:f.r,ref:f.f,src:a.n})));
+  if((!topic||topic.k==='sig')&&!zu('sig')){SIGS.forEach(s=>{const r=r301For(s);const m=!s.ms&&r&&sigMean(s);if(!m)return;
     const wrong=shuffle(SIGS.filter(x=>x!==s&&!x.ms).map(sigMean).filter(x=>x&&x!==m)).filter((v,i,a)=>a.indexOf(v)===i).slice(0,3);
     pool.push({q:'Was bedeutet das Signal '+s.n+'?',img:`${SIGP}${sigVars(s)[0].d}.png`,opts:[m,...wrong],r:0,ref:{r:'Ril '+r.m,s:(s.sec||s.n).trim(),d:'r301',p:r.p},src:'Signale'});});}
-  if(!topic||topic.k==='abk'){const A=ABK.filter(a=>a.r==='Ril 408.0054'&&a.a.length>1);shuffle(A).slice(0,25).forEach(a=>{const wrong=shuffle(A.filter(x=>x.t!==a.t)).slice(0,3).map(x=>x.t);
+  if((!topic||topic.k==='abk')&&!zu('abk')){const A=ABK.filter(a=>a.r==='Ril 408.0054'&&a.a.length>1);shuffle(A).slice(0,25).forEach(a=>{const wrong=shuffle(A.filter(x=>x.t!==a.t)).slice(0,3).map(x=>x.t);
     pool.push({q:'Wofür steht die Abkürzung „'+a.a+'“?',opts:[a.t,...wrong],r:0,ref:{r:a.r,s:'Abkürzungen',d:a.d,p:a.p},src:'Abkürzungen'});});}
-  if(!topic||topic.k==='beg'){const B=BEGRIFFE.filter(b=>b.t.length<35&&!/[,(]/.test(b.t));shuffle(B).slice(0,25).forEach(b=>{let s=sentences(b.x)[0];const re=new RegExp(b.t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');s=s.replace(re,'…');if(s.length>230)s=s.slice(0,228)+' …';
+  if((!topic||topic.k==='beg')&&!zu('beg')){const B=BEGRIFFE.filter(b=>b.t.length<35&&!/[,(]/.test(b.t));shuffle(B).slice(0,25).forEach(b=>{let s=sentences(b.x)[0];const re=new RegExp(b.t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');s=s.replace(re,'…');if(s.length>230)s=s.slice(0,228)+' …';
     const wrong=shuffle(B.filter(x=>x.t!==b.t)).slice(0,3).map(x=>x.t);pool.push({q:'Welcher Begriff ist gemeint?\n„'+s+'“',opts:[b.t,...wrong],r:0,ref:{r:b.r,s:'Begriff',d:b.d,p:b.p},src:'Begriffe'});});}
   return shuffle(pool);}
 function quizTopic(q){const n=nz(q);if(/signal/.test(n))return{k:'sig'};if(/abkurz/.test(n))return{k:'abk'};if(/begriff/.test(n))return{k:'beg'};const a=findAm(q);if(a)return{k:'am',am:a};if(/arbeitsmittel/.test(n))return{k:'am'};
   if(ctx.last){if(ctx.last.kind==='sig')return{k:'sig'};if(ctx.last.kind==='am')return{k:'am',am:ctx.last.a};if(ctx.last.kind==='abk')return{k:'abk'};if(ctx.last.kind==='beg')return{k:'beg'};}return null;}
-function startQuiz(topic,intro){const pool=mkQuiz(topic);if(!pool.length)return botSay('<p>Dazu habe ich leider noch keine Fragen.</p>',{mood:'unsure'});
+function startQuiz(topic,intro){const pool=mkQuiz(topic);
+  if(!pool.length){const lk=topic?lockOf(QAREA[topic.am?'am':topic.k]):['am','sig','abk','beg'].map(k=>lockOf(QAREA[k])).find(Boolean);   /* gesperrt: Satz mit Datum statt Fragen */
+    if(lk)return botSay(`<p>${esc(lk)}</p>`,{short:true,chips:['Was kannst du?']});
+    return botSay('<p>Dazu habe ich leider noch keine Fragen.</p>',{mood:'unsure'});}
   ctx.quiz={pool,i:0,ok:0,topic};return askQuiz(intro);}
 function askQuiz(intro){const Q=ctx.quiz;const f=Q.pool[Q.i%Q.pool.length];const order=shuffle(f.opts.map((t,i)=>({t,ok:i===f.r})));Q.cur={f,order};
   const h=(intro?`<p>${intro}</p>`:'')+`<div class="lbl">Frage ${Q.i+1} · ${esc(f.src)}</div>`+`<p><b>${esc(f.q).replace(/\n/g,'<br>')}</b></p>`+(f.img?`<div class="sigimg"><figure><img src="${f.img}" alt=""></figure></div>`:'')+
@@ -1494,7 +1512,7 @@ $('#inp').addEventListener('blur',()=>{if(!busy)setAv('idle');});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-ask]');if(a){e.preventDefault();if(busy)return;ctx.want=a.dataset.karte||null;ask(a.dataset.ask);return;}
   const o=e.target.closest('.opt');if(o&&!o.disabled){answerQuiz(+o.dataset.qi,o);return;}
   const fq=e.target.closest('figure[data-q]');if(fq&&!busy){ask(fq.dataset.q);return;}
-  const f=e.target.closest('[data-pg]');if(f){const [d,p,r,t]=f.dataset.pg.split('|');openPage(d,+p,r,t);return;}
+  const f=e.target.closest('[data-pg]');if(f){const [d,p,r,t]=f.dataset.pg.split('|');const lk=anlZu(d);if(lk){botSay(`<p>${esc(lk)}</p>`);return;}openPage(d,+p,r,t);return;}
   const rw=e.target.closest('[data-doc]');if(rw&&!busy){const d=D[+rw.dataset.doc];const T=(rw.dataset.t||'').split(' ').filter(Boolean);addMe(d.head.length>60?d.head.slice(0,58)+' …':d.head);sugg([]);botSay(docAnswer(d,T),{chips:['Wo steht das?','Warum?','Frag mich dazu ab']});return;}
   const sb=e.target.closest('[data-src]');if(sb){const box=sb.nextElementSibling;const on=box.hidden;box.hidden=!on;sb.classList.toggle('on',on);
     sb.querySelector('span').textContent=sb.dataset.l+(on?' ausblenden':' zeigen');if(on)setTimeout(()=>sb.scrollIntoView({behavior:'smooth',block:'start'}),60);return;}

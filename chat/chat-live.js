@@ -156,6 +156,17 @@ function storeCards(list){list=list.filter(c=>c&&!HAVE.has(ckey(c)));if(!list.le
 class AppSaved extends Set{has(i){const c=CARDS[i];return super.has(i)||!!(c&&HAVE.has(ckey(c)))}
   add(i){if(!super.has(i)){const c=CARDS[i];if(c&&!c.own)storeCards([c])}return super.add(i)}}
 saveMany=function(ids){const todo=ids.filter(i=>!saved.has(i));if(!todo.length)return 0;storeCards(todo.map(i=>CARDS[i]));todo.forEach(i=>Set.prototype.add.call(saved,i));return todo.length};
+/* Karten aus dem Chat (15.12.2026): die App öffnet erst ihr Blatt „In deine Karten“ (Ziel-Stapel, Auswahl, vorher ändern).
+   Sie meldet über cardsAsked(id, n) zurück: n > 0 = gespeichert (Knopf zeigt „Gespeichert“), 0 = rückgängig gemacht. */
+const ASK={};let askN=0;
+askSave=function(ids,name,m,paint){if(!APP||typeof Android.saveAsk!=='function')return false;ids=ids.filter(i=>!saved.has(i));if(!ids.length)return true;
+  const id=String(++askN),from=m&&m.f>0&&U[m.f]?U[m.f].fn||'':'';ASK[id]={ids,m,paint};
+  try{try{Android.recvFrom(cur?cName(cur):"")}catch(_){}if(Android.saveAsk(JSON.stringify({name:String(name||''),from,cards:ids.map(i=>pack(CARDS[i]))}),id)===false){delete ASK[id];return false}}
+  catch(e){delete ASK[id];return false}
+  return true};
+window.cardsAsked=function(id,n){const a=ASK[id];if(!a)return;loadCards();
+  a.ids.forEach(i=>n>0?Set.prototype.add.call(saved,i):Set.prototype.delete.call(saved,i));
+  if(a.m)try{refresh(a.m)}catch(e){}if(a.paint)try{a.paint(n>0)}catch(e){}};
 const _pickCards=pickCards;pickCards=function(){loadCards();_pickCards()};
 function putChat(r){let c=chatOf(r.id);if(!c){c={id:r.id,msgs:[],unread:0};C.push(c)}
   const mem=r.chat_members||[];const mine=mem.find(x=>x.user_id===S.uid);
@@ -500,6 +511,8 @@ const rawG=k=>String(k||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 async function regroup(openId){await loadAll();C.forEach(c=>applyChat(c,true));
   if(openId){const c=chatOf(openId);if(c){c.archived=false;renderList(false);openChat(c.id)}return}
   if(cur&&shown==='pChat'){if(!C.includes(cur)){cur=null;renderList(false);go('pList')}else renderChat(false)}else renderListIfShown()}
+/* Lehrgang (Lehrerzimmer, Lehrgangs-Ansicht): dort gerade angelegter Chat – erst alles neu holen (neue Leute, neue Gruppe), dann öffnen */
+window.openChatNew=function(id){let n=0;(function t(){if(registered){if(chatOf(id))openChatId(id);else regroup(id).catch(()=>openChatId(id))}else if(++n<30)setTimeout(t,500)})()};
 function chips(sel){return '<div class="chips" id="gTy">'+Object.entries(TYPES).map(([k,v])=>'<button data-t="'+k+'" class="'+(k===sel?'on':'')+'">'+v+'</button>').join('')+'</div>'}
 function wireChips(set){document.querySelectorAll('#gTy button').forEach(b=>b.onclick=()=>{set(b.dataset.t);document.querySelectorAll('#gTy button').forEach(x=>x.classList.toggle('on',x===b))})}
 newGroup=function(){const sel=new Set();let type='lern';const P=people().sort((a,b)=>name(a).localeCompare(name(b),'de'));

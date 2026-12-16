@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="glass.css">
 <style>
 /* Symbol immer auf „Papier“ wie im Original – auch im Dunkelmodus */
-.paper{background:#fbfbf8;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box}
+.paper{background:#fff;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box}
 .paper img{display:block;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain}
 .row .paper{width:64px;height:48px;flex:none;padding:5px}
 .row .paper.wide{width:96px}
@@ -17,6 +17,12 @@
 .gh{display:flex;align-items:baseline;gap:8px}
 .gh .cnt{font-weight:600;color:var(--faint)}
 .gnote{font-size:12px;color:var(--muted);margin:-2px 6px 8px;line-height:1.4}
+/* Flüssig scrollen (16.12.2026): Die Listen-Gruppen sind zusammen über 12 Bildschirme hoch. Mit Unschärfe (backdrop-filter)
+   rechnete das Handy bei jedem Scroll-Bild alles darunter neu – das ruckelte. Hinter der Liste liegt nur der ruhige Verlauf,
+   die Unschärfe sah man dort nicht (ein weicher Verlauf bleibt weich): Glas hier ohne Unschärfe, Lichtkante und Glanz bleiben.
+   Gruppen außerhalb des Bildschirms zeichnet der Browser gar nicht erst (content-visibility). */
+#listBody .group.glass,.nav2 .glass,.part.glass,.stage.glass,.qcard.glass{-webkit-backdrop-filter:none;backdrop-filter:none}
+#listBody .group{content-visibility:auto;contain-intrinsic-size:auto 600px}
 /* Detail */
 .stage{border-radius:24px;padding:14px;margin-bottom:12px}
 .stage .paper{height:220px;padding:22px;border-radius:16px;cursor:zoom-in}
@@ -81,7 +87,7 @@ body.app{display:block;padding:0;min-height:0;height:100vh;overflow:hidden;font-
   <h2>Was drin ist</h2>
   <ul>
     <li><b>150 Symbole</b> in 15 Gruppen, Namen und Zusätze <b>im Wortlaut</b> des Originals.</li>
-    <li>Jedes Symbol einzeln aus deinen Seiten ausgeschnitten, auf „Papier“ wie im Original (auch im Dunkelmodus gut lesbar).</li>
+    <li>Jedes Symbol aus den Seiten neu gesetzt (werkzeuge/symbole_rein.ps1): ganze Striche, gerade gedreht, 3-fach vergrößert, reines Schwarz auf Weiß, ohne Papiergrau und Staub. Auf weißem „Papier“ wie im Original (auch im Dunkelmodus gut lesbar).</li>
     <li>Wo das Original links ein Kurzzeichen hat (z. B. bei Zs 1 bis Zs 10 und bei den Masten), wird es extra gezeigt.</li>
     <li>Abfragen in beide Richtungen: Symbol → Name und Name → Symbol.</li>
     <li>Jeder Eintrag hat einen Knopf zur Originalseite in den Anlagen.</li>
@@ -125,13 +131,16 @@ body.app{display:block;padding:0;min-height:0;height:100vh;overflow:hidden;font-
 
 <script src="../../bridge.js"></script>
 <script src="symdata.js"></script>
+<script src="symmass.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nz=s=>String(s).toLowerCase().replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss').replace(/\s+/g,' ');
 /* App oder Vorschau: In der App liegen die Bilder unter assets/anl/ (eine Ebene höher), in der Vorschau unter gen/anl/ */
 const HASAPP=typeof Android!=='undefined',INAPP=HASAPP||/[?&]app=1/.test(location.search);
+/* Bilder neu gesetzt (werkzeuge/symbole_rein.ps1): klein (höchstens 480×200) für Listen/Abfragen, groß für Detail und Vergrößern */
 const IMG=id=>(HASAPP?'../anl/':'gen/anl/')+'symbole/sym/'+id+'.png';
+const IMGB=id=>(HASAPP?'../anl/':'gen/anl/')+'symbole/sym/gross/'+id+'.png';
 if(INAPP){document.body.classList.add('app');$('#appClose').hidden=false;$('#appClose').onclick=()=>{if(HASAPP)Android.close();};
   try{if(HASAPP)document.documentElement.dataset.theme=Android.theme();}catch(e){}}
 const GR=Object.fromEntries(SYM_GRUPPEN.map(([g,t,o])=>[g,{g,t,o}]));
@@ -142,9 +151,10 @@ $('#filt').innerHTML=BEREICHE.map(([k,l])=>`<button data-f="${k}"${k==='alle'?' 
 $('#filt').querySelectorAll('button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;$('#filt').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderList();});
 $('#q').oninput=e=>{query=e.target.value;renderList();};
 
-/* Seitenverhältnis der Bilder merken (breite Symbole bekommen eine breitere Kachel) */
-const AR={};SYM.forEach(s=>{const im=new Image();im.onload=()=>{AR[s.id]=im.width/im.height;document.querySelectorAll(`.paper[data-ar="${s.id}"]`).forEach(p=>p.classList.toggle('wide',AR[s.id]>2.2));};im.src=IMG(s.id);});
-const tile=(s,cls='')=>`<div class="paper ${cls}${AR[s.id]>2.2?' wide':''}" data-ar="${s.id}"><img src="${IMG(s.id)}" alt="${esc(s.n)}" loading="lazy"></div>`;
+/* Seitenverhältnis aus symmass.js (breite Symbole bekommen eine breitere Kachel) – früher wurden dafür beim Öffnen
+   alle 169 Bilder auf einmal geladen und entschlüsselt; jetzt lädt jede Kachel ihr Bild erst, wenn sie ins Bild kommt */
+const AR=typeof SYM_AR==='object'?SYM_AR:{};
+const tile=(s,cls='',big)=>`<div class="paper ${cls}${AR[s.id]>2.2?' wide':''}" data-ar="${s.id}"><img src="${big?IMGB(s.id):IMG(s.id)}" alt="${esc(s.n)}"${big?'':' loading="lazy"'} decoding="async"></div>`;
 const zline=s=>s.z?s.z.replace(/\n/g,' '):'';
 function match(s){if(filter!=='alle'){const b=BEREICHE.find(x=>x[0]===filter);if(!b[2].includes(s.g))return false;}
   if(!query.trim())return true;const q=nz(query.trim());return nz(s.n+' '+(s.z||'')+' '+GR[s.g].t).includes(q);}
@@ -165,8 +175,8 @@ function go(id,back){const a=$('#'+cur),b=$('#'+id);a.classList.add(back?'later'
 $('#backBtn').onclick=()=>go('scList',true);$('#qBack').onclick=()=>go('scList',true);
 function openItem(id){const s=SYM.find(x=>x.id===id);curId=id;const g=GR[s.g];const L=(shown.length?shown:SYM);let k=L.findIndex(x=>x.id===id);const list=k<0?SYM:L;if(k<0)k=SYM.findIndex(x=>x.id===id);
   const prev=list[k-1],next=list[k+1];let h='';
-  h+=`<div class="stage glass">${tile(s).replace('<div class="paper','<div id="bigP" class="paper big')}<h2>${esc(s.n)}</h2>${s.z?`<p class="z">${esc(s.z)}</p>`:''}<div class="meta"><span class="chip">${esc(g.t)}</span><span class="chip">${esc(g.o)}</span></div></div>`;
-  if(s.k)h+=`<div class="part glass"><h3>Kurzzeichen im Original</h3><div class="kurz"><div class="paper"><img src="${IMG(s.id+'-k')}" alt="Kurzzeichen"></div><p class="small" style="margin:0;font-size:13px;color:var(--muted)">So steht es links neben dem Namen.${s.g==='mas'&&s.z?' „L variabel“ heißt: Die Länge richtet sich nach dem Plan.':''}</p></div></div>`;
+  h+=`<div class="stage glass">${tile(s,'',true).replace('<div class="paper','<div id="bigP" class="paper big')}<h2>${esc(s.n)}</h2>${s.z?`<p class="z">${esc(s.z)}</p>`:''}<div class="meta"><span class="chip">${esc(g.t)}</span><span class="chip">${esc(g.o)}</span></div></div>`;
+  if(s.k)h+=`<div class="part glass"><h3>Kurzzeichen im Original</h3><div class="kurz"><div class="paper"><img src="${IMGB(s.id+'-k')}" alt="Kurzzeichen" decoding="async"></div><p class="small" style="margin:0;font-size:13px;color:var(--muted)">So steht es links neben dem Namen.${s.g==='mas'&&s.z?' „L variabel“ heißt: Die Länge richtet sich nach dem Plan.':''}</p></div></div>`;
   if(SYM_NOTIZ[s.g])h+=`<div class="part glass"><h3>Zur Gruppe</h3><p>${esc(SYM_NOTIZ[s.g])}</p></div>`;
   const sib=SYM.filter(x=>x.g===s.g);
   if(sib.length>1)h+=`<div class="part glass"><h3>${esc(g.t)} · ${sib.length}</h3><div class="sib">${sib.map(x=>`<button class="press${x.id===s.id?' on':''}" data-id="${x.id}" title="${esc(x.n)}">${tile(x)}</button>`).join('')}</div></div>`;
@@ -191,7 +201,7 @@ let QZ=null;
 $('#quizBtn').onclick=()=>{QZ={qs:mkQ(),i:0,ok:0};showQ();go('scQuiz');};
 function showQ(){const q=QZ.qs[QZ.i];if(!q){$('#quizBody').innerHTML=`<div class="qcard glass"><div class="qtext">Geschafft: ${QZ.ok} von ${QZ.qs.length} richtig.</div><button class="btn" id="again">Nochmal</button></div>`;$('#again').onclick=()=>{QZ={qs:mkQ(),i:0,ok:0};showQ();};return;}
   const s=q.s;const opts=shuffle([s,...wrong(s,3)]);let h=`<div class="qcard glass pane"><div class="qtop"><span>Frage ${QZ.i+1} von ${QZ.qs.length}</span><span>${QZ.ok} richtig</span></div>`;
-  if(q.typ==='name')h+=`<div class="qtext">Was zeigt dieses Symbol?</div>${tile(s,'q')}<div class="opts">${opts.map(o=>`<button class="opt" data-id="${o.id}">${esc(full(o))}</button>`).join('')}</div>`;
+  if(q.typ==='name')h+=`<div class="qtext">Was zeigt dieses Symbol?</div>${tile(s,'q',true)}<div class="opts">${opts.map(o=>`<button class="opt" data-id="${o.id}">${esc(full(o))}</button>`).join('')}</div>`;
   else h+=`<div class="qtext">Welches Symbol ist das?<br><span style="font-weight:500;font-size:15px">${esc(full(s))}</span></div><div class="opts pics">${opts.map(o=>`<button class="opt" data-id="${o.id}">${tile(o)}</button>`).join('')}</div>`;
   h+=`<div id="sol"></div></div>`;$('#quizBody').innerHTML=h;
   $('#quizBody').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if($('#quizBody').querySelector('.opt.ok'))return;const good=b.dataset.id===s.id;if(good)QZ.ok++;

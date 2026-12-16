@@ -6,14 +6,11 @@
 extend(Data, {
   MON: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
   EX_T: { written: 'Schriftliche Prüfung', oral: 'Mündliche Prüfung', other: 'Prüfung' },
-  rows: [],
   timeRange: (e) => e.time ? e.time + (e.end ? '–' + e.end : '') + ' Uhr' : '',
   get greyPast() { return Store.get('greyPast', true); }, set greyPast(v) { Store.set('greyPast', v); },
   get remDef() { return Store.get('remDef', '1d'); }, set remDef(v) { Store.set('remDef', v); },
-  /* Vorgegebene Termine, die gelöscht wurden (zum Zurückholen) */
-  missingSeed() { const have = new Set(this.cal.map(e => e.id)); return this.seed(this.rows).filter(e => !have.has(e.id)); },
-  /* Löschen mit Rückgängig: gibt den Stand vorher zurück */
-  removeWhere(f) { const before = this.cal.slice(); this.cal = this.cal.filter(e => !f(e)); this.saveCal(); return before; },
+  /* Löschen mit Rückgängig: gibt den Stand vorher zurück. Ausdrücklich gelöscht → die Schutzregel im Konto-Abgleich gilt hier nicht */
+  removeWhere(f) { const before = this.cal.slice(); this.cal = this.cal.filter(e => !f(e)); if (window.Privat) Privat.bulkOk = true; this.saveCal(); return before; },
   restoreCal(before) { this.cal = before.slice(); this.saveCal(); },
 });
 const CAL = 6;   // Seiten-Nummer wie MainActivity.CAL (Unterseite von Start)
@@ -172,7 +169,7 @@ const CalPage = {
     const box = this.listBox; if (!box) return; box.innerHTML = ''; this.rows.clear();
     const q = fold(this.query.trim()), t = Data.todayIso(), ev = this.visible();
     if (this.selMode) { const ids = new Set(ev.map(e => e.id)); [...this.picked].forEach(id => { if (!ids.has(id)) this.picked.delete(id); }); this.updateSel(); }
-    if (!ev.length) { box.append(this.empty(!Data.cal.length ? 'Der Kalender ist leer.\nÜber das Zahnrad oben kannst du die vorgegebenen Termine zurückholen.' : q ? 'Nichts gefunden.' : 'Keine kommenden Termine.')); return; }
+    if (!ev.length) { box.append(this.empty(!Data.cal.length ? 'Der Kalender ist leer.\nMit + legst du einen Termin an. Termine vom Lehrgang erscheinen hier von selbst.' : q ? 'Nichts gefunden.' : 'Keine kommenden Termine.')); return; }
     /* Treffer gelb markieren (nur wenn die Stelle eindeutig ist) */
     const mk = (s) => { if (!q) return esc(s); const f = fold(s), i = f.length === s.length ? f.indexOf(q) : -1;
       return i < 0 ? esc(s) : esc(s.slice(0, i)) + `<mark>${esc(s.slice(i, i + q.length))}</mark>` + esc(s.slice(i + q.length)); };
@@ -406,17 +403,13 @@ const CalSheet = {
     r.classList.add('mb8'); return r;
   },
   open(fromSettings = false) {
-    const t = Data.todayIso(), nPast = Data.cal.filter(e => e.date < t).length, nAll = Data.cal.length, missing = Data.missingSeed().length;
+    const t = Data.todayIso(), nPast = Data.cal.filter(e => e.date < t).length, nAll = Data.cal.length;
     let changed = false;
     Sheet.open((col) => {
       col.append(h(`<h2 class="shh" style="margin-bottom:4px">Kalender</h2>`), sec('Aufräumen', 's14'));
       col.append(this.row(this.SEL, 'var(--acc-top)', 'var(--acc-bot)', 'Einträge auswählen', 'Mehrere antippen und zusammen löschen', () => {
         Sheet.close(); if (App.cur !== CAL) { go(CAL); setTimeout(() => CalPage.enterSel(null, true), 420); } else setTimeout(() => CalPage.enterSel(null, true), 260); }));
       col.append(this.row(this.CLOCK, 'rgb(154,166,189)', 'rgb(109,122,147)', 'Vergangene Termine löschen', nPast > 0 ? `${nPast} Einträge vor heute` : 'Keine vergangenen Einträge', () => this.confirmPast(), nPast > 0));
-      col.append(this.row(this.BACK, 'rgb(63,199,154)', 'rgb(23,160,114)', 'Vorgegebene Termine zurückholen',
-        missing > 0 ? `${missing} gelöschte Termine aus dem Lehrgangsplan – deine eigenen bleiben` : 'Alle vorgegebenen Termine sind da', () => {
-          const add = Data.missingSeed(), before = Data.cal.slice(); Data.cal = Data.cal.concat(add); Data.saveCal();
-          this.done(before, add.length === 1 ? '1 Termin zurückgeholt' : `${add.length} Termine zurückgeholt`); }, missing > 0));
       const all = this.row(this.BIN, 'rgb(239,106,106)', 'rgb(216,75,75)', 'Alle Einträge löschen', nAll > 0 ? `${nAll} Einträge – fragt vorher noch einmal nach` : 'Der Kalender ist leer', () => this.confirmAll(), nAll > 0, true);
       all.classList.remove('mb8'); col.append(all);
       col.append(sec('Anzeige'));
@@ -437,7 +430,7 @@ const CalSheet = {
   },
   confirmAll() {
     const n = Data.cal.length;
-    Frage.show(n === 1 ? 'Den einzigen Eintrag löschen?' : `Alle ${n} Einträge löschen?`, 'Danach ist der Kalender leer, auch deine eigenen Einträge. Die vorgegebenen Termine kannst du später über „Zurückholen“ wiederbekommen, deine eigenen nicht.',
+    Frage.show(n === 1 ? 'Den einzigen Eintrag löschen?' : `Alle ${n} Einträge löschen?`, 'Danach ist der Kalender leer, auch auf deinen anderen Geräten, mit denen du angemeldet bist. Termine vom Lehrgang bleiben.',
       { t: 'Erst Speicherstand sichern', bleibt: true, f: () => Backup.save() },
       { t: 'Alle löschen', rot: true, f: () => this.done(Data.removeWhere(() => true), 'Alle Einträge gelöscht') });
   },

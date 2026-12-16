@@ -120,14 +120,16 @@ function sortable(box, done, lock = 0) {
 
 /* Bearbeiten-Blatt: „Aussehen der Antwort“ (Gel-Linse mit Symbolen), Vorschau-Karte (antippen = umdrehen), Eingabe je Art */
 class LookEd {
-  constructor(col, c, qf, modOf) {
+  /* split = Umschalter (lookSeg), Vorschau (prev, adj) selbst einsetzen – Bearbeiten-Blatt: Frage und Antwort zuerst (15.12.2026) */
+  constructor(col, c, qf, modOf, split) {
     this.col = col; this.qf = qf; this.modOf = modOf;
     this.li = Looks.idx(c && c.look); this.M = LookModel.of(Looks.IDS[this.li], c ? c.a : '', c ? c.q : '', c ? c.lm : '');
     this.back = true; this.tune = false;
     this.prev = h(`<div class="glass lprev" style="--r:22px"></div>`); this.adj = h(`<div class="ladj"></div>`);
     this.ansLab = h(`<div class="lb"></div>`); this.ed = h(`<div class="led"></div>`);
-    col.append(labeled('Aussehen der Antwort', Seg(Looks.NAMES, this.li, (i) => this.switch(i), Looks.ICONS)));
-    col.append(h(`<div class="lb">So sieht die Karte aus · antippen zum Umdrehen</div>`), this.prev, this.adj);
+    this.lookSeg = Seg(Looks.NAMES, this.li, (i) => this.switch(i), Looks.ICONS);
+    if (!split) { col.append(labeled('Aussehen der Antwort', this.lookSeg));
+      col.append(h(`<div class="lb">So sieht die Karte aus · antippen zum Umdrehen</div>`), this.prev, this.adj); }
     press(this.prev, () => { if (!this.tune) this.flip(); });
     qf.addEventListener('input', () => this.card());
   }
@@ -139,7 +141,7 @@ class LookEd {
   switch(i) {
     if (i === this.li) return; if (document.activeElement) document.activeElement.blur();
     const t = this.M.toText(); this.li = i; this.M = LookModel.of(Looks.IDS[i], t, this.qf.value, ''); this.tune = false; this.back = true;
-    this.renderEd(); this.card(); if (!reduce) this.prev.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' });
+    this.renderEd(); this.card(); if (this.onLook) this.onLook(); if (!reduce) this.prev.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' });
   }
   flip() {
     const p = this.prev; if (reduce) { this.back = !this.back; return this.card(); }

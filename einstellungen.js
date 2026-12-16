@@ -1,6 +1,6 @@
 /* Einstellungen, Rechtliches, Begrüßung, Tagesüberblick, Speicherstand (Forms.kt, Legal.kt, StudioLogo.kt) */
 'use strict';
-const VERSION = '0.31.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
+const VERSION = '0.32.0';   // wie MainActivity.VERSION – beim Veröffentlichen mit erhöhen
 
 extend(Data, {
   get openOn() { return Store.get('open', true); }, set openOn(v) { Store.set('open', v); },
@@ -145,14 +145,15 @@ const OpenHint = {
     const toExam = l && dl <= 7, nm = Store.get('name', '');
     const hints = Data.appHints().filter(e => !(toExam && e === l)).slice(0, 2).map(e =>
       `<b>${esc(e.type === 'lek' ? 'LEK ' + e.n : e.title)}</b> ${Data.inDays(Data.daysTo(e.date))}` + (e.time ? ` um ${esc(e.time)}` : ''));
-    const o = Content.openCount(), none = !Content.cards.length;   // ohne Karten (Online-Start) nicht „alle sitzen“ loben
+    const C = window.Lg ? Lg.cards() : Content.cards;   // gesperrte Module zählen nicht mit (lehrgang.js)
+    const o = C.filter(c => !Content.known(c)).length, none = !C.length;   // ohne Karten (Online-Start) nicht „alle sitzen“ loben
     const msg = 'Schön, dass du da bist' + (nm ? `, <b>${esc(nm)}</b>` : '') + '! ' + (none ? 'Du hast noch keine Karteikarten – leg deine ersten an oder lass sie dir im Chat schicken.' : o === 0 ? 'Alle Karten sitzen – stark!' : o === 1 ? '<b>1 Karte</b> sitzt noch nicht.' : `<b>${o} Karten</b> sitzen noch nicht.`) +
       (toExam ? ` Und <b>LEK ${l.n}</b> ist ${Data.inDays(dl)} – lass uns dafür üben.` : '') + (hints.length ? ` Denk auch an: ${hints.join(' und ')}.` : '');
     Sheet.open((col) => {
       const [r] = helperRow(msg); r.classList.add('mb14'); col.append(r);
       const facts = h(`<div class="facts"></div>`);
       const fact = (n, s) => h(`<div class="soft fact"><b>${n}</b><span>${s}</span></div>`);
-      if (!none) facts.append(fact(`${Content.pct()} %`, 'gelernt'));
+      if (!none) facts.append(fact(`${Content.pct(C)} %`, 'gelernt'));
       if (Data.cdOn && l && l.cd) facts.append(fact(dl, `Tage bis LEK ${l.n}`));
       if (Data.cdOn && w && w.cd && dw >= 0) facts.append(fact(dw, 'Tage bis Prüfung'));
       col.append(facts);
@@ -172,11 +173,12 @@ const SETI = {   // Symbol + Farben je Thema (gleiche Farbwelt wie die Einstellu
   chat: ['M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM5 20c.5-3.5 3.3-5.3 7-5.3s6.5 1.8 7 5.3', '#5cc6e8', '#2f95c4'],
   save: ['M7.5 18A4.2 4.2 0 0 1 7 9.64a5.5 5.5 0 0 1 10.6.86A3.8 3.8 0 0 1 17 18M12 20v-7.5M9.3 15l2.7-2.7 2.7 2.7', '#7aa2ff', '#4a6fe0'],
   upd: ['M12 4v11M7.5 10.8L12 15.3l4.5-4.5M5.5 19.5h13', '#8f86ee', '#6556d0'],
+  dev: ['M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2', '#6fcfc0', '#2f9e8f'],
   info: ['M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 11.3v4.7M12 8h.01', '#9aa6bd', '#6d7a93'],
 };
 const SettingsPage = {
   sub: '',
-  TITLE: { look: 'Aussehen', bell: 'Mitteilungen', help: 'Helfer', save: 'Sicherung und Daten', info: 'Über Fahrt frei' },
+  TITLE: { look: 'Aussehen', bell: 'Mitteilungen', help: 'Helfer', save: 'Sicherung und Daten', dev: 'Deine Geräte', info: 'Über Fahrt frei' },
   open() { this.sub = ''; go(SETTINGS); },
   to(s) { this.sub = s; render(SETTINGS); },
   back() { if (!this.sub) return false; this.to(''); return true; },
@@ -204,7 +206,8 @@ const SettingsPage = {
       this.row('help', 'Helfer', [Data.openOn && 'Tagesüberblick', Data.nudgeOn && 'Hilfe bei Fragen'].filter(Boolean).join(' · ') || 'Meldet sich nicht von selbst', () => this.to('help')),
       this.row('cal', 'Kalender', 'Countdown, Erinnerung, Aufräumen', () => CalSheet.open()));
     l2.append(this.row('chat', 'Chat und Konto', 'Profil, Privatsphäre, Ruhezeiten', () => { ChatWeb.open(`typeof openSet==='function'&&typeof registered!=='undefined'&&registered&&(window.setVon='app',openSet('main'))`); Tabs.select('chat'); }),
-      this.row('save', 'Sicherung und Daten', Konto.signedIn() ? Konto.status() : 'Aus · dafür im Chat anmelden', () => this.to('save')));
+      this.row('save', 'Sicherung und Daten', Konto.signedIn() ? Konto.status() : 'Aus · dafür im Chat anmelden', () => this.to('save')),
+      ...(Konto.signedIn() ? [this.row('dev', 'Deine Geräte', 'Wo dein Konto angemeldet ist', () => { this.devReload(); this.to('dev'); })] : []));
     l3.append(this.row('upd', 'Updates', WebUpdate.ready ? 'Neue Version ist geladen' : `Version ${VERSION} · nach Updates suchen`, () => WebUpdate.check(true), WebUpdate.ready ? 'neu' : null),
       this.row('info', 'Über Fahrt frei', 'Herausgeber, Datenschutz, Lizenzen', () => this.to('info')));
     [l1, l2, l3].forEach(l => { l.classList.add('setl'); col.append(l); });
@@ -272,6 +275,28 @@ const SettingsPage = {
     } else col.append(h(`<div class="glass mrow" style="--r:20px;cursor:default"><div class="tx"><b>Sicherung ist aus</b><span>${esc(Konto.status())}</span></div></div>`));
     const f = glassList(); f.append(listRow(leadIcon(ICO.SAVE), 'Speicherstand', 'Alles als Datei herunterladen oder hochladen', () => BackupSheet.open()));
     col.append(sec('Als Datei'), f);
+  },
+
+  /* Deine Geräte (geraete.js): höchstens zwei je Konto, andere hier abmelden */
+  devReload() { Geraete.loadList(() => { if (App.cur === SETTINGS && this.sub === 'dev') render(SETTINGS, false); }); },
+  dev(col) {
+    const l = Geraete.list;
+    if (l == null) { this.devReload(); col.append(h(`<p class="shnote">Wird geladen …</p>`)); return; }
+    if (Geraete.listErr) { col.append(mrow('Liste nicht erreichbar', 'Antippen, um es nochmal zu versuchen', () => this.devReload())); return; }
+    const me = Geraete.id(), on = l.filter(d => !d.signed_out_at);
+    if (on.length) {
+      const g = glassList(); g.classList.add('setl');
+      on.forEach(d => {
+        const self = d.device_id === me, name = d.label || 'Gerät';
+        g.append(listRow(tileIcon(...SETI.dev), esc(name), esc(self ? 'Dieses Gerät' : Geraete.ago(d.last_seen)), () => {
+          if (self) return;
+          Frage.show(`„${name}“ abmelden?`, 'Dort erscheint beim nächsten Öffnen der Hinweis, dass das Gerät abgemeldet ist.', { t: 'Abmelden', rot: true, f: async () => {
+            toast(await Geraete.signOut(d.device_id) ? 'Abgemeldet' : 'Hat nicht geklappt – später nochmal'); this.devReload(); } });
+        }, self ? null : 'abmelden'));
+      });
+      col.append(g);
+    }
+    col.append(h(`<p class="shnote">${Geraete.st().admin ? 'Als Admin gilt für dein Konto keine Grenze.' : 'Ein Konto gilt auf höchstens zwei Geräten. Meldet sich ein drittes an, wird das am längsten nicht benutzte abgemeldet.'}</p>`));
   },
 
   info(col) {

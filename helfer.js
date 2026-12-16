@@ -13,7 +13,7 @@ const Rau = {
   set(on, f) { const neu = JSON.stringify(f || null); if (on === this.on && (!on || neu === JSON.stringify(this.f))) return;
     this.on = on; if (f) { this.f = f; try { localStorage.setItem("hRauF", neu); } catch (e) {} } this.css(); this.v++; document.querySelectorAll(".fig.alive").forEach(s => s._wach && s._wach()); },
   css() { if (!this.f) return; let s = document.getElementById("raucss"); if (!s) { s = document.createElement("style"); s.id = "raucss"; document.head.append(s); }
-    s.textContent = this.f.css.replace(/\.req/g, ".fig .req") + "\n.fig .bri{transform:translateY(-12.5px) scale(.94);transform-origin:32px 27px;transition:transform .62s cubic-bezier(.3,1.45,.5,1),opacity .25s}.fig.br .bri{transform:none}.fig.sz .bri{opacity:0}.fig .bri .blitz,.fig .gae{display:none}.fig .req{transition:opacity .25s;pointer-events:none}"; },
+    s.textContent = this.f.css.replace(/\.req/g, ".fig .req") + "\n.fig .bri{transform:translateY(-12.5px) scale(.94);transform-origin:32px 27px;transition:transform .62s cubic-bezier(.2,.9,.25,1),opacity .25s}.fig.br .bri{transform:none}.fig.sz .bri{opacity:0}.fig .bri .blitz,.fig .gae{display:none}.fig .req{transition:opacity .25s;pointer-events:none}"; },
   beutel: [], zieh() { if (!this.beutel.length) this.beutel = Object.keys(this.f.k).sort(() => Math.random() - .5); return this.beutel.pop(); },
 };
 window.Rau = Rau; Rau.init();

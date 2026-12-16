@@ -382,7 +382,13 @@ function zusammenhang(){const c=ctx.last&&ctx.last.karte&&build().byId.get(ctx.l
   return botSay(`<p>Das hängt mit <b>${esc(c.t.replace(/\?$/,''))}</b> zusammen:</p>`+(z.length?`<div class="lbl">Der ganze Ablauf</div><div class="rows">${z.map(row).join('')}</div>`:'')+(r.length?`<div class="lbl">Gehört dazu</div><div class="rows">${r.map(row).join('')}</div>`:''),{mood:'happy',chips:['Frag mich dazu ab']});}
 /* Mündliche Prüfung: offene Frage, der Nutzer antwortet in eigenen Worten (tippen oder Spracheingabe der Tastatur).
    Verglichen wird mit den fett markierten Kernaussagen und den Punkten der Karte – gezeigt wird, was vorkam und was fehlte. */
-function oralStart(list,intro){ctx.quiz=null;ctx.oral={L:list,i:0,sum:0,n:0};return oralAsk(intro);}
+/* Antwort-Karten aus Bereichen, die der Lehrgang freigegeben hat (ohne Lehrgang: alle) */
+function offenW(){if(typeof lockOf!=='function')return W;const m={};return W.filter(c=>{const a=srcArea(modOf(c));if(!(a in m))m[a]=lockOf(a);return!m[a];});}
+function oralStart(list,intro){ctx.quiz=null;
+  /* Lehrgang: Fragen aus Bereichen, die noch nicht freigegeben sind (Signale, Spurplan, Richtlinien), fallen weg; bleibt nichts, kommt der Satz mit Datum */
+  if(typeof lockOf==='function'){const zu=c=>lockOf(srcArea(modOf(c)));const L=list.filter(c=>!zu(c));
+    if(list.length&&!L.length)return botSay(`<p>${esc(zu(list[0]))}</p>`,{short:true,chips:['Was kannst du?']});list=L;}
+  ctx.oral={L:list,i:0,sum:0,n:0};return oralAsk(intro);}
 function oralAsk(intro){const O=ctx.oral;if(O.i>=O.L.length)return oralEnd();const c=O.L[O.i];O.cur=c;O.wait=true;
   return botSay((intro?`<p>${intro}</p>`:'')+`<div class="lbl">Mündliche Frage ${O.i+1} von ${O.L.length}</div><p><b>${esc(frage(c))}</b></p><p class="netz">Antworte so, wie du es dem Prüfer sagen würdest.</p>`,{mood:'listen',chips:['Gib mir einen Tipp','Weiß ich nicht','Prüfung beenden']});}
 function facts(c){const F=[];const bold=[...c.k.matchAll(/<b>(.+?)<\/b>/g)].map(m=>m[1]);const lang=bold.filter(x=>kt(strip(x)).length>=2||/\d/.test(x));
@@ -466,7 +472,7 @@ async function vorab(raw){const n=nz(raw);const O=ctx.oral;
   {const e=einfachAntwort(raw);if(e)return e;}
   if(/ zusammenhang zeigen | (womit|was) hangt (das|damit|es) .*zusammen | was hat das (alles )?miteinander zu tun | was gehort (alles )?dazu |^ zusammenhange? $/.test(n)){const z=zusammenhang();if(z)return z;}
   if(W.length){const ab=/ (frag|frage|pruf|prufe|teste?|abfragen|abfrage) /.test(n)&&/ (mich|ab|abfragen|abfrage|uns) /.test(n);
-    if(/ mundlich\w* (prufung|abfrag\w*|uben|test\w*|fragen|runde)|^ (bitte )?mundlich\w* $| frag\w* .*mundlich| prufer(in)? (spielen|sein)| (pruf|prufe) mich mundlich/.test(n)&&!/ (wann|wo|termin) /.test(n)){const T=THEMA(raw);const L=T.length?zuThema(T,10):[];return oralStart(L.length>=2?mischen(L):mischen(W).slice(0,8),pick(['Dann mal los, ich bin heute der Prüfer.','Gut. Stell dir vor, der Prüfer sitzt dir gegenüber.']));}
+    if(/ mundlich\w* (prufung|abfrag\w*|uben|test\w*|fragen|runde)|^ (bitte )?mundlich\w* $| frag\w* .*mundlich| prufer(in)? (spielen|sein)| (pruf|prufe) mich mundlich/.test(n)&&!/ (wann|wo|termin) /.test(n)){const T=THEMA(raw);const L=T.length?zuThema(T,10):[];return oralStart(L.length>=2?mischen(L):mischen(offenW().length?offenW():W).slice(0,8),pick(['Dann mal los, ich bin heute der Prüfer.','Gut. Stell dir vor, der Prüfer sitzt dir gegenüber.']));}
     if(ab&&/ (dazu|daruber|hierzu) /.test(n)&&ctx.last&&ctx.last.karte){const c=build().byId.get(ctx.last.karte),m=modOf(c);const L=W.filter(x=>x!==c&&modOf(x)===m);return oralStart([c,...mischen(L)].slice(0,6),'Gern. Antworte in eigenen Worten, ich vergleiche mit der Richtlinie.');}
     if(ab&&!/ (signal\w*|abkurzung\w*|begriff\w*|arbeitsmittel\w*|taste\w*|\d+ fragen) /.test(n)&&!findAm(raw)){const T=THEMA(raw);if(T.length){const L=zuThema(T,10);if(L.length>=2)return oralStart(mischen(L).slice(0,6),'Gern. Antworte in eigenen Worten, ich vergleiche mit der Richtlinie.');}}
     if(/ alles (uber|zu|zum|zur|was|von) | (uberblick|ubersicht|das wichtigste|zusammenfassung) | fasse? .*zusammen | was (muss|sollte) ich (alles )?(uber|zu|zum|zur) .* wissen /.test(n)&&!/ signale? /.test(n)){const u=ueberblick(raw);if(u)return u;}}

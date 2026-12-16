@@ -172,7 +172,8 @@
     myName: (n) => { if (n && !get('name', '')) { set('name', String(n).trim()); changed(); } },
     setName: (n) => { if (String(n || '').trim()) { set('name', String(n).trim().slice(0, 40)); changed(); } },
     /* Karten: lesen und aus Nachrichten übernehmen (gleiche Regeln wie saveCards in Anlagen.kt) */
-    cards: () => JSON.stringify(allCards().map(c => { const o = { deck: c.deck, kind: c.kind, q: c.q, a: c.a }; if (c.mn) o.mn = c.mn; if (c.look) { o.look = c.look; o.lm = c.lm; } return o; })),
+    /* gesperrte Module fehlen (lehrgang.js) */
+    cards: () => JSON.stringify(allCards().filter(c => !(P && P.Lg) || P.Lg.cardOk(c)).map(c => { const o = { deck: c.deck, kind: c.kind, q: c.q, a: c.a }; if (c.mn) o.mn = c.mn; if (c.look) { o.look = c.look; o.lm = c.lm; } return o; })),
     recvFrom: (n) => { fromName = String(n || '').trim().slice(0, 60); },
     saveCards(json) {
       let arr; try { arr = JSON.parse(json); } catch (e) { return 0; }
@@ -194,6 +195,19 @@
         changed();
       }
       return n;
+    },
+    /* Karten aus dem Chat erst im Blatt „In deine Karten“ der App ansehen (cards.js SaveAsk, wie saveAsk in Anlagen.kt).
+       Rückmeldung an den Chat: cardsAsked(id, n) – n > 0 gespeichert, 0 = rückgängig gemacht */
+    saveAsk(json, id) {
+      let o; try { o = JSON.parse(json); } catch (e) { return false; }
+      let at = 0;
+      P.cardsAsk(o, fromName, (n, deck) => {
+        if (n > 0) { recvAdd('cards', `„${deck}“`, n === 1 ? '1 Karte' : `${n} Karten`, deck); at = get('recv', [])[0].at; }
+        else if (at) { set('recv', get('recv', []).filter(r => r.at !== at)); at = 0; }
+        changed();
+        try { window.cardsAsked(String(id), n); } catch (e) {}
+      });
+      return true;
     },
     /* Kartei der Gruppe: genau diese Fassung durch die verbesserte ersetzen (wie swapCard in Anlagen.kt) */
     swapCard(oq, oa, nq, na) {
@@ -219,6 +233,8 @@
       }
       set('cal', cal); if (n) { recvAdd('cal', n === 1 ? '1 Termin' : `${n} Termine`, 'in den Kalender übernommen'); changed(); } return n;
     },
+    /* Lehrerzimmer „Nur für mich“: eigener Termin, im Konto für alle eigenen Geräte (Privat in geraete.js, wie calPrivate in Anlagen.kt) */
+    calPrivate(json) { try { return P && P.Privat ? P.Privat.add(json) : 0; } catch (e) { return 0; } },
     calUndo() { if (!calBefore) return false; set('cal', calBefore); calBefore = null; changed(); return true; },
     /* Sperre der ganzen App (Admin) – die Web-App zeigt dann den Sperr-Bildschirm */
     appLock: (json) => { set('appLock', json ? JSON.parse(json) : null); if (P && P.AppLock) P.AppLock.check(); },
@@ -242,6 +258,13 @@
     qrSvg: (t) => { try { return qrSvg(String(t)); } catch (e) { return ''; } },
     /* Kontakt-Code mit der Kamera scannen (iPhone: Safari hat keinen eingebauten QR-Leser → jsQR, erst beim ersten Scannen geladen) */
     scanQr() { qrScan(); },
+    /* Lehrgang: Chat öffnen, den die Seite gerade beim Server angelegt hat (wie openChat in Anlagen.kt) */
+    openChat(id) { id = String(id || ''); if (!P || !P.ChatWeb || P.ChatWeb.win === window || !/^[0-9a-f-]{36}$/.test(id)) return;
+      try { P.WebSheet.closeFrom(window); } catch (e) {}
+      setTimeout(() => P.ChatWeb.open(`typeof openChatNew==='function'?openChatNew('${id}'):typeof openChatId==='function'&&openChatId('${id}')`), 50); },
+    /* Lehrgang: Kartenrunde starten (Lg.openArea) und „Unsichere Karten mitzählen“ (Lg.weakCards) – wie Anlagen.kt */
+    openArea(a) { if (!P || !P.Lg) return; try { P.WebSheet.closeFrom(window); } catch (e) {} setTimeout(() => { if (!P.Lg.openArea(String(a || ''))) P.Kapsel && P.Kapsel.zeig && P.Kapsel.zeig('Diesen Bereich gibt es in der App nicht'); }, 50); },
+    weakCards: () => { try { return JSON.stringify(P && P.Lg ? P.Lg.weakCards() : []); } catch (e) { return '[]'; } },
     pushOk: () => {},   // Web-App: sheet.js liest window.pushOk im Chat direkt
     /* Chat als Reiter: Leiste unten zeigen (Chatliste) oder weichen lassen (Gespräch, Blatt, Anmeldung) */
     bar: (on) => { try { if (P && P.ChatWeb && P.ChatWeb.win === window) P.ChatWeb.bar(on); } catch (e) {} },
@@ -259,6 +282,8 @@
       if (ex) { o.exam = ex.title; o.examDate = ex.date; }
       return JSON.stringify(o);
     },
+    /* Lehrgang: Bereich noch nicht freigegeben → Satz statt Auszügen (leer = offen) */
+    lock: (area) => { try { return P && P.Lg ? P.Lg.note(String(area)) : ''; } catch (e) { return ''; } },
     anl: (doc, p, q) => { if (P) (/^own/.test(doc) ? P.OwnWeb : P.AnlWeb).open(`appOpen(${JSON.stringify(String(doc))},${p | 0},${JSON.stringify(String(q || ''))})`); },
     ownList: () => (P && P.OwnDocs ? P.OwnDocs.listJson() : '[]'),
     hiddenDocs: () => (P && P.OwnDocs ? P.OwnDocs.hiddenJson() : '[]'),
@@ -270,6 +295,7 @@
     newCard: (json) => { if (P && P.cardFrom) P.cardFrom(JSON.parse(json), () => { try { window.cardSaved(); } catch (e) {} }); },
   };
   if (!(P && P.cardFrom)) delete window.Android.newCard;
+  if (!(P && P.cardsAsk)) delete window.Android.saveAsk;
   /* „Anlagen ein- und ausblenden“ nur, wenn die App es kann */
   if (!(P && P.OwnDocs)) { delete window.Android.manage; delete window.Android.scanSave; }
 })();

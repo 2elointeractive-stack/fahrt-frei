@@ -98,7 +98,11 @@ function draw(B,mode){const c=cur,s=st(c),can=canShelf(c),all=items(c);
 function wire(B,c,can){const all=()=>items(c),find=id=>all().find(x=>String(x.id)===String(id));
   const sg=B.querySelector('.rgseg');if(sg)sg.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(flt===b.dataset.flt)return;
     sg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));const ix=f=>FL.findIndex(x=>x[0]===f),dir=ix(b.dataset.flt)>ix(flt)?1:-1;flt=b.dataset.flt;flip(B,()=>draw(B),dir)});
-  B.querySelectorAll('.rgw [data-sv]').forEach(b=>b.onclick=()=>{const x=find(b.dataset.sv);if(!x||isSaved(x))return;const n=saveMany(idsOf(x));
+  B.querySelectorAll('.rgw [data-sv]').forEach(b=>b.onclick=()=>{const x=find(b.dataset.sv);if(!x||isSaved(x))return;
+    // in der App: erst das Blatt „In deine Karten“ (askSave in chat-live.js)
+    const ids=idsOf(x),old=b.innerHTML,nm=x.t==='deck'&&x.deck&&x.deck.name?x.deck.name:((CARDS[ids[0]]||{}).deck||'');
+    if(askSave(ids,nm,null,ok=>B.querySelectorAll(`[data-sv="${x.id}"]`).forEach(e=>{e.classList.toggle('done',ok);e.innerHTML=ok?IC.ok:old})))return;
+    const n=saveMany(ids);
     B.querySelectorAll(`[data-sv="${x.id}"]`).forEach(e=>{e.classList.add('done');e.innerHTML=IC.ok});
     toast(x.t==='deck'?(n?'Stapel in deinen Karten gespeichert ('+n+')':'Schon alles gespeichert'):'In deinen Karten gespeichert')});
   B.querySelectorAll('.rgw [data-op]').forEach(b=>b.onclick=()=>toChat(+b.dataset.op||b.dataset.op));

@@ -60,6 +60,11 @@ const Sheet = {
     this.inner = inner;
     return inner;
   },
+  /* Fester Fuß unten im offenen Blatt (z. B. „Speichern“ immer sichtbar); der Inhalt darüber scrollt */
+  foot() {
+    const sh = this.el && this.el.querySelector('.sheet'); if (!sh) return null;
+    sh.classList.add('hasfoot'); const f = h(`<div class="shfoot"></div>`); sh.append(f); return f;
+  },
   close(now) {
     const el = this.el; if (!el) return; this.el = null;
     // sofort nicht mehr antippbar: ein zweiter schneller Tipp während des Ausblendens löste sonst „Löschen“/„Speichern“ doppelt aus (10.12.2026)
