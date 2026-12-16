@@ -197,7 +197,9 @@ function spring(get, set, to, { k = 420, d = 24, done } = {}) {
 function press(el, onTap) {
   el.classList.add('pr');
   let s = 1, stop = () => {}, down = false, sx = 0, sy = 0, moved = false;
-  const set = (x) => { s = x; el.style.transform = x === 1 ? '' : `scale(${x})`; };
+  /* Eigene Eigenschaft „scale“ statt „transform“: andere Bewegungen derselben Fläche (Umdrehen der Vorschau-Karte, Hereingleiten)
+     laufen ungestört weiter – wie LiquidPress.put in Android. Fehler 16.12.2026: der Druck überschrieb rotateY, die Vorschau drehte nicht. */
+  const set = (x) => { s = x; el.style.scale = x === 1 ? '' : String(x); };
   const big = () => { const r = el.getBoundingClientRect(); return 1 + Math.min(.08, 10 / Math.max(r.width, r.height)); };
   el.addEventListener('pointerdown', (e) => { down = true; moved = false; sx = e.clientX; sy = e.clientY; stop(); stop = spring(() => s, set, big(), { k: 900, d: 40 }); });
   el.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { moved = true; down = false; stop(); stop = spring(() => s, set, 1, { k: 300, d: 11 }); } });
@@ -262,7 +264,7 @@ const Home = {
     head.append(press(h(`<button class="ibtn glass" aria-label="Einstellungen">${ico(ICON.GEAR)}</button>`), () => SettingsPage.open()));
     col.append(head);
     col.append(press(h(`<div class="search">${ico(ICON.SEARCH)}<span>Alles durchsuchen …</span></div>`), () => { SearchPage.reset(); go(SEARCH); }));
-    if (window.Lg) Lg.homeCard(col);   // Lehrerzimmer bzw. eigener Lehrgang (lehrgang.js)
+    if (window.Lg) { Lg.homeCard(col); Lg.keyLine(col); }   // Lehrerzimmer bzw. eigener Lehrgang; Leihschlüssel läuft bald ab (lehrgang.js)
 
     col.append(h(`<div class="sec s16">Heute</div>`));
     const t = this.todo(), done = Data.learnedToday(), streak = Data.streak(), small = innerWidth < 370;
@@ -326,7 +328,8 @@ const Home = {
     list.style.height = list.offsetHeight + 'px'; list.offsetHeight;
     list.style.height = (this.modsOpen ? inner.offsetHeight : 0) + 'px';
     if (this.modsOpen) { [...inner.children].forEach((c, i) => { c.classList.remove('in'); c.offsetWidth; c.classList.add('in'); c.style.animationDelay = (Math.min(i, 6) * 28) + 'ms'; });
-      list.addEventListener('transitionend', () => { if (this.modsOpen) list.style.height = 'auto'; }, { once: true }); }
+      const fertig = (e) => { if (e.target !== list || e.propertyName !== 'height') return; list.removeEventListener('transitionend', fertig); if (this.modsOpen) list.style.height = 'auto'; };
+      list.addEventListener('transitionend', fertig); }
   },
   renderWeek(anim) {
     const bd = Data.byDay(), row = this.week.querySelector('.days'), box = this.week.querySelector('.dlist');

@@ -63,7 +63,8 @@ function figLife(svg, dock) {
     const t = performance.now(), dt = last ? Math.min(.05, (t - last) / 1000) : .016; last = t; let moving = false;
     if (rau !== (Rau.on && !!Rau.f)) umziehen(t);
     /* Knopf: rund eine halbe Minute eine Figur, dann kurz er selbst, dann die nächste */
-    if (dock && rau && t > kEnd && !(HelpDock && HelpDock.visible === false)) { if (k) { figur(""); ruhig(); flach = false; kEnd = t + 6000; nextAct = t + 700; actEnd = 0; }
+    /* Pause zwischen zwei Figuren 17 s (vorher 6 s; Wunsch 16.12.: etwas seltener, gleich wie Sheets.kt) */
+    if (dock && rau && t > kEnd && !(HelpDock && HelpDock.visible === false)) { if (k) { figur(""); ruhig(); flach = false; kEnd = t + 17000; nextAct = t + 700; actEnd = 0; }
       else { const n = Rau.zieh(), p = Rau.f.k[n].p; figur(n); goal.fill(0); goal[0] = p[3]; goal[1] = p[1]; goal[2] = p[2]; goal[5] = p[0]; kEnd = t + 24000 + R() * 7000; actEnd = 0; nextAct = kEnd + 99999; } }
     if (t > actEnd && actEnd) { ruhig(); flach = false; svg.classList.remove("br"); actEnd = 0; }
     if (t > nextAct) act(t);

@@ -1,8 +1,12 @@
-const V = '3e3ae84d40a0';   // von werkzeuge\web_sw.ps1 geschrieben
+const V = 'b2ae14ac87ff';   // von werkzeuge\web_sw.ps1 geschrieben
 /* Offline-Betrieb der Web-App: das Grundgerüst (sw-files.json) wird beim Installieren gespeichert,
    Bilder und Anlagen-Seiten beim ersten Ansehen. Der Chat (Supabase) geht immer direkt ins Internet. */
 'use strict';
 const SHELL = 'ff-shell-' + V, MEDIA = 'ff-media';
+/* Inhalts-Pakete des Lehrgangs (pakete.js, Schritt 2): Dateien unter data/ kommen aus dem Paket, wenn es eins mit gültigem
+   Leihschlüssel gibt – sonst wie bisher. Fehlt pakete.js oder geht etwas schief, läuft alles wie vorher. */
+let PK = null;
+try { importScripts('pakete.js'); self.Pakete.setup({ flavor: 'w' }); PK = self.Pakete.load().catch(() => { }); } catch (err) { PK = null; }
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -39,6 +43,8 @@ self.addEventListener('fetch', (e) => {
   const own = url.pathname.match(/\/data\/(?:own\/(own\w+)\.js|anl\/(own\w+)\/p(\d+)\.jpg|hd\/(own\w+)\/(\d+)\/(\d+)\.jpg)$/);
   if (own) { e.respondWith(ownFile(own)); return; }
   e.respondWith((async () => {
+    /* Inhalts-Paket (vor dem Speicher: sonst käme die eingebaute Datei) */
+    if (PK && url.pathname.includes('/data/')) { try { await PK; const pk = await self.Pakete.respond(url.pathname); if (pk) return pk; } catch (err) { } }
     /* Seitenaufruf (auch mit #… oder ?…): immer die gespeicherte Startseite */
     if (req.mode === 'navigate' && /\/(index\.html)?$/.test(url.pathname)) {
       const hit = await caches.match('./', { cacheName: SHELL });

@@ -86,8 +86,14 @@ const Spurplan = (() => {
   }
   const symBox = (t) => { const b = h(`<div class="symb"></div>`); b.append(sym(t)); return b; };
   /* Kleines Vorschaubild einer Einheit (Bild oder Symbol). In der Liste blinkt nichts: Melder ohne Bild = grauer Ring. */
+  /* Breite Bilder (Seitenverhältnis ab 2,2, z. B. KZT, ZHT): gleiches Feld wie alle (Text-Flucht bleibt), darin ein mittiger
+     Ausschnitt, mindestens 7/9 der Innenhöhe hoch (28 px), links und rechts gleich beschnitten (wie Android). Volles Bild: Detailseite. */
   function thumb(u, calm, w = 56, ht = 42) {
-    if (u.img) return h(`<div class="thb" style="width:${w}px;height:${ht}px"><img src="data/tab/${esc(u.img)}" alt="" loading="lazy" decoding="async"></div>`);
+    if (u.img) { const b = h(`<div class="thb" style="width:${w}px;height:${ht}px"><img src="data/tab/${esc(u.img)}" alt="" loading="lazy" decoding="async"></div>`), im = b.firstChild;
+      const fit = () => { if (!im.naturalHeight || im.naturalWidth / im.naturalHeight < 2.2) return;
+        b.classList.add('wide'); im.style.cssText = `width:${w - 6}px;height:${Math.max(Math.round((w - 6) * im.naturalHeight / im.naturalWidth), Math.round((ht - 6) * 7 / 9))}px;max-width:none;object-fit:cover;object-position:center`; };
+      if (im.complete) fit(); else im.addEventListener('load', fit, { once: true });
+      return b; }
     const t = u.items[0], b = h(`<div class="thb sym" style="width:${w}px;height:${ht}px"></div>`);
     b.append(calm && t.k === 'M' ? lamp('Dunkel', '', 22) : symBox(t)); return b;
   }

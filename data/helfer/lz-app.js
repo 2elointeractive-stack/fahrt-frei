@@ -6,7 +6,8 @@
            eigene Kopien der Lehrgangs-Termine
    Dateien (Unterlagen, Foto/PDF als Abgabe), Rückmeldungen und „Mitteilung zurückholen“ brauchen Server-Teil 21; ohne ihn sagt
    die Seite das in einem Satz, alles andere läuft weiter.
-   ?c=<Kopie> öffnet gleich diese Kopie · ?demo=lehrer|leitung|admin|lernend|wartet|ohne: Test ohne Server (nur Vorschau)
+   ?c=<Kopie> öffnet gleich diese Kopie · ?demo=lehrer|leitung|admin|lernend|wartet|ohne|lehrerohne: Test ohne Server (nur Vorschau),
+   &ohne26=1: Server-Teil 26 (my_teacher, course_create_own) fehlt
    Was erlaubt ist, entscheidet der Server (server/supabase-chat-teil18-lehrgang.sql). Hier steht nur der öffentliche Schlüssel.
    Quelle: prototype/lz-app.js · Abgleich: werkzeuge/helfer_in_app.ps1 (Android) und web_daten.ps1 (Web). */
 const SB = { url: 'https://gtvbmnlmlhcucsmwhgfu.supabase.co', key: 'sb_publishable_GkCF_Anz_7PXEQBGx5PKOA_EGy9JrZY' };
@@ -111,7 +112,7 @@ async function token() {
 async function api(path, { method = 'GET', body } = {}) {
   if (DEMO) return Demo.api(path, method, body);
   const go = async () => { const h = { apikey: SB.key, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' };
-    try { return await fetch(SB.url + '/rest/v1/' + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    try { return await fetch(SB.url + '/rest/v1/' + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), keepalive: document.visibilityState === 'hidden' }); }
     catch (e) { throw fail('Keine Internetverbindung', { offline: true }); } };
   let r = await go(); if (r.status === 401 && SESS) { SESS.exp = 0; r = await go(); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
@@ -153,13 +154,28 @@ async function openFile(path, name) {
 /* Dateiname für den Speicher: nur Kleinbuchstaben, Ziffern, Bindestrich */
 const slug = n => String(n || 'datei').toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'datei';
 const extOf = f => /pdf/.test(f.type) ? 'pdf' : /png/.test(f.type) ? 'png' : /webp/.test(f.type) ? 'webp' : 'jpg';
-/* Fotos vor dem Hochladen verkleinern (lange Seite 2000 px), PDFs bleiben, wie sie sind */
+/* Fotos vor dem Hochladen verkleinern (lange Seite 2000 px), PDFs bleiben, wie sie sind.
+   Andere Bildformate als JPEG/PNG/WebP (vor allem HEIC vom iPhone) werden immer in JPEG umgewandelt – der Server nimmt nur
+   JPEG, PNG, WebP und PDF. Kann der Browser das Bild nicht lesen, kommt ein Fehler mit Hinweis (pickPhoto zeigt ihn). */
+const HEIC_MSG = 'Dieses Foto ist im Format HEIC, das dieser Browser nicht umwandeln kann. Bitte als JPEG speichern oder am iPhone unter Einstellungen › Kamera › Formate „Maximale Kompatibilität“ wählen.';
+const isHeic = f => /hei[cf]/i.test(f.type || '') || (!f.type && /\.hei[cf]$/i.test(f.name || ''));
+const plainImg = f => /^image\/(jpeg|png|webp)$/i.test(f.type || '');
+async function drawable(f) {
+  if (window.createImageBitmap) try { return await createImageBitmap(f); } catch (e) {}
+  // Safari liest HEIC oft nur über <img>
+  const u = URL.createObjectURL(f);
+  try { const im = new Image(); im.src = u; await im.decode(); return im; } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
+}
 async function shrink(f) {
-  if (!/^image\//.test(f.type) || f.size < 700000 || !window.createImageBitmap) return f;
-  try { const b = await createImageBitmap(f), s = Math.min(1, 2000 / Math.max(b.width, b.height)), c = document.createElement('canvas');
-    c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); if (b.close) b.close();
-    const out = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .86)); return out && out.size < f.size ? Object.assign(out, { name: f.name }) : f; }
-  catch (e) { return f; }
+  const conv = isHeic(f) || (/^image\//.test(f.type || '') && !plainImg(f));
+  if (!conv && (!/^image\//.test(f.type) || f.size < 700000 || !window.createImageBitmap)) return f;
+  try { const b = await drawable(f), bw = b.naturalWidth || b.width, bh = b.naturalHeight || b.height, s = Math.min(1, 2000 / Math.max(bw, bh)), c = document.createElement('canvas');
+    if (!bw || !bh) throw new Error('leer');
+    c.width = Math.round(bw * s); c.height = Math.round(bh * s); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); if (b.close) b.close();
+    const out = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .86)); if (!out) throw new Error('leer');
+    const name = String(f.name || 'foto').replace(/\.[a-z0-9]{1,5}$/i, '') + '.jpg';
+    return conv || out.size < f.size ? Object.assign(out, { name }) : f; }
+  catch (e) { if (conv) throw fail(isHeic(f) ? HEIC_MSG : 'Dieses Bildformat geht nicht. Bitte ein JPEG- oder PNG-Foto wählen.'); return f; }
 }
 
 /* ================= Bereiche der App (Schlüssel wie im Server: karten:m4 · ueben · wissen:sig …) ================= */
@@ -194,6 +210,10 @@ const keep = () => { try { localStorage.setItem(LSK, JSON.stringify({ cur: S.cur
 const course = () => S.mine.find(c => c.course_id === S.cur) || (S.adminList || []).find(c => c.course_id === S.cur) || null;
 const myRole = () => { const c = S.mine.find(x => x.course_id === S.cur && x.status === 'aktiv'); return c ? c.role : S.admin ? 'admin' : ''; };
 const isLead = () => S.admin || myRole() === 'leitung';
+/* Eigenen Lehrgang anlegen (course_create_own, Teil 26): jede Lehrkraft (Haken oder Lehrkraft im Lehrgang) und Leitungen; fehlt Teil 26, nur der Admin */
+const tchOk = () => !!(S.tch && (S.tch.teacher || S.tch.can_create));
+const canOwn = () => !S.admin && tchOk() && !!S.tch.t26;
+const canCreate = () => S.admin || canOwn();
 const isStaffRole = r => r === 'leitung' || r === 'lehrer' || r === 'vertretung';
 const staffCourses = () => S.mine.filter(c => isStaffRole(c.role) && c.status === 'aktiv');
 const ended = () => (course() || {}).state === 'beendet';
@@ -243,6 +263,10 @@ const errText = e => e && e.auth ? e.message : e && e.offline ? 'Keine Internetv
 async function loadBase() {
   const [st, mine] = await Promise.all([rpc('my_state').catch(() => ({})), rpc('my_courses')]);
   S.admin = !!(st && st.is_admin); S.mine = mine || [];
+  /* Lehrkraft und „darf eigenen Lehrgang anlegen“ (Server Teil 26). Ohne Teil 26 (404): Haken + Leitung irgendwo, anlegen nur der Admin */
+  if (MODE === 'lz') S.tch = await rpc('my_teacher').then(t => Object.assign({}, t, { t26: true }), async e => { if (!missing(e)) throw e;
+    const p = await api(`profiles?select=teacher&id=eq.${me()}`).catch(() => []), flag = !!(p && p[0] && p[0].teacher);
+    return { teacher: flag, flag, can_create: flag || S.mine.some(c => c.role === 'leitung'), t26: false }; });
   if (S.admin && MODE === 'lz') S.adminList = await rpc('admin_courses').catch(() => []);
   const all = staffCourses().map(c => c.course_id).concat((S.adminList || []).map(c => c.course_id));
   if (MODE === 'lz' && (!S.cur || !all.includes(S.cur))) {
@@ -389,6 +413,14 @@ B.lz = () => {
   if (!S.cur) {
     if (S.admin) return topBar(true) + `<div class="h1 st">Lehrerzimmer</div><div class="sub st">Admin · noch kein Lehrgang ausgewählt</div>` +
       empty('cap', 'Noch kein Lehrgang', 'Lege einen Lehrgang an und wähle die erste Leitung. Sie lädt dann selbst Lehrer ein.', btn('Lehrgang anlegen', 'sheet', 'pri', 'data-s="neu"', 'plus'));
+    /* Lehrkraft (Haken oder Leitung irgendwo) ohne laufenden Lehrgang: mit Code beitreten oder eigenen Lehrgang anlegen */
+    if (tchOk()) {
+      let h = topBar() + `<div class="h1 st">Lehrerzimmer</div><div class="sub st">Noch kein Lehrgang</div>`
+        + `<div class="glass list st" style="margin-top:16px"><button class="row f" data-a="joinOpen"><span class="li acc">${ic('qr')}</span><div class="tx"><b>Mit Code beitreten</b><span class="s">Code von der Leitung eines Lehrgangs</span></div><span class="gt" style="transition:transform .5s var(--ease);${S.joinOpen ? 'transform:rotate(90deg)' : ''}">${ic('chevR')}</span></button>`
+        + (canOwn() ? `<button class="row f" data-a="sheet" data-s="neu"><span class="li acc">${ic('plus')}</span><div class="tx"><b>Eigenen Lehrgang anlegen</b><span class="s">Du wirst die erste Leitung und lädst Lehrer ein</span></div><span class="gt">${ic('chevR')}</span></button>` : '') + `</div>`;
+      if (S.joinOpen) h += joinBox(false);
+      return h;
+    }
     return topBar() + `<div class="h1 st">Lehrerzimmer</div>` + empty('lock', 'Kein Zugang', 'Das Lehrerzimmer gibt es nur für Leitung, Lehrer und Vertretung eines Lehrgangs.');
   }
   return ([B.heute, B.stoff, B.klasse, B.termine, B.team, B.pinn, B.fragen][S.tab] || B.heute)();
@@ -610,11 +642,13 @@ B.team = () => {
   const pRow = p => `<button class="row f" data-a="person" data-u="${p.user_id}">${av(p)}<div class="tx"><b>${esc(p.name)}${p.user_id === me() ? ' (du)' : ''}</b><span class="s">${ROLE[p.role]}${p.valid_until ? ' bis ' + dmy(String(p.valid_until).slice(0, 10)) : ''}</span></div><span class="gt">${ic('chevR')}</span></button>`;
   let h = topBar(true) + `<div class="h1 st">Team</div><div class="sub st">${esc(c.name)} · ${dmy(c.starts_on)} bis ${dmy(c.ends_on)}</div>`;
   h += sec('Leitung', `<em>${Ls.length} von 2</em>`) + (Ls.length ? `<div class="glass list st">${Ls.map(pRow).join('')}</div>` : empty('person', 'Keine Leitung', 'Der Admin setzt die Leitung.'));
+  if (Ls.length >= 2 && isLead()) h += `<p class="hint st">Höchstens 2 Leitungen je Lehrgang. Für eine neue Leitung gibt eine bisherige ab.</p>`;
   h += sec('Lehrer') + (Ts.length ? `<div class="glass list st">${Ts.map(pRow).join('')}</div>` : empty('person', 'Keine weiteren Lehrer', 'Die Leitungen laden Lehrer mit einem Code ein.'));
   const codes = S.invites.filter(i => i.kind === 'lernend' || isLead());
   if (codes.length) h += sec('Offene Codes') + `<div class="glass list st">${codes.map(i => `<div class="row"><span class="li">${ic('qr')}</span><div class="tx"><b style="font-family:ui-monospace,Consolas,monospace;letter-spacing:.12em">${esc(i.code)}</b><span class="s">${i.kind === 'lernend' ? `Lernende · ${i.uses} von ${i.max_uses} benutzt` : i.member_until ? 'Vertretung bis ' + dmy(String(i.member_until).slice(0, 10)) : 'Lehrer'} · bis ${dm(String(i.expires_at).slice(0, 10))} ${hm(new Date(i.expires_at).toTimeString())}</span></div><button class="link f" data-a="revoke" data-id="${i.id}">Zurückziehen</button></div>`).join('')}</div>`;
   if (isLead() && !ended()) h += btn('Lehrer einladen', 'sheet', 'pri', 'data-s="invite" data-k="lehrer"', 'qr');
   h += sec('Lehrgang') + `<div class="glass list st">${ended() ? '' : staffChatRow()}<button class="row f" data-a="${isLead() ? 'sheet' : 'noop'}" data-s="laufzeit"><span class="li">${ic('hourglass')}</span><div class="tx"><b>Laufzeit</b><span class="s">${dmy(c.starts_on)} bis ${dmy(c.ends_on)} · ${c.state}</span></div>${isLead() ? `<span class="gt">${ic('chevR')}</span>` : ''}</button>`
+    + (isLead() && canCreate() ? `<button class="row f" data-a="sheet" data-s="neu" data-k="vorl"><span class="li">${ic('copy')}</span><div class="tx"><b>Als Vorlage für neuen Lehrgang</b><span class="s">Stoffplan, Termine, Freigaben und Unterlagen, ohne Personen</span></div><span class="gt">${ic('chevR')}</span></button>` : '')
     + (myRole() && myRole() !== 'admin' ? `<button class="row f" data-a="sheet" data-s="leave"><span class="li red">${ic('signout')}</span><div class="tx"><b>${myRole() === 'leitung' ? 'Leitung abgeben' : 'Lehrgang verlassen'}</b><span class="s">${myRole() === 'leitung' ? 'Erst mit Nachfolge, wenn du die einzige Leitung bist' : 'Dein Zugang zum Lehrerzimmer endet'}</span></div><span class="gt">${ic('chevR')}</span></button>` : '') + `</div>`;
   const y = `<span class="y">${ic('check')}</span>`, n = `<span class="n">${ic('minus')}</span>`;
   h += sec('Rechte') + `<div class="glass mx st"><table><tr><th></th><th>Leitung</th><th>Lehrer</th><th>Lernende</th></tr>${RIGHTS.map(r => r[1] === null ? `<tr class="grp"><td colspan="4">${r[0]}</td></tr>` : `<tr><td>${r[0]}</td><td>${r[1] ? y : n}</td><td>${r[2] ? y : n}</td><td>${r[3] ? y : n}</td></tr>`).join('')}</table></div>`;
@@ -1000,18 +1034,23 @@ SHT.kurse = () => {
   if (S.admin) {
     const al = S.adminList || [];
     h += fld('Alle Lehrgänge · Admin', al.length ? `<div class="glass list">${al.map(c => `<div class="opt"><button class="f" data-a="kurs" data-id="${c.course_id}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0"><span class="li ${c.course_id === S.cur ? 'acc' : ''}">${ic('cap')}</span><span class="tx"><b>${esc(c.name)}</b><span>${c.state} · ${c.leads} Leitung · ${c.staff} Lehrer · ${c.learners} Lernende${c.waiting ? ` · ${c.waiting} ${c.waiting === 1 ? 'wartet' : 'warten'}` : ''}</span></span></button><button class="link f" data-a="sheet" data-s="lead" data-id="${c.course_id}" data-push="1">Leitung wählen</button></div>`).join('')}</div>` : '<p class="hint">Noch kein Lehrgang.</p>');
-    h += btn('Lehrgang anlegen', 'sheet', 'gho', 'data-s="neu" data-push="1"', 'plus');
   }
+  if (canCreate()) h += btn('Lehrgang anlegen', 'sheet', 'gho', 'data-s="neu" data-push="1"', 'plus');
   return h;
 };
-INIT.neu = () => ({ name: '', a: TODAY(), b: addD(TODAY(), 182), lead: null });
-SHT.neu = o => shh('Lehrgang anlegen', 'Nur Admin. Die erste Leitung lädt danach selbst Lehrer ein.')
+/* Lehrgang anlegen: Admin wählt die erste Leitung (admin_create_course), Lehrkräfte werden selbst Leitung (course_create_own).
+   o.tpl = Vorlage (aus Team › „Als Vorlage für neuen Lehrgang“): Stoffplan, Termine, Freigaben und Unterlagen verschoben, ohne Personen */
+INIT.neu = o => { const t = o.k === 'vorl' && course(); return { name: '', a: TODAY(), b: addD(TODAY(), 182), lead: null, own: !S.admin, tpl: t ? { id: t.course_id, name: t.name } : null }; };
+SHT.neu = o => shh(o.tpl ? 'Neuer Lehrgang aus Vorlage' : 'Lehrgang anlegen', o.own ? 'Du wirst die erste Leitung und lädst danach Lehrer ein.' : 'Die erste Leitung lädt danach selbst Lehrer ein.')
+  + (o.tpl ? infoBox(`Vorlage: <b>${esc(o.tpl.name)}</b>. Stoffplan, Termine, Freigaben und Unterlagen kommen mit, um den neuen Beginn verschoben. Personen kommen nicht mit.`, 'copy') : '')
   + fld('Name', `<input class="inp" id="nName" maxlength="80" placeholder="z. B. FDL 2027 Nord" value="${esc(o.name)}">`)
   + `<div class="btn2">${fld('Beginn', `<input class="inp" type="date" id="nA" value="${o.a}">`)}${fld('Ende', `<input class="inp" type="date" id="nB" value="${o.b}">`)}</div>`
-  + fld('Erste Leitung', `<button class="opt glass f" data-a="pickLead">${o.lead ? av({ name: o.lead.name, user_id: o.lead.id }) : `<span class="li">${ic('person')}</span>`}<div class="tx"><b>${o.lead ? esc(o.lead.name) : 'Person wählen'}</b><span>${o.lead ? 'wird Leitung' : 'aus allen freigeschalteten Konten'}</span></div><span class="gt">${ic('chevR')}</span></button>`)
-  + btn('Anlegen', 'create', 'pri', o.lead ? '' : 'disabled style="opacity:.45"', 'check');
+  + (o.own ? '' : fld('Erste Leitung', `<button class="opt glass f" data-a="pickLead">${o.lead ? av({ name: o.lead.name, user_id: o.lead.id }) : `<span class="li">${ic('person')}</span>`}<div class="tx"><b>${o.lead ? esc(o.lead.name) : 'Person wählen'}</b><span>${o.lead ? 'wird Leitung' : 'aus allen freigeschalteten Konten'}</span></div><span class="gt">${ic('chevR')}</span></button>`))
+  + btn('Anlegen', 'create', 'pri', o.own || o.lead ? '' : 'disabled style="opacity:.45"', 'check');
 INIT.lead = o => ({ id: o.id });
-SHT.lead = o => { const c = (S.adminList || []).find(x => x.course_id === o.id) || {}; return shh('Leitung wählen', esc(c.name || '')) + `<p class="hint">Höchstens 2 Leitungen je Lehrgang. Die Person muss freigeschaltet sein.</p>` + btn('Person wählen', 'pickLead2', 'pri', '', 'person'); };
+SHT.lead = o => { const c = (S.adminList || []).find(x => x.course_id === o.id) || {}, full = (c.leads | 0) >= 2;
+  return shh('Leitung wählen', esc(c.name || '') + ` · ${c.leads | 0} von 2 Leitungen`) + (full ? `<p class="hint">Der Lehrgang hat schon 2 Leitungen. Erst gibt eine im Lehrerzimmer unter Team ab, dann geht eine neue.</p>` + btn('Person wählen', 'noop', 'pri', 'disabled style="opacity:.45"', 'person')
+    : `<p class="hint">Höchstens 2 Leitungen je Lehrgang. Die Person muss freigeschaltet sein.</p>` + btn('Person wählen', 'pickLead2', 'pri', '', 'person')); };
 INIT.wer = o => ({ q: '', then: o.then });
 SHT.wer = o => {
   if (!S.users) { loadUsers(); return shh('Person wählen') + `<div class="load" style="min-height:120px"><i></i>Lädt …</div>`; }
@@ -1134,8 +1173,9 @@ SHT.frage = o => {
   else if (!lz && !a) h += `<div class="wait st">${ic('clock')}<span>${done ? 'Ohne Antwort geblieben.' : q.mine || q.me_too ? 'Noch keine Antwort. Sobald eine Lehrkraft antwortet, kommt eine Mitteilung.' : 'Noch keine Antwort. Mit „Habe ich auch“ kommt eine Mitteilung, sobald geantwortet ist.'}</span></div>`;
   if (lz && !done && (!a || o.edit)) { const v = o.draft != null ? o.draft : a ? a.body : '';
     h += fld(a ? 'Antwort ändern' : 'Antwort', `<textarea class="area" id="aT" maxlength="2000" placeholder="Antwort für alle im Lehrgang">${esc(v)}</textarea>`)
+      + (a ? `<div class="glass list st" style="margin-top:12px"><button class="opt f${o.notify ? ' on' : ''}" id="aN" data-a="qNotify"><span class="li">${ic('bell')}</span><div class="tx"><b>Alle benachrichtigen</b><span>Für Korrekturen aus; bei einer inhaltlich neuen Antwort an</span></div><span class="tg"></span></button></div>` : '')
       + `<div class="btn2">${o.edit ? `<button class="btn gho f st" data-a="qEditX">Abbrechen</button>` : ''}<button class="btn pri f st" id="aB" data-a="qAnswer"${v.trim() && !o.busy ? '' : ' disabled'}>${ic('send')}${a ? 'Speichern' : 'Antwort veröffentlichen'}</button></div>`
-      + infoBox(`Alle im Lehrgang sehen die Antwort. Wer gefragt oder „Habe ich auch“ gewählt hat, bekommt eine Mitteilung.${a ? ' Geänderte Antworten zeigen „geändert“ mit Datum.' : ''}`); }
+      + infoBox(a ? 'Alle im Lehrgang sehen die Änderung, die Antwort zeigt „geändert“ mit Datum. Eine Mitteilung geht nur mit „Alle benachrichtigen“ hinaus.' : 'Alle im Lehrgang sehen die Antwort. Wer gefragt oder „Habe ich auch“ gewählt hat, bekommt eine Mitteilung, sobald „Rückgängig“ abgelaufen ist.'); }
   if (lz && !done) h += `<div class="glass list st" style="margin-top:14px"><button class="opt f${q.pinned ? ' on' : ''}" data-a="qPin"><span class="li acc">${ic('pin')}</span><div class="tx"><b>Oben anheften</b><span>Steht für alle ganz oben in der Sammlung</span></div><span class="tg"></span></button>`
     + `<button class="opt f" data-a="qMerge"><span class="li blu">${ic('merge')}</span><div class="tx"><b>Als Doppelfrage zusammenführen</b><span>In eine andere Frage aufnehmen, Zähler werden addiert</span></div><span class="gt">${ic('chevR')}</span></button></div>`
     + fld('Bereich', `<div class="chips" style="margin-top:0">${QAREAS.map(([k, n]) => `<button class="f${q.area === k ? ' on' : ''}" data-a="qSetArea" data-v="${k}">${n}</button>`).join('')}</div>`);
@@ -1508,16 +1548,42 @@ ACT.qDel2 = async () => {
   if (!await qRun(() => rpc('course_question_del', { p_q: q.id }))) return; shutAll(); await loadQs(o.c, true); render(false);
   say('Frage zurückgezogen', { zurueck: async () => { if (await qRun(() => rpc('course_question_ask', { c: o.c, p_body: k.body, p_area: k.area, p_anon: k.anon }), 'Frage ist wieder da')) { await loadQs(o.c, true); render(false); } } });
 };
-ACT.qEdit = () => { SH.o.edit = true; SH.o.draft = null; drawSheet(false); const t = $('#aT'); if (t) t.focus(); };
+ACT.qEdit = () => { Object.assign(SH.o, { edit: true, draft: null, notify: false, notifyTouched: false }); drawSheet(false); const t = $('#aT'); if (t) t.focus(); };
 ACT.qEditX = () => { SH.o.edit = false; SH.o.draft = null; drawSheet(false); };
+ACT.qNotify = el => { SH.o.notify = !SH.o.notify; SH.o.notifyTouched = true; el.classList.toggle('on', SH.o.notify); };
+/* Wesentlich geändert? Mindestens 4 Wörter anders und ein Viertel des Textes – dann ist „Alle benachrichtigen“ vorgewählt, Tippfehler bleiben still */
+function bigChange(a, b) {
+  const w = s => String(s).toLowerCase().split(/[^a-zäöüß0-9]+/).filter(Boolean), A = w(a), B = w(b), SA = new Set(A), SB = new Set(B);
+  const n = B.filter(x => !SA.has(x)).length + A.filter(x => !SB.has(x)).length;
+  return n >= 4 && n / Math.max(1, A.length) >= .25;
+}
+/* Mitteilung zur Antwort erst, wenn „Rückgängig“ abgelaufen ist (Server-Teil 23: course_answer_set speichert still,
+   course_answer_announce schickt die Mitteilung). Verlässt man die Seite vorher, geht sie sofort hinaus. */
+const ANN = {};
+function annLater(id, isNew) { clearTimeout((ANN[id] || {}).t); ANN[id] = { isNew, t: setTimeout(() => annNow(id), 6500) }; }
+function annNow(id) { const a = ANN[id]; if (!a) return; clearTimeout(a.t); delete ANN[id]; rpc('course_answer_announce', { p_q: id, p_new: a.isNew }).catch(() => {}); }
+const annAll = () => Object.keys(ANN).forEach(annNow);
 ACT.qAnswer = async () => {
   const o = SH.o, q = qOf(); if (!q || o.busy) return;
-  const t = (o.draft != null ? o.draft : q.answer ? q.answer.body : '').trim(), old = q.answer ? q.answer.body : null, id = q.id, c = o.c; if (!t) return;
+  const t = (o.draft != null ? o.draft : q.answer ? q.answer.body : '').trim(), old = q.answer ? q.answer.body : null, oldEd = q.answer ? q.answer.edited_at || null : null, id = q.id, c = o.c; if (!t) return;
   if (old === t) { o.edit = false; drawSheet(false); return; }
+  const notify = !old || !!o.notify;
   o.busy = true; const b = $('#aB'); if (b) b.disabled = true;
-  if (!await qRun(() => rpc('course_answer_save', { p_q: id, p_body: t }))) { o.busy = false; if (b) b.disabled = false; return; }
+  let v23 = true;
+  try { await rpc('course_answer_set', { p_q: id, p_body: t, p_undo: false, p_edited: null }); }
+  catch (e) {
+    if (!missing(e)) { o.busy = false; if (b) b.disabled = false; say(errText(e)); return; }
+    v23 = false;   // ohne Teil 23: wie bisher (Mitteilung sofort)
+    if (!await qRun(() => rpc('course_answer_save', { p_q: id, p_body: t }))) { o.busy = false; if (b) b.disabled = false; return; }
+  }
+  if (v23 && notify) annLater(id, !old);
   o.busy = false; o.edit = false; o.draft = null; await qAfter(c);
-  say(old ? 'Antwort geändert' : 'Antwort veröffentlicht', { zurueck: async () => { if (await qRun(() => old ? rpc('course_answer_save', { p_q: id, p_body: old }) : rpc('course_answer_del', { p_q: id }), old ? 'Vorige Antwort ist wieder da' : 'Antwort zurückgenommen')) qAfter(c); } });
+  say(!old ? 'Antwort veröffentlicht' : notify ? 'Antwort geändert, alle werden benachrichtigt' : 'Antwort geändert, ohne Mitteilung', { zurueck: async () => {
+    const pend = !!ANN[id]; if (pend) { clearTimeout(ANN[id].t); delete ANN[id]; }
+    const f = !v23 ? () => old ? rpc('course_answer_save', { p_q: id, p_body: old }) : rpc('course_answer_del', { p_q: id })
+      : () => old ? rpc('course_answer_set', { p_q: id, p_body: old, p_undo: true, p_edited: oldEd }) : rpc('course_answer_del', { p_q: id });
+    if (await qRun(f, old ? 'Vorige Antwort ist wieder da' : 'Antwort zurückgenommen')) qAfter(c);
+  } });
 };
 ACT.qPin = async () => {
   const q = qOf(); if (!q) return; const on = !q.pinned, id = q.id, c = SH.o.c;
@@ -1602,9 +1668,21 @@ ACT.werPick = async el => {
 };
 function grabNeu() { if (SH.cur !== 'neu') return; SH.o.name = val('nName'); SH.o.a = val('nA') || SH.o.a; SH.o.b = val('nB') || SH.o.b; }
 ACT.create = async () => {
-  grabNeu(); const o = SH.o; if (!o.name) return say('Bitte einen Namen eintragen'); if (!o.lead) return say('Wähle die erste Leitung'); if (o.b < o.a) return say('Das Ende liegt vor dem Beginn');
-  const id = await run(() => rpc('admin_create_course', { p_name: o.name, p_start: o.a, p_end: o.b, p_lead: o.lead.id }), 'Lehrgang angelegt');
-  shutAll(); S.cur = id; S.tab = 0; keep(); S.ready = false; render(false); reload(true);
+  grabNeu(); const o = SH.o; if (!o.name) return say('Bitte einen Namen eintragen'); if (!o.own && !o.lead) return say('Wähle die erste Leitung'); if (o.b < o.a) return say('Das Ende liegt vor dem Beginn');
+  if (o.busy) return; o.busy = true;   // Doppeltippen
+  const tpl = o.tpl ? o.tpl.id : null;
+  let id;
+  try {
+    id = o.own ? await rpc('course_create_own', { p_name: o.name, p_start: o.a, p_end: o.b, p_template: tpl })
+      : await rpc('admin_create_course', { p_name: o.name, p_start: o.a, p_end: o.b, p_lead: o.lead.id, p_template: tpl });
+  } catch (e) {
+    o.busy = false;
+    // Teil 26 fehlt auf dem Server: Knopf für Lehrkräfte ausblenden
+    if (o.own && missing(e)) { if (S.tch) S.tch.t26 = false; shutAll(); render(false); say('Eigene Lehrgänge sind auf dem Server noch nicht eingerichtet.'); return; }
+    say(errText(e)); return;
+  }
+  say('Lehrgang angelegt');
+  shutAll(); S.cur = id; S.tab = 0; S.joinOpen = false; keep(); S.ready = false; render(false); reload(true);
 };
 /* Freigaben */
 ACT.aEv = el => { SH.o.ev = el.dataset.id; drawSheet(false); };
@@ -1798,7 +1876,8 @@ ACT.fbSave = async () => { const o = SH.o, t = ($('#fT') || {}).value || '';
 /* ================= Unterlagen ================= */
 ACT.openF = el => openFile(el.dataset.p, el.dataset.n);
 ACT.upPick = async el => { grabVis(); const v = el.dataset.v, f = await pickFile(v === 'pdf' ? 'application/pdf' : 'image/*', v === 'cam'); if (!f || SH.cur !== 'upload') return;
-  if (!/^image\/|pdf/.test(f.type)) return say('Nur PDF und Fotos'); const o = SH.o; o.file = await shrink(f);
+  if (!/^image\/|pdf/.test(f.type) && !isHeic(f)) return say('Nur PDF und Fotos'); const o = SH.o;
+  try { o.file = await shrink(f); } catch (e) { o.file = null; return say(errText(e)); }
   if (o.file.size > 26214400) { o.file = null; return say('Die Datei ist zu groß, höchstens 25 MB'); }
   o.name = (f.name || '').replace(/\.[a-z0-9]{1,5}$/i, '') || (v === 'pdf' ? 'Unterlage' : 'Foto ' + dm(TODAY())); drawSheet(false); };
 ACT.upClear = () => { SH.o.file = null; drawSheet(false); };
@@ -1829,13 +1908,14 @@ ACT.scan = () => {
 window.onQr = t => {
   const m = String(t || '').trim().toUpperCase().match(/^(?:FFLEHRGANG:)?([A-Z0-9]{6})$/);
   if (!m) { say('Das ist kein Lehrgangs-Code'); return; }
-  if (MODE !== 'mein') return;
+  if (MODE !== 'mein' && S.cur) return;   // Lehrerzimmer: nur ohne Lehrgang („Mit Code beitreten“)
   S.joinOpen = true; S.codeTyped = m[1]; render(false); const i = $('#code'); if (i) i.value = m[1]; ACT.codeCheck();
 };
 /* ================= Lernende: abgeben ================= */
 function grabSub() { if (SH.cur !== 'submit') return; const e = $('#sT'); if (e) SH.o.text = e.value; }
 ACT.subPick = async el => { grabSub(); const v = el.dataset.v, f = await pickFile(v === 'pdf' ? 'application/pdf' : 'image/*', v === 'cam'); if (!f || SH.cur !== 'submit') return;
-  if (!/^image\/|pdf/.test(f.type)) return say('Nur PDF und Fotos'); const s = await shrink(f);
+  if (!/^image\/|pdf/.test(f.type) && !isHeic(f)) return say('Nur PDF und Fotos'); let s;
+  try { s = await shrink(f); } catch (e) { return say(errText(e)); }
   if (s.size > 26214400) return say('Die Datei ist zu groß, höchstens 25 MB'); SH.o.file = s; SH.o.keep = false; drawSheet(false); };
 ACT.subClear = () => { grabSub(); SH.o.file = null; SH.o.keep = false; drawSheet(false); };
 async function afterSubmit(msg) { shutAll(); say(msg); await loadLearn().catch(() => {}); render(false); }
@@ -1868,7 +1948,8 @@ document.addEventListener('input', e => { if (e.target.id === 'werQ') { SH.o.q =
   if (e.target.id === 'qS') { S.qq = e.target.value; qRefresh(); const s = e.target.parentNode, b = $('.clr', s);
     if (S.qq && !b) s.insertAdjacentHTML('beforeend', `<button class="clr f" data-a="qClr" aria-label="Suche leeren">${ic('xmark')}</button>`); else if (!S.qq && b) b.remove(); }
   if (e.target.id === 'qT' && SH.cur === 'qask') qTyped(e.target);
-  if (e.target.id === 'aT' && SH.cur === 'frage') { SH.o.draft = e.target.value; const b = $('#aB'); if (b) b.disabled = !e.target.value.trim(); }
+  if (e.target.id === 'aT' && SH.cur === 'frage') { SH.o.draft = e.target.value; const b = $('#aB'); if (b) b.disabled = !e.target.value.trim();
+    const q = qOf(), n = $('#aN'); if (q && q.answer && n && !SH.o.notifyTouched) { SH.o.notify = bigChange(q.answer.body, e.target.value); n.classList.toggle('on', SH.o.notify); } }
   if (e.target.id === 'code') { S.codeTyped = e.target.value; if (S.codeInfo) { S.codeInfo = null; const p = e.target.selectionStart; render(false); const i = $('#code'); if (i) { i.focus(); try { i.setSelectionRange(p, p); } catch (x) {} } } } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && SH.cur) { e.preventDefault(); closeSheet(); } if (e.key === 'Enter' && e.target.id === 'code') ACT.codeCheck();
   if ((e.key === 'PageDown' || e.key === 'PageUp') && !SH.cur && weekShown() && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); wkChange(e.key === 'PageDown' ? 1 : -1); } });
@@ -1881,9 +1962,10 @@ window.appBack = () => { if (SH.cur) { closeSheet(); return true; } if (MODE ===
 window.openCopy = id => { const go = () => { if (S.copies.some(k => String(k.id) === String(id))) openSheet('copy', { id: String(id) }); };
   if (S.ready) loadMine().then(() => { render(false); go(); }).catch(go); else setTimeout(() => window.openCopy(id), 300); };
 let shownAt = Date.now();
-window.appShown = on => { if (on && S.ready && Date.now() - shownAt > 20000) { shownAt = Date.now(); reload(false); } };
+window.appShown = on => { if (!on) annAll(); if (on &&S.ready && Date.now() - shownAt > 20000) { shownAt = Date.now(); reload(false); } };
 try { if (APP && Android.theme) window.appTheme(String(Android.theme()).split("'")[0]); } catch (e) {}
 document.addEventListener('visibilitychange', () => { if (!document.hidden) window.appShown(true); });
+window.addEventListener('pagehide', () => annAll());
 
 /* ================= Test ohne Server (?demo=…, nur zum Ausprobieren in der Vorschau) ================= */
 const Demo = (() => {
@@ -1971,7 +2053,13 @@ const Demo = (() => {
     copy_keep: a => { D.copies.find(x => x.id === a.p_copy).teacher_changed = false; }, copy_hide: a => { D.copies.find(x => x.id === a.p_copy).state = 'ausgeblendet'; },
     copy_edit: a => { Object.assign(D.copies.find(x => x.id === a.p_copy), { title: a.p_title, on_date: a.p_date, at_time: a.p_time, place: a.p_place, state: 'geaendert', teacher_changed: false }); },
     admin_users: () => [{ id: 'u-x1', first_name: 'Karl', last_name: 'Neumann', role: 'teacher' }, { id: 'u-x2', first_name: 'Lea', last_name: 'Fischer' }],
-    admin_set_lead: () => {}, admin_create_course: () => C.id, admin_unset_lead: () => {},
+    admin_set_lead: () => {}, admin_create_course: a => { D.created = a; return C.id; }, admin_unset_lead: () => {},
+    /* Teil 26: ?demo=lehrerohne = Lehrkraft (Haken) ohne Lehrgang · &ohne26=1 = Teil 26 fehlt auf dem Server */
+    my_teacher: () => { if (Q.get('ohne26')) throw fail('Could not find the function public.my_teacher in the schema cache', { status: 404 });
+      return { teacher: !!role && role !== 'lernend' || R === 'lehrerohne', flag: R === 'lehrerohne', can_create: R === 'lehrerohne' || R === 'leitung' || R === 'lehrer' }; },
+    course_create_own: a => { if (Q.get('ohne26')) throw fail('Could not find the function public.course_create_own in the schema cache', { status: 404 });
+      D.created = a; if (!P.some(p => p.user_id === 'u-me')) { joined = true; P.unshift({ user_id: 'u-me', name: 'Test Person', role: 'leitung', status: 'aktiv', joined_at: t }); Object.assign(C, { name: a.p_name, starts_on: a.p_start, ends_on: a.p_end }); }
+      return C.id; },
     /* Pinnwand */
     course_post_save: a => { if (a.p_id) { Object.assign(D.posts.find(x => x.id === a.p_id), { body: a.p_body, pinned: a.p_pinned, to_role: a.p_to, edited_at: new Date().toISOString() }); return a.p_id; }
       const id = Date.now(); D.posts.push({ id, author: 'u-me', body: a.p_body, pinned: !!a.p_pinned, to_role: a.p_to, created_at: new Date().toISOString(), edited_at: null, deleted: false }); D.readN[id] = 0; return id; },
@@ -2009,8 +2097,12 @@ const Demo = (() => {
     course_question_del: a => { no22(); const q = findQ(a.p_q); if (q.user_id !== 'u-me') throw new Error('Zurückziehen kann nur, wer gefragt hat'); D.qs = D.qs.filter(x => x !== q); D.votes = D.votes.filter(v => v.q !== q.id); },
     course_question_vote: a => { no22(); let q = findQ(a.p_q); if (q.merged_into) q = findQ(q.merged_into); if (q.user_id === 'u-me') throw new Error('Das ist deine eigene Frage');
       D.votes = D.votes.filter(v => !(v.q === q.id && v.u === 'u-me')); if (a.p_on) D.votes.push({ q: q.id, u: 'u-me', via: null }); return qn(q.id); },
-    course_answer_save: a => { no22(); const q = findQ(a.p_q), o = D.ans[q.id]; if (o) { o.body = a.p_body; o.edited_at = new Date().toISOString(); } else D.ans[q.id] = { body: a.p_body, author: 'u-me', created_at: new Date().toISOString(), edited_at: null }; },
+    course_answer_save: a => { no22(); const q = findQ(a.p_q), o = D.ans[q.id]; if (!o || o.body !== a.p_body) (D.notes = D.notes || []).push({ q: q.id, kind: o ? 'geändert' : 'neu', alt: true }); if (o) { o.body = a.p_body; o.edited_at = new Date().toISOString(); } else D.ans[q.id] = { body: a.p_body, author: 'u-me', created_at: new Date().toISOString(), edited_at: null }; },
     course_answer_del: a => { no22(); delete D.ans[+a.p_q]; },
+    /* Teil 23: still speichern, Mitteilung getrennt (D.notes zeigt im Test, was verschickt wurde) */
+    course_answer_set: a => { no22(); if (Q.get('ohne23')) throw fail('Could not find the function public.course_answer_set in the schema cache', { status: 404 });
+      const q = findQ(a.p_q), o = D.ans[q.id]; if (o) { o.body = a.p_body; o.edited_at = a.p_undo ? a.p_edited : new Date().toISOString(); } else D.ans[q.id] = { body: a.p_body, author: 'u-me', created_at: new Date().toISOString(), edited_at: null }; },
+    course_answer_announce: a => { if (!D.ans[+a.p_q]) return false; (D.notes = D.notes || []).push({ q: +a.p_q, kind: a.p_new ? 'neu' : 'geändert' }); return true; },
     course_question_pin: a => { no22(); findQ(a.p_q).pinned = !!a.p_on; },
     course_question_area: a => { no22(); findQ(a.p_q).area = a.p_area; },
     course_question_merge: a => { no22(); const s = findQ(a.p_src), d = findQ(a.p_dst);
@@ -2027,7 +2119,7 @@ const Demo = (() => {
   const own = () => [{ id: 1, type: 'own', date: M(2), time: '15:30', end: '16:30', title: 'Signalbilder üben', loc: 'zu Hause' },
     { id: 2, type: 'own', date: M(5), time: '10:00', end: '12:00', title: 'Lerngruppe Prüfungsvorbereitung', loc: 'Bibliothek' },
     { id: 3, type: 'lg', date: M(1), time: '08:00', title: 'Kopie (bleibt außen vor)' }];
-  return { own, async api(path, method, body) {
+  return { own, D, async api(path, method, body) {   // D nur zum Nachsehen beim Testen (Demo-Daten)
     await new Promise(r => setTimeout(r, 120));
     if (Q.get('ohne22') && /ends_at/.test(path)) throw fail('column course_events.ends_at does not exist', { status: 400 });
     if (path.startsWith('rpc/')) { const f = F[path.slice(4)]; if (!f) throw fail('Demo: ' + path); const r = f(body || {}); return r === undefined ? null : JSON.parse(JSON.stringify(r)); }
@@ -2036,6 +2128,7 @@ const Demo = (() => {
     const staff = role !== 'lernend', cp = x => JSON.parse(JSON.stringify(x));
     if (tb === 'course_posts') return cp(D.posts.filter(p => !p.deleted && (staff || p.to_role === 'alle')).sort((a, b) => (b.pinned - a.pinned) || b.created_at.localeCompare(a.created_at)));
     if (tb === 'course_post_reads') return cp(D.reads);
+    if (tb === 'profiles') return [{ teacher: R === 'lehrerohne' || R === 'lehrer' }];
     if (tb === 'course_tasks') return cp(D.tasks.slice().sort((a, b) => (a.due_at || '9').localeCompare(b.due_at || '9')));
     if (tb === 'course_submissions') return cp(D.subs.filter(s => staff || s.user_id === 'u-me'));
     if (tb === 'course_files') return cp(D.files.filter(f => staff || f.visibility === 'alle' || (f.visibility === 'datum' && f.visible_from <= t)));

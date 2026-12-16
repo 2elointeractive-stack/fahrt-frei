@@ -21,7 +21,7 @@ const st=c=>ST[c.id]||(ST[c.id]={folders:[],items:{},loaded:!LIVE});
 
 /* Wer darf ordnen? Lehrer der Gruppe (oder App-Admin) und „Material“ */
 function canShelf(c){if(!c||!c.grp)return false;const p=U[0]||{};
-  if(LIVE)return !!(p.admin||(p.teacher&&c.mem.includes(0))||((c.roles&&c.roles[0])||[]).includes('material'));
+  if(LIVE)return !!(amTeacher(c)||((c.roles&&c.roles[0])||[]).includes('material'));
   return (c.admins||[]).includes(0)}   // Vorschau ohne Server: Admin spielt „Material“
 
 /* Alles Geteilte aus dem Chat */

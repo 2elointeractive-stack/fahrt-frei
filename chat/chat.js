@@ -329,7 +329,7 @@ function msgEl(m,prev,next,delay){
   w.className='m'+(mine?' mine':'')+(first?' gap':'');w.dataset.id=m.id;
   if(delay>=0)w.style.animationDelay=delay*35+'ms';else w.style.animation='none';
   const showAv=cur.grp&&!mine;
-  w.innerHTML=`<span class="swipe">${I.reply}</span>`+(cur.grp?`<span class="sp-av">${showAv&&lastOf?av(m.f,28,false):''}</span>`:'')+`<div class="col">${showAv&&first?`<span class="from" style="color:${NCOL[(U[m.f]?.c||6)%NCOL.length]}">${esc(U[m.f]?.fn||'?')}${U[m.f]?.teacher?'<small>Ausbilderin</small>':''}</span>`:''}${body(m,mine,lastOf)}${reacts(m)}</div>`;
+  w.innerHTML=`<span class="swipe">${I.reply}</span>`+(cur.grp?`<span class="sp-av">${showAv&&lastOf?av(m.f,28,false):''}</span>`:'')+`<div class="col">${showAv&&first?`<span class="from" style="color:${NCOL[(U[m.f]?.c||6)%NCOL.length]}">${esc(U[m.f]?.fn||'?')}${(typeof tchIn==='function'?tchIn(cur,m.f):U[m.f]?.teacher)?'<small>Ausbilderin</small>':''}</span>`:''}${body(m,mine,lastOf)}${reacts(m)}</div>`;
   wire(w,m);gest(w,m);return w}
 function meta(m,mine){const st=!mine?'':m.r===-1?I.clock:m.r===undefined||m.r===0?I.tick1:I.tick2(m.r===2);
   return `<span class="meta">${m.edited&&!m.del?'bearbeitet · ':''}${m.time||''}${st}</span>`}
@@ -801,7 +801,7 @@ function renderInfo(B){const c=cur;const isAdm=c.admins.includes(0);
    <div class="group glass st" style="--i:1">${row('iInv',I.link,'','Einladungslink','fahrtfrei.app/g/'+c.id)}${row('iMute',I.mute,'g',c.muted?'Ton wieder an':'Stummschalten','')}</div>
    <div class="section">${c.mem.length} Mitglieder</div><div class="group glass" id="iMem"></div>`);
   const M=$('iMem');c.mem.slice().sort((a,b)=>(c.admins.includes(b)?1:0)-(c.admins.includes(a)?1:0)).forEach((u,i)=>{const p=U[u];if(!p)return;const b=document.createElement('button');b.className='mem';
-    b.innerHTML=`${av(u,40)}<span class="tx"><b>${esc(u===0?name(0)+' (du)':name(u))}</b><span>${dotOf(u)[0]}${p.msg?' · '+esc(p.msg):''}</span></span>${c.admins.includes(u)?`<span class="role">${p.teacher?'Ausbilderin':'Gruppen-Admin'}</span>`:''}`;
+    b.innerHTML=`${av(u,40)}<span class="tx"><b>${esc(u===0?name(0)+' (du)':name(u))}</b><span>${dotOf(u)[0]}${p.msg?' · '+esc(p.msg):''}</span></span>${c.admins.includes(u)?`<span class="role">${(typeof tchIn==='function'?tchIn(c,u):p.teacher)?'Ausbilderin':'Gruppen-Admin'}</span>`:''}`;
     b.onclick=()=>u!==0&&memberSheet(u,isAdm);M.appendChild(b)});
   const rows=c.mem.filter(u=>U[u]&&(u===0?me.learn:U[u].week>0)).map(u=>[u===0?'Du':U[u].fn,u===0?140:U[u].week]);const mx=Math.max(1,...rows.map(r=>r[1]));
   const l=document.createElement('div');l.className='lern glass';

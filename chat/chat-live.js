@@ -58,6 +58,10 @@ function ux(id){if(!id)return -1;if(S&&id===S.uid)return 0;if(UID[id]===undefine
 const uu=i=>i===0?S.uid:UIDR[i];
 function hashC(id){let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))|0;return Math.abs(h)}
 const PSEL='id,first_name,last_name,avatar_path,status,status_msg,show_online,read_receipts,show_learn,approved,is_admin,banned_until,teacher';
+/* Lehrkraft = Haken vom Admin ODER Lehrkraft in einem laufenden Lehrgang (Server Teil 26: berechnete Spalte is_teacher).
+   Ohne Teil 26 kennt der Server die Spalte nicht (400) → dann zählt nur der Haken. */
+let T26=true;
+const profs=(q='')=>api('profiles?select='+PSEL+(T26?',is_teacher':'')+q).catch(e=>{if(!T26||e.status!==400)throw e;T26=false;return api('profiles?select='+PSEL+q)});
 /* Profilbilder (Wunsch 10.12.2026): öffentlicher Speicher „avatars“, Ordner = eigene Kennung (server/supabase-chat.sql) */
 const avUrl=p=>p?SB.url+'/storage/v1/object/public/avatars/'+p.split('/').map(encodeURIComponent).join('/'):undefined;
 /* Bild quadratisch zuschneiden (Mitte), 320 px, JPEG – klein genug für schnelle Listen */
@@ -83,7 +87,7 @@ async function dropAvatar(){const old=myRow&&myRow.avatar_path;if(!old)return;
     toast('Profilbild entfernt')}catch(e){toast('Entfernen ging nicht')}}
 let myRow=null;
 function putProfile(p){const i=ux(p.id);const o=U[i]||(U[i]={});delete o.ghost;  // echtes Profil da: kein Platzhalter mehr (sonst bleibt ein angenommener Kontakt unsichtbar)
-  Object.assign(o,{fn:p.first_name||(i===0?'':'?'),ln:p.last_name||'',c:hashC(p.id)%10,st:p.status||'av',on:i===0||istDa(p.id,o),msg:p.status_msg||'',admin:!!p.is_admin,teacher:!!p.teacher,
+  Object.assign(o,{fn:p.first_name||(i===0?'':'?'),ln:p.last_name||'',c:hashC(p.id)%10,st:p.status||'av',on:i===0||istDa(p.id,o),msg:p.status_msg||'',admin:!!p.is_admin,teacher:!!(p.is_teacher||p.teacher),
     pend:!p.approved||undefined,ban:p.banned_until&&new Date(p.banned_until)>new Date()?'gesperrt':undefined,
     show:p.show_online!==false,receipts:p.read_receipts!==false,learn:p.show_learn!==false,blocked:BLK.has(p.id)||undefined});
   if('avatar_path' in p)o.img=avUrl(p.avatar_path);
@@ -99,6 +103,9 @@ function dayLabel(iso){const d=new Date(iso),t=new Date();const n=Math.round((ne
 let MSEL='id,chat_id,sender,kind,body,card,data,file_path,file_name,file_size,reply_to,forwarded,edited_at,deleted,created_at';
 // „*“: neue Spalten (Teil 13: Gruppenbild, Gruppeneinstellungen) kommen mit, sobald der Server sie hat – vorher kein Fehler
 const CSEL='*,chat_members(user_id,role,last_read_at,muted,extra,joined_at)';
+// Teil 26: i_teach je Gruppe („ich habe hier Lehrer-Rechte“, berechnet, nicht in „*“). Fehlt der Teil (400), ohne weiter.
+let CT26=true;
+const chatsGet=()=>api('chats?select='+CSEL+(CT26?',i_teach':'')).catch(e=>{if(!CT26||e.status!==400)throw e;CT26=false;return api('chats?select='+CSEL)});
 let RAW={},RX={},PEND={},BLK=new Set(),lastId=0,lastFull=0,visible=!APP,polling=false,pollT=null,tmpId=1e12;
 let LOC=LS.get('loc',{chats:{},hidden:[]});const saveLoc=()=>LS.set('loc',LOC);
 const isTmp=id=>id>=1e12;
@@ -175,11 +182,13 @@ function putChat(r){let c=chatOf(r.id);if(!c){c={id:r.id,msgs:[],unread:0};C.pus
   // Rollen (Teil 6): ks1, ks2, material, pate, clown · „Neu dabei“ aus dem Beitrittsdatum
   c.roles={};c.joinedAt={};mem.forEach(x=>{const i=ux(x.user_id);c.roles[i]=x.extra||[];c.joinedAt[i]=x.joined_at?Date.parse(x.joined_at):0});
   if(!c.grp)c.with=c.mem.find(u=>u!==0);
+  c.iTeach=typeof r.i_teach==='boolean'?r.i_teach:undefined;   // Teil 26: eine Quelle für amTeacher (chat-v4.js)
   c.ttl=r.ttl_secs||0;c.srv17='ttl_secs' in r;
   c.pin=r.pinned_message||null;c.muted=!!(mine&&mine.muted);
   // Teil 13: Gruppenbild + Gruppeneinstellungen (fehlen die Spalten, gilt der alte Stand: nur Admins ändern die Info)
   c.picPath=r.avatar_path||null;c.pic=avUrl(r.avatar_path);c.srv13=('only_admins_info' in r);
   c.rules={send:!!r.only_admins_send,info:r.only_admins_info!==false,add:!!r.only_admins_add};
+  c.nocode=!!c.grp&&('invite_code' in r)&&!r.invite_code;   // Gruppe ohne Einladungscode (z. B. Lehrerzimmer, Teil 23): kein QR, kein Teilen
   const sr=mine&&mine.last_read_at;if(!c.myRead||(sr&&Date.parse(sr)>Date.parse(c.myRead)))c.myRead=sr||c.myRead||null;
   c.others=mem.filter(x=>x.user_id!==S.uid).map(x=>({u:ux(x.user_id),t:x.last_read_at?Date.parse(x.last_read_at):0}));
   const lp=LOC.chats[c.id]||{};c.pinned=!!lp.pinned;c.archived=!!lp.archived;return c}
@@ -191,7 +200,7 @@ async function loadReacts(ids,replace){ids=ids.filter(i=>!isTmp(i));
     if(replace)part.forEach(i=>delete RX[i]);
     rows.forEach(r=>{const o=RX[r.message_id]=RX[r.message_id]||{};(o[r.emoji]=o[r.emoji]||[]).push(ux(r.user_id))})}}
 async function loadAll(){
-  const [pr,ch,ms,bl]=await Promise.all([api('profiles?select='+PSEL),api('chats?select='+CSEL),api('messages?select='+MSEL+'&order=id.desc&limit=600'),api('blocks?select=blocked')]);
+  const [pr,ch,ms,bl]=await Promise.all([profs(),chatsGet(),api('messages?select='+MSEL+'&order=id.desc&limit=600'),api('blocks?select=blocked')]);
   BLK=new Set(bl.map(b=>b.blocked));myRow=null;pr.forEach(putProfile);
   /* Nur die neuesten 600 kommen neu – ältere, schon geladene Nachrichten behalten (sonst standen sie nach 5 min als „gelöscht“ da, 10.12.2026) */
   const minId=ms.length>=600?Math.min(...ms.map(r=>r.id)):0,OLD=RAW;RAW={};
@@ -345,14 +354,14 @@ async function poll(){
     else{
       const oc=cur&&shown==='pChat'?cur:null;
       // mit Überlappung abfragen: gleichzeitig gesendete Nachrichten können eine kleinere Nummer haben, aber später gespeichert sein (10.12.2026)
-      const tasks=[api('chats?select='+CSEL),api('messages?select='+MSEL+'&id=gt.'+Math.max(0,lastId-30)+'&order=id.asc&limit=300')];
+      const tasks=[chatsGet(),api('messages?select='+MSEL+'&id=gt.'+Math.max(0,lastId-30)+'&order=id.asc&limit=300')];
       if(oc)tasks.push(api('messages?select=id,edited_at&chat_id=eq.'+oc.id+'&order=id.desc&limit=80'));
       const [ch,nm,win]=await Promise.all(tasks);
       const ms=c=>c&&c.grp?c.mem.join()+'|'+c.admins.join():'',vorM=ms(cur);
       syncChats(ch);
       // Neues Mitglied (gescannt oder hinzugefügt): Profil gleich holen und die offene Gruppeninfo nachziehen – jede Kennung nur einmal versuchen
       const neuM=[...new Set(C.flatMap(c=>c.mem))].filter(u=>u>0&&(!U[u]||U[u].ghost)&&!NOPROF.has(u));neuM.forEach(u=>NOPROF.add(u));
-      if(neuM.length||nm.some(r=>!U[ux(r.sender)]))(await api('profiles?select='+PSEL)).forEach(putProfile);
+      if(neuM.length||nm.some(r=>!U[ux(r.sender)]))(await profs()).forEach(putProfile);
       if(cur&&window.infoNeu&&(ms(cur)!==vorM||neuM.length))infoNeu(cur);   // erst zeichnen, wenn die Profile da sind
       const fresh=nm.filter(r=>!(RAW[r.chat_id]&&RAW[r.chat_id].has(r.id)));   // wegen der Überlappung: Reaktionen nur für wirklich neue (sonst doppelt gezählt)
       nm.forEach(r=>{(RAW[r.chat_id]=RAW[r.chat_id]||new Map()).set(r.id,r);lastId=Math.max(lastId,r.id)});
@@ -493,7 +502,7 @@ function delChat(c){
 
 /* Neuer Chat: nur Leute, die freigeschaltet sind (der Server zeigt keine anderen) */
 startDm=async function(u){closeSheet();let c=C.find(x=>!x.grp&&x.with===u);
-  try{if(!c){const id=await rpc('start_dm',{other:uu(u)});syncChats(await api('chats?select='+CSEL));c=chatOf(id);if(c)c.msgs=buildList(c)}
+  try{if(!c){const id=await rpc('start_dm',{other:uu(u)});syncChats(await chatsGet());c=chatOf(id);if(c)c.msgs=buildList(c)}
     if(!c)return;c.archived=false;LOC.chats[c.id]=Object.assign(LOC.chats[c.id]||{},{pinned:c.pinned,archived:false});saveLoc();renderList(false);openChat(c.id)}
   catch(e){toast('Chat ließ sich nicht öffnen: '+e.message)}};
 pickPerson=function(){const P=people().sort((a,b)=>name(a).localeCompare(name(b),'de'));
@@ -695,6 +704,11 @@ $('r1').onclick=async()=>{const email=$('mail').value.trim().toLowerCase();busy(
   try{await authCall('otp',{email,create_user:true});regMail=email;$('code').value='';$('r2').disabled=true;regErr(2,'');
     $('codeTx').textContent='Wir haben dir einen '+OTP_LEN+'-stelligen Code an '+email+' geschickt. Schau auch im Spam-Ordner nach.';regTo(2)}
   catch(e){regErr(1,friendly(e))}finally{busy($('r1'),false);$('mail').oninput()}};
+/* Anmeldecode vom Admin (Mail kam nicht an): ohne neue Mail gleich zur Code-Eingabe – eine neue Mail würde den Code ungültig machen */
+{const r1=$('r1');if(r1&&!$('r1c')){r1.insertAdjacentHTML('afterend','<button class="link" id="r1c">Ich habe einen Code vom Admin</button>');
+  $('r1c').onclick=()=>{const email=$('mail').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){regErr(1,'Bitte zuerst deine E-Mail-Adresse eintragen.');return}
+    regErr(1,'');regMail=email;$('code').value='';$('r2').disabled=true;regErr(2,'');
+    $('codeTx').textContent='Gib den Code ein, den du vom Admin bekommen hast. Er gilt ca. 1 Stunde.';regTo(2)}}}
 $('code').maxLength=OTP_LEN;
 $('code').oninput=()=>{const v=$('code').value.replace(/\D/g,'').slice(0,OTP_LEN);$('code').value=v;$('r2').disabled=v.length<OTP_LEN;if(v.length===OTP_LEN)verify()};
 $('r2').onclick=verify;
@@ -810,6 +824,7 @@ function liveUserSheet(r,after){if(!r)return;const fn=r.first_name||'diese Perso
    (adm?'<div class="row"><span class="tx"><b>Zuletzt online</b></span><span class="val">'+(r.last_seen?esc(seenTxt(r.last_seen).replace(/^online /,'').replace('jetzt online','gerade jetzt'))+(r.seen_device?' · '+esc(r.seen_device):''):'noch nicht erfasst')+'</span></div>':'')+
    '<div class="row"><span class="tx"><b>Offene Meldungen</b></span><span class="val">'+r.reports+'</span></div>'+
    '<div class="row"><span class="tx"><b>Verwarnt</b></span><span class="val">'+r.warn_count+'×</span></div></div>'+
+   (adm?'<div class="group glass" style="margin-top:12px">'+row('uCode',KEYI,'b','Anmeldecode erzeugen','Wenn die Anmelde-Mail nicht ankommt')+'</div>':'')+
    (r.is_admin?'<div class="hint">Das ist ein Admin-Konto.</div>':
     (adm?'<div class="section">Rolle</div><div class="seg in" id="roSeg"><div class="lens"></div><button>Nutzer</button><button>Moderator</button></div><div class="hint">Moderatoren bearbeiten Meldungen, schalten stumm und verwarnen. E-Mails, Sperren und Löschen bleiben bei dir.</div>':'')+
     '<div class="group glass" style="margin-top:12px">'+row('uWarn',I.flag,'b','Verwarnen','Nachricht von der Verwaltung an '+esc(fn))+'</div>'+
@@ -824,6 +839,7 @@ function liveUserSheet(r,after){if(!r)return;const fn=r.first_name||'diese Perso
    '<div class="hint" style="text-align:center">Private Nachrichten von '+esc(fn)+' kann niemand lesen.</div>',()=>{
     if($('roSeg'))seg($('roSeg'),r.role==='mod'?1:0,i=>{const ro=i?'mod':'user';rpc('admin_set_role',{u:r.id,r:ro}).then(()=>{r.role=ro;toast(fn+(i?' ist jetzt Moderator':' ist kein Moderator mehr'));reloadAdmin()}).catch(e=>toast('Ging nicht: '+e.message))});
     if($('uWarn'))$('uWarn').onclick=()=>warnLive(r,after);
+    if($('uCode'))$('uCode').onclick=()=>codeLive(r);
     if($('muSeg'))seg($('muSeg'),mh,i=>mh=i);
     if($('uMute'))$('uMute').onclick=()=>act(rpc('mod_mute',{u:r.id,hours:M[mh][1]}),fn+' ist stumm ('+M[mh][0]+')');
     if($('uUnmute'))$('uUnmute').onclick=()=>act(rpc('mod_mute',{u:r.id,hours:0}),fn+' darf wieder schreiben');
@@ -831,6 +847,19 @@ function liveUserSheet(r,after){if(!r)return;const fn=r.first_name||'diese Perso
     if($('uBan'))$('uBan').onclick=()=>act(rpc('admin_ban',{u:r.id,days:D[dur][1],reason:$('why').value.trim(),scope:scope?'app':'chat'}),fn+' ist gesperrt ('+D[dur][0]+(scope?', ganze App':', nur Chat')+')');
     if($('uUnban'))$('uUnban').onclick=()=>act(rpc('admin_ban',{u:r.id,days:0,reason:'',scope:'chat'}),'Sperre aufgehoben');
     if($('uDel'))$('uDel').onclick=()=>confirm2(nm(r)+' löschen?','Konto, Profil und alle Nachrichten von '+fn+' werden gelöscht. Das geht nicht rückgängig.','Löschen',()=>act(rpc('admin_delete_user',{u:r.id}),'Konto gelöscht'))})}
+/* Notlösung Anmeldung (nur Admin): Anmeldecode über die Edge Function „admin-code“ (server/admin-code-function.ts).
+   Der Code ist derselbe wie in der Anmelde-Mail und wird im normalen Anmelde-Bildschirm eingegeben. Er steht nur hier, nirgends gespeichert. */
+const KEYI='<svg viewBox="0 0 24 24"><path d="M8.5 9a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9zM11.7 10.3L19 3M16.5 5.5l2.5 2.5M14.3 7.7l1.8 1.8"/></svg>';
+async function codeLive(r){const fn=r.first_name||'Die Person',b=$('uCode');if(!b||b.disabled)return;b.disabled=true;
+  try{const res=await fetch(SB.url+'/functions/v1/admin-code',{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({user_id:r.id})}).catch(()=>{throw Object.assign(new Error('Keine Internetverbindung'),{offline:true})});
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok||!j.code)throw new Error(res.status===404&&!j.error?'Die Funktion ist auf dem Server noch nicht eingerichtet':j.error||('Fehler '+res.status));
+    const c=String(j.code);
+    openSheet('<div class="stitle">Anmeldecode für '+esc(fn)+'</div><div class="stext">'+esc(fn)+' trägt in der Anmeldung die E-Mail-Adresse ein, tippt auf „Ich habe einen Code vom Admin“ und gibt diesen Code ein. Ein neues „Code schicken“ macht ihn ungültig.</div>'+
+      '<div class="glass" id="acBox" style="margin-top:14px;padding:18px 12px;border-radius:20px;text-align:center;font:700 40px/1.1 ui-monospace,Consolas,monospace;letter-spacing:.18em;user-select:all">'+esc(c)+'</div>'+
+      '<div class="hint" style="text-align:center">Gilt ca. 1 Stunde, nur einmal. Nur persönlich weitergeben.</div><button class="btn ghost" style="margin-top:10px" id="acCopy">Kopieren</button>',()=>{
+      $('acCopy').onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('Code kopiert'),()=>toast('Kopieren ging nicht'))}})}
+  catch(e){toast('Ging nicht: '+e.message);if($('uCode'))$('uCode').disabled=false}}
 function warnLive(r,after){const fn=r.first_name||'Die Person';openSheet('<div class="stitle">'+esc(fn)+' verwarnen</div><div class="stext">'+esc(fn)+' sieht die Nachricht beim nächsten Öffnen des Chats. Bisher verwarnt: '+r.warn_count+'×.</div>'+
   '<textarea class="inp" id="wT" rows="3" maxlength="400">Bitte halte dich an die Regeln. Beim nächsten Mal folgt eine Sperre.</textarea><button class="btn pri" id="wGo" style="margin-top:14px">Verwarnung schicken</button>',()=>{
   $('wGo').onclick=()=>rpc('mod_warn',{u:r.id,msg:$('wT').value.trim()}).then(()=>{closeSheet();toast(fn+' wurde verwarnt');reloadAdmin();after&&after()}).catch(e=>toast('Ging nicht: '+e.message))})}

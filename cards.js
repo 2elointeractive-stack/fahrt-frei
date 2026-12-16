@@ -1,5 +1,6 @@
 /* Karteikarten (CardsPage.kt): Stapel wählen, antippen zum Umdrehen, „Nochmal / Unsicher / Gewusst“ oder wegwischen.
-   Wortlaut und Definitionen selbst eintippen (Wortvergleich). Verwalten: Stapel aufklappen, Karten ändern/löschen, Stapel anlegen. */
+   Wortlaut und Definitionen selbst eintippen (Wortvergleich). Alle Karten: suchen (auch mit Tippfehlern), Stapel-Chips,
+   „Zuletzt angesehen“, Stapel aufklappen; Tipp auf eine Karte = Ansicht (Blatt, ‹ › / Wischen), Stift = bearbeiten. */
 'use strict';
 const plain = (s) => String(s || '').replace(/\[\[/g, '').replace(/\]\]/g, '');
 /* [[…]] = im PDF rot markiert → rot und fett */
@@ -45,12 +46,14 @@ const HM = {
   move: 'M3 7h7l2 2h9v10H3zM12 13h5M15 11l2 2-2 2', flag: 'M5 21V4M5 4h11l-2 4 2 4H5', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   wl: 'M6 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6', def: 'M12 6.5C10.3 5 7.8 4.5 4 4.5v13c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-13c-3.8 0-6.3.5-8 2zM12 6.5v13',
   unmark: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+  eye: 'M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
 };
 /* weitere Linien-Symbole der Karten-Seite */
 const KI = {
   check: 'M5 12.5l4.5 4.5L19 7.5', plus: 'M12 5v14M5 12h14', pen: 'M15.5 4.5l4 4L9 19H5v-4zM13.5 6.5l4 4', chevD: 'M6 9.5l6 6 6-6',
   play: 'M8.5 6.2v11.6a1 1 0 0 0 1.52.85l9.3-5.8a1 1 0 0 0 0-1.7l-9.3-5.8A1 1 0 0 0 8.5 6.2z', x: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
   warn: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 7.8v4.9M12 16v.1', chevL: 'M14.5 5.5L8 12l6.5 6.5',
+  chevR: 'M9.5 5.5L16 12l-6.5 6.5',
 };
 /* Stand einer Karte: gewusst (grün), unsicher (gelb), noch nicht gelernt (grau) */
 const KST = { g: 'var(--green)', u: 'var(--yellow)', n: 'rgba(var(--fg),.28)' };
@@ -58,12 +61,59 @@ const kst = (c) => c.weak ? 'u' : c.seen ? 'g' : 'n';
 const KNAME = { normal: 'Normal', wortlaut: 'Wortlaut', definition: 'Definition' };
 const kindOf = (k) => Content.KIND[k] ? k : 'normal';
 const nK = (n) => n === 1 ? '1 Karte' : `${n} Karten`;
+const KSTN = { g: 'Gewusst', u: 'Unsicher', n: 'Noch nicht gelernt' };
+/* Kartensuche (Vorschau karten-ansehen.html, 16.12.2026): jedes Wort muss passen – genau oder ähnlich geschrieben
+   (ein Tippfehler, ab 8 Buchstaben zwei). Gleiche Regeln wie Fz in CardsPage.kt. */
+const Fz = {
+  WORD: /[\p{L}\p{N}]+/gu,
+  toks: (q) => fold(String(q || '').trim()).split(/\s+/).filter(Boolean),
+  lev(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    const v = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      let prev = v[0], best = i; v[0] = i;
+      for (let j = 1; j <= b.length; j++) { const t = v[j]; v[j] = Math.min(v[j] + 1, v[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; best = Math.min(best, v[j]); }
+      if (best > max) return max + 1;
+    }
+    return v[b.length];
+  },
+  near(t, w) { const m = t.length >= 8 ? 2 : 1; return this.lev(t, w, m) <= m || (w.length > t.length && this.lev(t, w.slice(0, t.length), m) <= m); },
+  /* null = passt nicht; kleiner = besser (Frage vor Antwort, genau vor ähnlich) */
+  score(c, toks) {
+    const q = fold(plain(c.q)), a = fold(plain(c.a)); let s = 0;
+    for (const t of toks) {
+      if (hitAt(q, t) >= 0) continue;   // hitAt: „zs 1“ findet nicht Zs 10
+      if (hitAt(a, t) >= 0) { s += 1; continue; }
+      if (t.length < 4) return null;
+      if ((q.match(this.WORD) || []).some(w => this.near(t, w))) { s += 2; continue; }
+      if ((a.match(this.WORD) || []).some(w => this.near(t, w))) { s += 3; continue; }
+      return null;
+    }
+    return s;
+  },
+  /* Karten sortiert nach Treffergüte, bei gleicher Güte in der alten Reihenfolge */
+  find(list, toks) { return list.map((c, i) => [c, this.score(c, toks), i]).filter(x => x[1] != null).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); },
+  /* Treffer markieren: genau = unterlegt, ähnlich = gestrichelt; cut = lange Antwort beginnt kurz vor dem ersten Treffer */
+  marked(s0, toks, cut) {
+    const s = plain(s0), f = fold(s); if (!toks.length || f.length !== s.length) return esc(s);
+    const R = [];
+    toks.forEach(t => { let i = f.indexOf(t); while (i >= 0) { R.push([i, i + t.length, '']); i = f.indexOf(t, i + t.length); } });
+    toks.filter(t => t.length >= 4 && !f.includes(t)).forEach(t => { for (const m of f.matchAll(this.WORD)) if (this.near(t, m[0])) R.push([m.index, m.index + m[0].length, 'fz']); });
+    R.sort((x, y) => x[0] - y[0]);
+    let st = 0; if (cut && R.length && R[0][0] > 60) { const k = s.lastIndexOf(' ', R[0][0] - 24); st = k > 0 ? k + 1 : R[0][0] - 24; }
+    let o = st ? '… ' : '', p = st;
+    R.forEach(([a, b, cls]) => { if (a < p) return; o += esc(s.slice(p, a)) + `<mark${cls ? ' class="fz"' : ''}>` + esc(s.slice(a, b)) + '</mark>'; p = b; });
+    return o + esc(s.slice(p));
+  },
+};
+/* Zuletzt angesehene Karten (pro Gerät, wie „recentCards“ in Android) */
+const cardKey = (c) => c.id || 'q|' + plain(c.q);
 /* Kleiner Ring fürs Tagesziel (wie Home.ring, ohne Zahl) */
 function ringSm(done, goal, s = 38) { const sw = 4, r = (s - sw) / 2 - 1, C = 2 * Math.PI * r, f = Math.min(1, done / goal);
   return `<svg class="rg" width="${s}" height="${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="rgba(var(--fg),.12)" stroke-width="${sw}"/><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}" transform="rotate(-90 ${s / 2} ${s / 2})"${f > 0 ? '' : ' visibility="hidden"'}/></svg>`; }
 const Cards = {
   deck: 'Alle', idx: 0, again: [], againDeck: '', fromAgain: false, listView: false, query: '', flipped: false, cur: null, openDecks: new Set(),
-  sel: null, filt: 0, res: new Map(), chipX: null,   // Mehrfachauswahl (Set) · Suchfilter · Ergebnisse der Runde · Stelle der Stapel-Chips
+  sel: null, filt: 0, res: new Map(), chipX: null, fdeck: 'Alle',   // Mehrfachauswahl (Set) · Stand-Filter · Ergebnisse der Runde · Stelle der Stapel-Chips · Stapel-Chip in „Alle Karten“
   openDeck(d) { this.deck = d; this.idx = 0; this.listView = false; this.sel = null; this.res = new Map(); },
   deckCards() {
     const C = Content.cards;
@@ -75,11 +125,11 @@ const Cards = {
     const head = h(`<div class="thead"><h1>Karteikarten</h1></div>`);
     head.append(press(h(`<button class="ibtn glass" aria-label="Eigene Karte">${ico('M12 5v14M5 12h14')}</button>`), () => this.edit(null)));
     col.append(head);
-    col.append(Seg(['Lernen', 'Verwalten'], this.listView ? 1 : 0, (i) => { this.listView = i === 1; this.sel = null; render(1, false); }));
+    col.append(Seg(['Lernen', 'Alle Karten'], this.listView ? 1 : 0, (i) => { this.listView = i === 1; this.sel = null; render(1, false); }));
     if (this.listView) this.buildList(col); else this.buildLearn(col);
     stagger(col);
   },
-  /* Stapel-Chips beim Lernen: Farbpunkt wie das Kästchen in „Verwalten“, Anzahl; die gewählte Auswahl rückt in die Mitte */
+  /* Stapel-Chips beim Lernen: Farbpunkt wie das Kästchen in „Alle Karten“, Anzahl; die gewählte Auswahl rückt in die Mitte */
   fillChips() {
     const r = this.chips; if (!r) return; const keep = r.scrollLeft; r.innerHTML = '';
     const C = window.Lg ? Lg.cards() : Content.cards, per = new Map(); C.forEach(c => per.set(c.deck, (per.get(c.deck) || 0) + 1));   // gesperrte Module zählen nicht mit (lehrgang.js)
@@ -180,13 +230,17 @@ const Cards = {
       if (!c.look || c.look === 'free') v.append(h(`<div class="ans" style="font-size:${fs}px;font-weight:${c.a.length > 80 ? 500 : 600}">${this.answer(c)}</div>`));
       else { const lv = lookView(LookModel.of(c.look, c.a, c.q, c.lm), red); lv.classList.add('ansl'); v.append(lv); }   // eigenes Aussehen (looks.js)
       if (c.sig && c.sig.length) v.append(h(`<div class="sigs">${c.sig.map(s => `<figure><img src="data/sig/${encodeURIComponent(s.d)}.png" alt=""><figcaption>${esc(s.l || '')}</figcaption></figure>`).join('')}</div>`));
-      if (c.keys && c.keys.length) v.append(h(`<div class="keys">${c.keys.map(combo => `<div class="combo">${combo.map((k, i) => {
-        const rgb = parseInt(k.c.slice(1), 16), lum = ((rgb >> 16) & 255) * .3 + ((rgb >> 8) & 255) * .59 + (rgb & 255) * .11;
-        return (i ? '<span class="plus">+</span>' : '') + `<div class="kc"><span style="background:${k.c};color:${lum > 170 ? '#1d2230' : '#fff'}">${esc(k.a)}</span>${k.n ? `<small>${esc(k.n)}</small>` : ''}</div>`; }).join('')}</div>`).join('')}</div>`));
+      if (c.keys && c.keys.length) v.append(this.keysEl(c));
       v.append(h(`<div class="grow"></div>`));
       if (c.mn) v.append(h(`<div class="mn"><span class="fig">💡</span><div><b>Eselsbrücke</b><p>${esc(c.mn)}</p></div></div>`));
       v.append(h(`<div class="src">${ico('M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M8.5 13h7M8.5 17h5')}<i style="background:${Content.deckColor(c.deck)}"></i><span>${esc((c.src ? c.src + ' · ' : '') + c.deck)}</span></div>`));
     }
+  },
+  /* Tasten-Bedienungen: Tastenkappen in der Gruppenfarbe, „+“ dazwischen (Rückseite und Ansicht) */
+  keysEl(c) {
+    return h(`<div class="keys">${c.keys.map(combo => `<div class="combo">${combo.map((k, i) => {
+      const rgb = parseInt(k.c.slice(1), 16), lum = ((rgb >> 16) & 255) * .3 + ((rgb >> 8) & 255) * .59 + (rgb & 255) * .11;
+      return (i ? '<span class="plus">+</span>' : '') + `<div class="kc"><span style="background:${k.c};color:${lum > 170 ? '#1d2230' : '#fff'}">${esc(k.a)}</span>${k.n ? `<small>${esc(k.n)}</small>` : ''}</div>`; }).join('')}</div>`).join('')}</div>`);
   },
   /* Rückseite leichter lesbar: Spiegelstriche als Punkte, rote Stellen unterlegt, gefragter Begriff fett */
   answer(c) {
@@ -284,21 +338,36 @@ const Cards = {
       col.append(check, res, show); setTimeout(() => f.focus(), 350);
     });
   },
-  // ---------- Verwalten ----------
+  // ---------- Alle Karten ----------
   buildList(col) {
     // Kopf: Hinweis und „Auswählen“ – in der Auswahl „N ausgewählt“ und „Fertig“
     const top = h(`<div class="khead"></div>`);
     if (this.sel) { this.selCnt = h(`<b></b>`); top.append(this.selCnt, chip('Fertig', true, () => { this.sel = null; render(1, false); })); }
-    else { this.selCnt = null; top.append(h(`<span>Stapel und Karten ändern, löschen, neu anlegen.</span>`), chip('Auswählen', false, () => { this.sel = new Set(); render(1, false); })); }
+    else { this.selCnt = null; top.append(h(`<span>Karten ansehen, ändern und ordnen.</span>`), chip('Auswählen', false, () => { this.sel = new Set(); render(1, false); })); }
     col.append(top);
-    // Suche mit Löschen-Knopf, Filter und Trefferzahl
-    const sb = h(`<div class="ksearch">${ico(ICON.SEARCH)}</div>`), f = field('Karten in allen Stapeln suchen …', this.query);
+    // Suche (Frage und Antwort, auch ähnlich geschrieben) mit Löschen-Knopf
+    const sb = h(`<div class="ksearch">${ico(ICON.SEARCH)}</div>`), f = field('Frage oder Antwort suchen …', this.query);
     f.enterKeyHint = 'search';
-    const x = press(h(`<button class="kx" aria-label="Suche leeren">${ico(KI.x)}</button>`), () => { f.value = ''; this.query = ''; upd(); f.focus(); });
-    sb.append(f, x); col.append(sb);
-    const fw = h(`<div class="kfilt"></div>`); fw.append(Seg(['Alle', 'Unsicher', 'Noch nicht gelernt'], this.filt, (i) => { this.filt = i; this.fillList(); })); col.append(fw);
-    const upd = () => { x.hidden = !f.value; fw.hidden = !f.value.trim(); this.fillList(); };
-    x.hidden = !f.value; fw.hidden = !f.value.trim();
+    const x = press(h(`<button class="kx" aria-label="Suche leeren">${ico(KI.x)}</button>`), () => { f.value = ''; this.query = ''; x.hidden = true; this.fillList(true); f.focus(); });
+    x.hidden = !f.value; sb.append(f, x); col.append(sb);
+    f.addEventListener('input', () => { this.query = f.value; x.hidden = !f.value; this.fillList(true); });
+    f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); f.blur(); } });
+    // Stapel-Chips: gleiche Chips wie beim Lernen; ein Stapel = flache Liste seiner Karten
+    const C = window.Lg ? Lg.cards() : Content.cards, per = new Map(); C.forEach(c => per.set(c.deck, (per.get(c.deck) || 0) + 1));
+    if (this.fdeck !== 'Alle' && !Content.decks().includes(this.fdeck)) this.fdeck = 'Alle';
+    const chips = h(`<div class="chips ka-chips"></div>`), all = ['Alle', ...Content.decks()];
+    all.forEach(d => {
+      const why = d !== 'Alle' && window.Lg && Lg.lockOf(Lg.deckArea(d));   // vom Lehrgang noch nicht freigegeben
+      const b = press(h(`<button class="chip${d === this.fdeck ? ' on' : ''}"${why ? ' style="opacity:.55"' : ''}>${d === 'Alle' ? '' : `<span class="cdot2" style="background:${Content.deckColor(d)}"></span>`}${esc(d)}<small>${d === 'Alle' ? C.length : why ? '' : per.get(d) || 0}</small></button>`), () => {
+        if (why) return toast(`${d}: ${why}`);
+        this.fdeck = d; chips.querySelectorAll('.chip').forEach((x, i) => x.classList.toggle('on', all[i] === d)); this.fillList(true); });
+      chips.append(b);
+    });
+    col.append(chips);
+    // Stand-Filter nur bei Suche oder gewähltem Stapel
+    const sw = h(`<div class="ka-stand"></div>`); this.standEl = sw;
+    sw.append(Seg(['Alle', 'Unsicher', 'Noch nicht gelernt'], this.filt, (i) => { this.filt = i; this.fillList(true); }));
+    col.append(sw);
     this.listBox = h(`<div></div>`); col.append(this.listBox);
     this.actBar = null;
     if (this.sel) {
@@ -308,36 +377,48 @@ const Cards = {
       col.append(ab);
     }
     col.append(btn('＋  Neuer Stapel', 'ghost mt14', () => this.deckSheet(null)));
-    this.fillList(); f.addEventListener('input', () => { this.query = f.value; upd(); });
+    this.fillList(false);
   },
-  fillList() {
+  /* Liste: mit Suchwort oder Stapel-Chip eine flache Trefferliste, sonst „Zuletzt angesehen“ und die Stapel zum Aufklappen */
+  fillList(anim) {
     const box = this.listBox; if (!box) return; box.innerHTML = '';
-    const q = fold(this.query.trim());
+    const toks = Fz.toks(this.query), filtered = toks.length > 0 || this.fdeck !== 'Alle', sw = this.standEl;
+    if (sw && sw.hidden === filtered) { sw.hidden = !filtered; if (filtered && anim) rise(sw); }   // Filter erscheint weich, nicht geschnitten
     const wrap = h(`<div class="glass lwrap"></div>`);
-    if (q) {
-      let hits = (window.Lg ? Lg.cards() : Content.cards).filter(c => fold(plain(c.q + ' ' + c.a)).includes(q));
-      if (this.filt === 1) hits = hits.filter(c => c.weak); else if (this.filt === 2) hits = hits.filter(c => !c.seen);
-      const ds = new Set(hits.map(c => c.deck));
-      if (!hits.length) return box.append(h(`<div class="glass emptyl">Keine Karte gefunden.</div>`));
-      box.append(h(`<div class="khits">${hits.length === 1 ? '1 Treffer' : hits.length + ' Treffer'}${ds.size === 1 ? ' · ' + esc([...ds][0]) : ` in ${ds.size} Stapeln`}</div>`));
-      hits.slice(0, 150).forEach((c, i) => wrap.append(this.cardRow(c, true, i > 0, q)));
-      box.append(wrap); [...wrap.children].slice(0, 8).forEach((c, i) => rise(c, i)); this.updSel(); return;
+    if (filtered) {
+      let L = (window.Lg ? Lg.cards() : Content.cards).filter(c => this.fdeck === 'Alle' || c.deck === this.fdeck);
+      if (this.filt === 1) L = L.filter(c => c.weak); else if (this.filt === 2) L = L.filter(c => !c.seen);
+      if (toks.length) L = Fz.find(L, toks);
+      if (!L.length) { box.append(h(`<div class="glass emptyl">${toks.length ? `Keine Karte zu „${esc(this.query.trim())}“.` : 'Keine Karte in dieser Auswahl.'}</div>`)); this.updSel(); return; }
+      const ds = new Set(L.map(c => c.deck)), lbl = toks.length ? `Treffer zu „${this.query.trim()}“` : this.fdeck;
+      box.append(h(`<div class="khits">${nK(L.length)}${ds.size === 1 ? ' · ' + esc([...ds][0]) : ` in ${ds.size} Stapeln`}</div>`));
+      const shown = L.slice(0, 150);
+      shown.forEach((c, i) => wrap.append(this.cardRow(c, this.fdeck === 'Alle', i > 0, toks, shown, lbl)));
+      box.append(wrap); if (anim) [...wrap.children].slice(0, 8).forEach((c, i) => rise(c, i)); this.updSel(); return;
     }
     const decks = Content.decks();
     if (!decks.length) { const e = h(`<div class="glass emptyc"><div class="kemi">${ico(ICON.BOOK)}</div><h2>Noch keine Stapel</h2><p>Ein Stapel sammelt Karten zu einem Thema.</p></div>`);
       e.append(btn('Stapel anlegen', '', () => this.deckSheet(null))); return box.append(e); }
+    // Zuletzt angesehen (5)
+    const rec = this.recentCards();
+    if (rec.length && !this.sel) {
+      const sec = h(`<div class="ka-sec"><b>Zuletzt angesehen</b></div>`);
+      sec.append(press(h(`<button>Leeren</button>`), () => { Store.set('recentCards', []); this.fillList(true); }));
+      const rw = h(`<div class="glass lwrap ka-wrap"></div>`);
+      rec.forEach((c, i) => rw.append(this.cardRow(c, true, i > 0, [], rec, 'Zuletzt angesehen')));
+      box.append(sec, rw);
+    }
+    const n = (window.Lg ? Lg.cards() : Content.cards).length;
+    box.append(h(`<div class="ka-sec ka-dk"><b>Stapel</b><span>${nK(n)}</span></div>`));
     decks.forEach(d => wrap.append(this.deckRow(d))); box.append(wrap);
-    box.append(h(`<div class="ktip">${this.sel ? 'Karten antippen zum Auswählen' : 'Antippen = ändern · gedrückt halten = verschieben, löschen'}</div>`));
+    box.append(h(`<div class="ktip">${this.sel ? 'Karten antippen zum Auswählen' : 'Antippen = ansehen · gedrückt halten = mehr'}</div>`));
+    if (anim) [...box.children].forEach((c, i) => rise(c, i));
     this.updSel();
   },
-  /* Suchwort markieren; lange Antworten beginnen kurz vor dem ersten Treffer */
-  mark(s, q, cut) {
-    s = plain(s); const f = fold(s); if (!q || f.length !== s.length) return esc(s);
-    let i = f.indexOf(q); if (i < 0) return esc(s);
-    let a = 0; if (cut && i > 60) { const k = s.lastIndexOf(' ', i - 24); a = k > 0 ? k + 1 : i - 24; }
-    let o = a ? '… ' : '', p = a;
-    while (i >= 0) { o += esc(s.slice(p, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>'; p = i + q.length; i = f.indexOf(q, p); }
-    return o + esc(s.slice(p));
+  /* Zuletzt angesehene Karten, die es noch gibt (gesperrte Stapel fehlen) */
+  recentCards() {
+    const C = window.Lg ? Lg.cards() : Content.cards, by = new Map(C.map(c => [cardKey(c), c]));
+    return Store.get('recentCards', []).map(k => by.get(k)).filter(Boolean).slice(0, 5);
   },
   short: (a) => plain(a).trim().replace(/^[-•◦]\s*/, '').replace(/\n\s*[-•◦]\s*/g, ' · ').replace(/\n/g, ' ').replace(/^\s*·\s*/, ''),
   updSel() {
@@ -358,7 +439,14 @@ const Cards = {
     }
   },
   /* Nach einer Änderung neu zeichnen, an derselben Stelle */
-  refresh() { if (App.cur !== 1) return; if (this.listView && this.listBox && this.listBox.isConnected) this.fillList(); else render(1, false); },
+  refresh() {
+    if (App.cur !== 1) return;
+    if (!(this.listView && this.listBox && this.listBox.isConnected)) return render(1, false);
+    // Ändert sich „Zuletzt angesehen“ über den Stapeln, bleiben die Stapel stehen, wenn man schon zu ihnen gescrollt hat
+    const pg = this.listBox.closest('.page'), at = () => { const s = this.listBox.querySelector('.ka-dk'); return s && pg ? s.getBoundingClientRect().top - pg.getBoundingClientRect().top : null; };
+    const a0 = at(); this.fillList(); const a1 = at();
+    if (a0 != null && a1 != null && a0 < 0 && a1 !== a0) pg.scrollTop += a1 - a0;
+  },
   badge: (d, size = 38) => { const t = Content.abbr(d); return `<span class="mbadge" style="width:${size}px;height:${size}px;background:${Content.deckColor(d)};font-size:${t.length > 3 ? 10.5 : 12}px">${esc(t)}</span>`; },
   /* Kästchen mit fester Farbe (Stapel, der erst angelegt wird) */
   badgeC: (d, col, size = 38) => { const t = Content.decks().includes(d) ? Content.abbr(d) : Content.autoAbbr(d); return `<span class="mbadge" style="width:${size}px;height:${size}px;background:${col};font-size:${t.length > 3 ? 10.5 : 12}px">${esc(t)}</span>`; },
@@ -376,7 +464,7 @@ const Cards = {
       pl.addEventListener('pointerdown', (e) => e.stopPropagation()); pl.addEventListener('contextmenu', (e) => e.stopPropagation()); head.append(pl); }
     head.insertAdjacentHTML('beforeend', ico(ICON.CHEV, 'i chev'));
     const clip = h(`<div class="fold"><div class="fin"></div></div>`), fin = clip.firstChild;
-    const fill = () => { fin.innerHTML = ''; list.forEach((c, i) => fin.append(this.cardRow(c, false, i > 0)));
+    const fill = () => { fin.innerHTML = ''; list.forEach((c, i) => fin.append(this.cardRow(c, false, i > 0, [], list, d)));
       const add = h(`<div class="addr"></div>`);
       add.append(press(h(`<button class="addh">${ico(KI.plus)}Karte hier</button>`), () => this.edit(null, d)),
         press(h(`<button class="addn">${ico(KI.pen)}Name und Farbe</button>`), () => this.deckSheet(d)));
@@ -388,7 +476,8 @@ const Cards = {
       clip.style.transition = `height ${Math.min(650, 380 + list.length * 6)}ms var(--ease)`;
       clip.style.height = clip.offsetHeight + 'px'; clip.offsetHeight; clip.style.height = (now ? fin.offsetHeight : 0) + 'px';
       if (now) { [...fin.children].slice(0, 12).forEach((c, i) => { c.classList.remove('in'); c.offsetWidth; c.classList.add('in'); c.style.animationDelay = i * 30 + 'ms'; });
-        clip.addEventListener('transitionend', () => { if (this.openDecks.has(d)) clip.style.height = 'auto'; }, { once: true }); }
+        const fertig = (e) => { if (e.target !== clip || e.propertyName !== 'height') return; clip.removeEventListener('transitionend', fertig); if (this.openDecks.has(d)) clip.style.height = 'auto'; };
+        clip.addEventListener('transitionend', fertig); }
     });
     holdMenu(head, () => this.deckMenu(d, list));
     outer.append(head, clip); return outer;
@@ -399,15 +488,17 @@ const Cards = {
       render(1, false); Undo.show(`„${d}“ gelöscht`, () => { u(); render(1, false); }); };
     return [
       ...(list.length ? [{ t: 'Stapel lernen', i: HM.learn, fn: () => { this.openDeck(d); render(1, false); } }] : []),
+      ...(list.length && this.listView ? [{ t: 'Nur diesen Stapel zeigen', i: ICON.SEARCH, fn: () => { this.fdeck = d; render(1, false); } }] : []),
       { t: 'Karte hinzufügen', i: HM.add, fn: () => this.edit(null, d) },
       { t: 'Name, Kürzel und Farbe', i: HM.edit, fn: () => this.deckSheet(d) },
       { t: 'Stapel löschen', i: HM.trash, red: true, sep: true, fn: del },
     ];
   },
   /* Gedrückt halten auf einer Karte */
-  cardMenu(c) {
+  cardMenu(c, list, lbl) {
     const k = kindOf(c.kind);
     return [
+      { t: 'Ansehen', i: HM.eye, fn: () => this.view(c, list, lbl) },
       { t: 'Bearbeiten', i: HM.edit, fn: () => this.edit(c) },
       { t: c.weak ? 'Nicht mehr unsicher' : 'Als unsicher merken', i: HM.flag, fn: () => { c.weak = !c.weak; Content.save(); this.refresh(); toast(c.weak ? 'Als unsicher gemerkt' : 'Nicht mehr unsicher'); } },
       { t: 'In anderen Stapel', i: HM.move, fn: () => this.moveSheet([c]) },
@@ -424,19 +515,90 @@ const Cards = {
     Undo.show(k === 'normal' ? 'Markierung entfernt' : k === 'wortlaut' ? 'Als Wortlaut markiert' : 'Als Definition markiert', () => {
       old.forEach(([c, kd, ed]) => { c.kind = kd; if (ed == null) delete c.ed; else c.ed = ed; }); Content.save(); this.refresh(); });
   },
-  /* Zeile einer Karte: Punkt für den Stand (grün gewusst, gelb unsicher, grau noch nicht gelernt), antippen = ändern,
-     gedrückt halten = Menü. In der Mehrfachauswahl statt des Punkts ein Häkchen. */
-  cardRow(c, showDeck, line, q) {
-    const sel = this.sel, st = kst(c);
-    const r = h(`<div class="crow cr2${line ? ' line' : ''}${sel && sel.has(c) ? ' on' : ''}">${sel ? `<span class="kck">${ico(KI.check, '')}</span>` : `<i class="kst" style="background:${KST[st]}" title="${{ g: 'gewusst', u: 'unsicher', n: 'noch nicht gelernt' }[st]}"></i>`}
-      <div class="tx">${showDeck ? `<div class="cdeck"><i style="background:${Content.deckColor(c.deck)}"></i>${esc(c.deck)}</div>` : ''}<b>${q ? this.mark(c.q, q) : red(c.q)}</b><span>${q ? this.mark(c.a, q, true) : esc(this.short(c.a))}</span></div></div>`);
+  /* Zeile einer Karte: Punkt für den Stand (grün gewusst, gelb unsicher, grau noch nicht gelernt), antippen = ansehen,
+     gedrückt halten = Menü. In der Mehrfachauswahl statt des Punkts ein Häkchen. list/lbl = Liste fürs Blättern in der Ansicht. */
+  cardRow(c, showDeck, line, toks, list, lbl) {
+    const sel = this.sel, st = kst(c), T = toks && toks.length ? toks : null;
+    const r = h(`<div class="crow cr2${line ? ' line' : ''}${sel && sel.has(c) ? ' on' : ''}">${sel ? `<span class="kck">${ico(KI.check, '')}</span>` : `<i class="kst" style="background:${KST[st]}" title="${KSTN[st]}"></i>`}
+      <div class="tx">${showDeck ? `<div class="cdeck"><i style="background:${Content.deckColor(c.deck)}"></i>${esc(c.deck)}</div>` : ''}<b>${T ? Fz.marked(c.q, T) : red(c.q)}</b><span>${T ? Fz.marked(c.a, T, true) : esc(this.short(c.a))}</span></div>${sel ? '' : ico(ICON.CHEV, 'ka-go')}</div>`);
     press(r, () => {
-      if (!this.sel) return this.edit(c);
+      if (!this.sel) return this.view(c, list, lbl);
       if (this.sel.has(c)) this.sel.delete(c); else this.sel.add(c);
       r.classList.toggle('on', this.sel.has(c)); this.updSel();
     });
-    holdMenu(r, () => this.cardMenu(c));
+    holdMenu(r, () => this.cardMenu(c, list, lbl));
     return r;
+  },
+  /* ---------- Ansicht einer Karte (Vorschau karten-ansehen.html, abgenommen 16.12.2026) ----------
+     Blatt mit Frage und Antwort sofort lesbar; ‹ › oder waagrecht wischen = vorige/nächste Karte der Liste,
+     Fähnchen = unsicher, Stift = bearbeiten (danach zurück in die Ansicht). Gleich wie CardView in CardsPage.kt. */
+  view(c, list, lbl) {
+    const V = this.V = { list: list && list.includes(c) ? list : [c], lbl: lbl || '', busy: false };
+    V.i = V.list.indexOf(c);
+    Sheet.open((col) => {
+      V.top = h(`<div class="av-top"></div>`); V.body = h(`<div class="av-body"></div>`);
+      col.append(V.top, V.body); this.viewSwipe(V.body);
+    });
+    // zu: „Zuletzt angesehen“ dahinter auf den neuen Stand (refresh hält die Stelle)
+    Sheet.onClosed = () => { if (this.V === V) { this.V = null; if (App.cur === 1) this.refresh(); } };
+    if (V.list.length > 1) {
+      const nav = h(`<div class="av-nav"></div>`);
+      V.prev = press(h(`<button class="av-ib" aria-label="Vorige Karte">${ico(KI.chevL, '')}</button>`), () => this.viewGo(-1));
+      V.next = press(h(`<button class="av-ib" aria-label="Nächste Karte">${ico(KI.chevR, '')}</button>`), () => this.viewGo(1));
+      V.mid = h(`<div class="mid"></div>`); nav.append(V.prev, V.mid, V.next); Sheet.foot().append(nav);
+    }
+    this.viewPaint();
+  },
+  viewPaint() {
+    const V = this.V; if (!V) return; const c = V.list[V.i]; if (!c) return;
+    const k = cardKey(c); Store.set('recentCards', [k].concat(Store.get('recentCards', []).filter(x => x !== k)).slice(0, 10));
+    const top = V.top; top.innerHTML = '';
+    top.append(h(`<span class="dpill"><i style="background:${Content.deckColor(c.deck)}"></i>${esc(c.deck)}</span>`));
+    const K = Content.KIND[c.kind]; if (K) top.append(h(`<span class="pill acc">${K[0]}</span>`));
+    top.append(h(`<span class="sp"></span>`));
+    const fl = press(h(`<button class="av-ib${c.weak ? ' on' : ''}" aria-label="Als unsicher merken">${ico(HM.flag, '')}</button>`), () => {
+      c.weak = !c.weak; Content.save(); fl.classList.toggle('on', c.weak); this.viewStand(); this.behind(); toast(c.weak ? 'Als unsicher gemerkt' : 'Nicht mehr unsicher'); });
+    const pen = press(h(`<button class="av-ib pen" aria-label="Karte bearbeiten">${ico(KI.pen, '')}</button>`), () => {
+      const back = { list: V.list, lbl: V.lbl }; this.edit(c, null, null, () => this.view(c, back.list, back.lbl)); });
+    top.append(fl, pen);
+    const b = V.body; b.innerHTML = '';
+    const card = h(`<div class="glass av-card"><div class="av-lb">Frage</div><div class="av-q">${red(c.q)}</div><div class="av-line"></div><div class="av-lb">Antwort</div></div>`);
+    if (!c.look || c.look === 'free') card.append(h(`<div class="ans">${this.answer(c)}</div>`));
+    else { const lv = lookView(LookModel.of(c.look, c.a, c.q, c.lm), red); lv.classList.add('ansl'); card.append(lv); }   // eigenes Aussehen (looks.js)
+    if (c.sig && c.sig.length) card.append(h(`<div class="sigs">${c.sig.map(s => `<figure><img src="data/sig/${encodeURIComponent(s.d)}.png" alt=""><figcaption>${esc(s.l || '')}</figcaption></figure>`).join('')}</div>`));
+    if (c.keys && c.keys.length) card.append(this.keysEl(c));
+    if (c.mn) card.append(h(`<div class="mn"><span class="fig">💡</span><div><b>Eselsbrücke</b><p>${esc(c.mn)}</p></div></div>`));
+    b.append(card, h(`<div class="av-st"></div>`)); this.viewStand();
+    if (V.mid) { const n = V.list.length;
+      V.mid.innerHTML = `<b>${V.i + 1} von ${n}</b><span>${esc(V.lbl || 'in dieser Liste')}</span>`;
+      V.prev.disabled = V.i <= 0; V.next.disabled = V.i >= n - 1; }
+  },
+  viewStand() { const V = this.V, el = V && V.body.querySelector('.av-st'); if (!el) return; const st = kst(V.list[V.i]);
+    el.innerHTML = `<i style="background:${KST[st]}"></i>${KSTN[st]}${V.list[V.i].src ? ' · ' + esc(V.list[V.i].src) : ''}`; },
+  /* Seite hinter dem Blatt nach einer Änderung neu zeichnen, an derselben Stelle (Liste oder Suche) */
+  behind() { if (App.cur === 1) this.refresh(); else if (typeof SEARCH !== 'undefined' && App.cur === SEARCH) SearchPage.fill(false); },
+  /* Wechsel: alte Karte gleitet weg (sanft anfahren, zügig weg), neue gleitet herein und läuft weich aus – ohne Nachfedern */
+  viewGo(d) {
+    const V = this.V; if (!V) return; const j = V.i + d; if (j < 0 || j >= V.list.length || V.busy) return;
+    if (reduce) { V.i = j; this.viewPaint(); Sheet.inner.scrollTop = 0; return; }
+    V.busy = true; const b = V.body;
+    const out = b.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${-d * 28}px)`, opacity: 0 }], { duration: 150, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    out.onfinish = () => { if (this.V !== V) return; V.i = j; this.viewPaint(); out.cancel(); Sheet.inner.scrollTop = 0;
+      b.animate([{ transform: `translateX(${d * 28}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' }); V.busy = false; };
+  },
+  /* Waagrecht wischen = vorige/nächste Karte; senkrecht bleibt Scrollen. Danach Finger-Nachklick schlucken (Geister-Klick) */
+  viewSwipe(el) {
+    let x0 = 0, y0 = 0, on = false, drag = false;
+    // eigene Geste: das Blatt zieht hier nicht mit (schließen über Griff, daneben tippen, Zurück oder Esc)
+    el.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.stopPropagation(); on = true; drag = false; x0 = e.clientX; y0 = e.clientY; });
+    el.addEventListener('pointermove', (e) => { if (!on) return; const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (!drag && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) { drag = true; try { el.setPointerCapture(e.pointerId); } catch (_) {} }
+      if (drag) el.style.transform = `translateX(${dx * .35}px)`; });
+    const end = (e, ok) => { if (!on) return; on = false; if (!drag) return; drag = false;
+      const dx = e.clientX - x0; el.style.transition = 'transform .32s cubic-bezier(.2,.9,.25,1)'; el.style.transform = '';
+      setTimeout(() => { el.style.transition = ''; }, 340);
+      if (ok && Math.abs(dx) > 60) { this.viewGo(dx < 0 ? 1 : -1); if (e.pointerType !== 'mouse') eatClick(); } };
+    el.addEventListener('pointerup', (e) => end(e, true)); el.addEventListener('pointercancel', (e) => end(e, false));
   },
   /* „In anderen Stapel“: kleines Blatt mit den Stapeln; ein Tipp verschiebt, danach Kapsel mit „Rückgängig“ */
   moveSheet(list) {
@@ -523,7 +685,8 @@ const Cards = {
   },
   /* Karte anlegen / ändern / löschen */
   /* pre = {q, a, src, done}: neue Karte aus einer markierten Stelle (anl-karte.js) oder einem Scan – Seite dahinter bleibt offen */
-  edit(c, preDeck, pre) {
+  /* back = aus der Ansicht: nach dem Speichern wieder dorthin (Seite dahinter bleibt, wo sie war) */
+  edit(c, preDeck, pre, back) {
     const all = Content.decks(); let mod = (c && c.deck) || preDeck || (all.includes(this.deck) ? this.deck : all[0] || DECKS[0]);
     const decks = [...new Set(all.concat([c && c.deck, mod].filter(Boolean)))];
     Sheet.open((col) => {
@@ -555,7 +718,8 @@ const Cards = {
       const q = E.q, mn = E.mn;
       if (c) {
         col.append(btn('Karte löschen', 'link', () => Frage.show('Diese Karte löschen?', 'Du kannst es danach kurz rückgängig machen.', { t: 'Löschen', rot: true, f: () => {
-          const u = Content.deleteCard(c); Sheet.close(); render(1, false); Undo.show('Karte gelöscht', () => { u(); render(1, false); }); } })));
+          const re = () => back ? this.behind() : render(1, false);
+          const u = Content.deleteCard(c); Sheet.close(); re(); Undo.show('Karte gelöscht', () => { u(); re(); }); } })));
       }
       Sheet.foot().append(btn(c ? 'Änderung speichern' : 'Speichern', '', () => {
         // Name im „Neues Modul“-Feld eingetippt, aber nicht „Anlegen“ gedrückt → jetzt anlegen (wie CardsPage.kt)
@@ -568,6 +732,7 @@ const Cards = {
         if (pre && pre.src) t.src = pre.src;
         Content.save(); Sheet.close();
         if (pre) { if (pre.done) pre.done(t); toast(`In „${t.deck}“ gespeichert ✓`); if (App.cur < 3) render(App.cur, false); return; }
+        if (back) { toast('Änderung gespeichert ✓'); this.behind(); setTimeout(back, 380); return; }
         if (!c && !this.listView) { this.deck = t.deck; this.idx = Math.max(0, this.deckCards().indexOf(t)); toast('Karte gespeichert ✓'); }
         else if (!c) { this.openDecks.add(t.deck); toast('Karte gespeichert ✓'); } else toast('Änderung gespeichert ✓');
         if (App.cur === 1) render(1, !c); else go(1);
@@ -613,8 +778,9 @@ const Cards = {
       const from = fold.offsetHeight; fold.style.height = 'auto'; const to = open ? fold.offsetHeight : 0;
       fold.style.overflow = 'hidden'; fold.style.height = from + 'px'; fold.offsetHeight;
       fold.style.transition = `height ${open ? 460 : 320}ms ${open ? 'cubic-bezier(.2,.9,.25,1)' : 'cubic-bezier(.4,0,.2,1)'}`; fold.style.height = to + 'px';
-      if (open) fold.addEventListener('transitionend', () => { if (open) { fold.style.height = 'auto'; fold.style.overflow = 'visible'; } }, { once: true });
     });
+    // nur das Ende der eigenen Höhen-Bewegung zählt: „transitionend“ der Vorschau-Karte (Umdrehen) steigt sonst bis hierher auf
+    fold.addEventListener('transitionend', (e) => { if (e.target === fold && e.propertyName === 'height' && open) { fold.style.height = 'auto'; fold.style.overflow = 'visible'; } });
     w.append(row, fold);
     const upd = () => { row.firstChild.textContent = sumFn(); }; upd();
     return { el: w, upd };
@@ -699,9 +865,10 @@ const SaveAsk = {
       const from = fold.offsetHeight; fold.style.height = 'auto'; const to = on ? fold.offsetHeight : 0;
       fold.style.overflow = 'hidden'; fold.style.height = from + 'px'; fold.offsetHeight;
       fold.style.transition = `height ${on ? 460 : 320}ms ${on ? 'cubic-bezier(.2,.9,.25,1)' : 'cubic-bezier(.4,0,.2,1)'}`; fold.style.height = to + 'px';
-      if (on) { [...dl.children].forEach((c, i) => rise(c, i));
-        fold.addEventListener('transitionend', () => { if (S.open) { fold.style.height = 'auto'; fold.style.overflow = 'visible'; } }, { once: true }); }
+      if (on) [...dl.children].forEach((c, i) => rise(c, i));
     }
+    // nur das Ende der eigenen Höhen-Bewegung zählt (Kinder melden ihr „transitionend“ sonst mit)
+    fold.addEventListener('transitionend', (e) => { if (e.target === fold && e.propertyName === 'height' && S.open) { fold.style.height = 'auto'; fold.style.overflow = 'visible'; } });
     fill(); list(); if (S.open) { fold.style.height = 'auto'; fold.style.overflow = 'visible'; }
     box.append(row, fold);
     return box;
@@ -801,6 +968,12 @@ const SaveAsk = {
     this.listPane(-1);
   },
 };
+/* Ansicht einer Karte: ← → blättern (nicht beim Tippen in einem Feld) */
+addEventListener('keydown', (e) => {
+  const V = Cards.V; if (!V || !Sheet.el || !V.body.isConnected || e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); Cards.viewGo(e.key === 'ArrowRight' ? 1 : -1);
+}, true);
 /* vom Chat (bridge.js saveAsk) */
 window.cardsAsk = (o, from, done) => SaveAsk.open(o, from, done);
 /* Esc: im Ändern zurück, sonst schließt Sheet0/WebSheet wie gewohnt */

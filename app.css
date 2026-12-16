@@ -33,7 +33,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 /* Seiten */
 #pages{position:fixed;inset:0;z-index:1}
-.page{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+.page{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overflow-anchor:none;-webkit-overflow-scrolling:touch;
   padding:calc(var(--sat) + 20px) 18px calc(var(--sab) + 160px);display:none}   /* 160: unterste Knöpfe (z. B. „Weiter“ im Quiz) liegen sonst unter dem Helfer-Knopf und reagieren nicht (11.12.2026) */
 .page.on{display:block}
 .col{max-width:640px;margin:0 auto}
@@ -275,7 +275,9 @@ html.blattglas[data-gl="0"]{--sh-a:80%;--sh-b:30px}
 html.blattglas[data-gl="0.5"]{--sh-a:68%;--sh-b:22px}
 html.blattglas[data-gl="1"]{--sh-a:54%;--sh-b:12px}
 .grab{width:40px;height:5px;border-radius:3px;background:rgba(var(--fg),.22);margin:9px auto 4px;flex:none}
-.shin{overflow-y:auto;padding:12px 20px calc(var(--sab) + 24px);-webkit-overflow-scrolling:touch}
+/* overflow-anchor:none (auch .page): Aufklappen ganz unten schob sonst den Inhalt nach oben – die angetippte Zeile lief dem Finger weg
+   und der nächste Tipp traf „ändern“ statt „Vorschau“ (Fehler 16.12.2026). Android verschiebt nie – jetzt gleich. */
+.shin{overflow-y:auto;overflow-anchor:none;padding:12px 20px calc(var(--sab) + 24px);-webkit-overflow-scrolling:touch}
 .shh{margin:0 0 14px;font-size:20px}
 .btn.upl{margin-top:10px}   /* Update-Blatt: „Später“ unter „Jetzt aktualisieren“ */
 .sh-q{font-size:18px;font-weight:700;margin:6px 0 14px}
@@ -433,8 +435,42 @@ b.term{background:rgba(var(--fg),.09);border-radius:3px}
 .ksearch .fld{flex:1;min-width:0;background:none;box-shadow:none;padding:12px 0;border-radius:0}
 .ksearch .fld:focus{box-shadow:none}
 .kx{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--faint);flex:none}.kx svg{width:18px;height:18px}
-.kx[hidden],.kfilt[hidden]{display:none}
+.kx[hidden],.ka-stand[hidden]{display:none}
 .khits{font-size:12.5px;color:var(--muted);font-weight:600;margin:0 4px 8px}
+/* „Alle Karten“ (Vorschau karten-ansehen.html, 16.12.2026): Stapel-Chips, Stand-Filter, Abschnitte, ähnliche Treffer gestrichelt */
+.ka-chips{margin-bottom:6px}
+.ka-stand{margin:0 0 10px}
+.ka-sec{display:flex;align-items:baseline;justify-content:space-between;margin:14px 4px 8px}
+.ka-sec b{font-size:15px;font-weight:700}
+.ka-sec span{font-size:12.5px;color:var(--muted);font-weight:600}
+.ka-sec button{font-size:13px;font-weight:600;color:var(--accent);padding:2px 2px}
+.ka-wrap{padding:2px 0}
+mark.fz{background:none;border-bottom:1.5px dashed color-mix(in srgb,var(--accent) 80%,transparent);border-radius:0;padding:0}
+.crow .ka-go{flex:none;width:18px;height:18px;margin:2px 0 0 2px;color:var(--faint);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* Ansicht einer Karte (Blatt): Frage und Antwort, ‹ › unten */
+.av-top{display:flex;align-items:center;gap:6px;margin:0 0 12px;min-height:38px}
+.av-top .sp{flex:1}
+.av-ib{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;color:var(--muted);background:rgba(var(--fg),.07);flex:none}
+.av-ib svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.av-ib.on{color:var(--yellow);background:color-mix(in srgb,var(--yellow) 16%,transparent)}
+.av-ib.pen{color:var(--text)}
+.av-body{will-change:transform,opacity;touch-action:pan-y}
+.av-card{--r:24px;padding:18px 18px 16px}
+.av-lb{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin:0 0 6px}
+.av-q{font-size:20px;font-weight:700;line-height:1.3;letter-spacing:-.01em;-webkit-user-select:text;user-select:text}
+.av-q b.rd{color:var(--red)}
+.av-line{height:1px;background:rgba(var(--fg),.1);margin:16px 0 14px}
+.av-card .ans{margin:0;font-size:17px;font-weight:500}
+.av-card .ansl{margin:0}
+.av-card .mn,.av-card .sigs,.av-card .keys{margin-top:14px}
+.av-st{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);font-weight:600;margin:12px 4px 0}
+.av-st i{width:8px;height:8px;border-radius:50%;flex:none}
+.av-nav{display:flex;align-items:center;gap:10px}
+.av-nav .av-ib{width:46px;height:46px;border-radius:15px}
+.av-nav .av-ib[disabled]{opacity:.35;pointer-events:none}
+.av-nav .mid{flex:1;text-align:center;min-width:0}
+.av-nav .mid b{display:block;font-size:14px;font-weight:650}
+.av-nav .mid span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Blätter: „In anderen Stapel“, Stapel-Auswahl, neuer Stapel */
 .ksub{font-size:13px;color:var(--muted);margin:-6px 0 12px 2px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .kdl{padding:2px 0}

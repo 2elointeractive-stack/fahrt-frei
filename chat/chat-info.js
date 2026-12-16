@@ -37,9 +37,15 @@ const qrBild=async k=>{const t='FFGRUPPE:'+String(k).toUpperCase();
   if(typeof Android!=='undefined'&&Android.qrSvg)try{const q=Android.qrSvg(t);if(q)return q}catch(e){}
   if(!LV){if(!window.qrSvg)await new Promise(r=>{const s=document.createElement('script');s.src='qr.js';s.onload=s.onerror=r;document.head.append(s)});if(window.qrSvg)return window.qrSvg(t)}
   return ''};
-window.inviteSheet=async function(){const c=cur;if(!c||!c.grp)return;let k='3f9a2c71b0';
+/* Darf ich Leute hinzufügen? (Gruppeneinstellung „nur Admins fügen hinzu“) · Gibt es überhaupt etwas zum Einladen? */
+const darfAdd=c=>adm(c)||!(c.rules&&c.rules.add);
+const einladbar=c=>!c.nocode||darfAdd(c);
+window.inviteSheet=async function(){const c=cur;if(!c||!c.grp)return;
+  if(c.nocode){if(darfAdd(c))addMembers();else toast('In diese Gruppe lädt man nicht mit einem Code ein');return}   // ohne Code: nur „Kontakte hinzufügen“
+  let k='3f9a2c71b0';
   if(LV)try{k=await rpc('group_code',{c:c.id})}catch(e){fail(e);return}
-  const zeichne=async()=>{const q=await qrBild(k),darf=adm(c)||!(c.rules&&c.rules.add);
+  if(!k){c.nocode=true;return window.inviteSheet()}
+  const zeichne=async()=>{const q=await qrBild(k),darf=darfAdd(c);
     openSheet(`<div class="stitle">Leute einladen</div>
       <div class="kpass gq"><div class="kp-top">${gav(c,40)}<span class="tx"><b>${esc(c.name)}</b><span>${TYPES[c.type]||'Gruppe'} · ${zahl(c.mem.length)}</span></span></div>
         ${q?`<button class="qbox" id="gqB" aria-label="QR-Code groß zeigen">${q}</button>`:''}
@@ -117,7 +123,8 @@ const _ri=renderInfo;renderInfo=function(B){const y=halt;_ri(B);const c=cur;if(!
   const weg=e=>e&&e.remove(),nimm=id=>{const e=$(id);if(e)e.remove();return e};
   // Kopf: drei Schnellknöpfe, jeder nur hier
   const stumm=$('iMute')&&$('iMute').onclick,inv=$('gkI'),leiste=B.querySelector('.gk5a');
-  if(inv){inv.innerHTML=V.qr+'<span>Einladen</span>';inv.onclick=()=>inviteSheet();leiste.prepend(inv)}
+  if(inv&&!einladbar(c))inv.remove();
+  else if(inv){inv.innerHTML=(c.nocode?I.grp:V.qr)+'<span>'+(c.nocode?'Hinzufügen':'Einladen')+'</span>';inv.onclick=()=>inviteSheet();leiste.prepend(inv)}
   if($('gkM'))$('gkM').onclick=stumm;
   // Zeilen einsammeln
   const lern=[nimm('iAnn'),nimm('lbI'),...[...B.querySelectorAll('[id^="tkI"]')].map(e=>(e.remove(),e)),nimm('whI')].filter(Boolean);
@@ -138,9 +145,9 @@ const _ri=renderInfo;renderInfo=function(B){const y=halt;_ri(B);const c=cur;if(!
 /* ---------- ⋮-Menü der Gruppe: nur Abkürzungen, alles Weitere steht in der Gruppeninfo ---------- */
 const _cm=chatMenu;chatMenu=function(){const c=cur;if(!c||!c.grp)return _cm();
   openSheet(`<div class="prof">${gav(c,72)}<b>${esc(c.name)}</b><span>${TYPES[c.type]||'Gruppe'} · ${zahl(c.mem.length)}</span></div>
-    <div class="group glass" style="margin-top:14px">${row('mInfo',I.grp,'u','Gruppeninfo','Mitglieder, Medien, Einstellungen')}${row('mInv',V.qr,'','Leute einladen','QR-Code zeigen oder teilen')}${row('mMute',I.mute,'g','Stummschalten','')}</div>`,()=>{
+    <div class="group glass" style="margin-top:14px">${row('mInfo',I.grp,'u','Gruppeninfo','Mitglieder, Medien, Einstellungen')}${!einladbar(c)?'':c.nocode?row('mInv',I.grp,'u','Leute hinzufügen','Aus deinen Kontakten'):row('mInv',V.qr,'','Leute einladen','QR-Code zeigen oder teilen')}${row('mMute',I.mute,'g','Stummschalten','')}</div>`,()=>{
     $('mInfo').onclick=()=>{closeSheet();const b=$('gseg').querySelectorAll('button')[3];if(b)b.click()};
-    $('mInv').onclick=()=>inviteSheet()})};
+    if($('mInv'))$('mInv').onclick=()=>inviteSheet()})};
 
 /* ---------- Mitglied antippen: Optionen ---------- */
 const KA={none:['plus','Als Kontakt hinzufügen'],out:['warte','Anfrage läuft'],in:['ok','Anfrage annehmen'],contact:['ok','Kontakt']};

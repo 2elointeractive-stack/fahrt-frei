@@ -50,7 +50,9 @@ const Sheet = {
     bg.addEventListener('click', () => this.close());
     // nach unten ziehen am Griff / oben, wenn nichts gescrollt ist
     let sy = null, h0 = 0;
-    sh.addEventListener('pointerdown', (e) => { if (inner.scrollTop > 0 || e.target.closest('input,textarea,button,.chip,.seg')) return; sy = e.clientY; h0 = sh.offsetHeight; stop(); });
+    /* Nie auf Flächen mit eigener Geste starten (Knöpfe, press()-Flächen wie die Vorschau-Karte, ⋮⋮-Griffe zum Sortieren):
+       Fehler 16.12.2026 – „⋮⋮“ nach unten ziehen zog das ganze Blatt mit und schloss es samt Änderungen (wie Android: nur Griff/freie Fläche) */
+    sh.addEventListener('pointerdown', (e) => { if (inner.scrollTop > 0 || e.target.closest('input,textarea,button,.chip,.seg,.pr,.hd,.sort')) return; sy = e.clientY; h0 = sh.offsetHeight; stop(); });
     addEventListener('pointermove', this.mv = (e) => { if (sy == null) return; y = Math.max(0, (e.clientY - sy) / h0); paint(); });
     addEventListener('pointerup', this.up = () => { if (sy == null) return; sy = null; if (y > .25) this.close(); else stop = spring(() => y, (v) => { y = v; paint(); }, 0, { k: 300, d: 24 }); });
     this.anim = (to, done) => { stop(); stop = spring(() => y, (v) => { y = v; paint(); }, to, { k: 260, d: 28, done }); };
@@ -88,12 +90,14 @@ const Undo = { show(text, f) { Kapsel.zeig(text, { zurueck: f }); } };
    items() liefert [{t: Titel, i: SVG-Pfad, red, sep, fn}] (erst beim Öffnen, damit Texte wie „Als unsicher merken“ stimmen).
    Gleiche Bewegung wie HoldMenu in Ui.kt (Android). */
 function holdMenu(el, items) {
-  let t = 0, sx = 0, sy = 0;
-  const fire = (drag) => { el.dispatchEvent(new PointerEvent('pointercancel')); HoldMenu.open(el, items(), drag); };   // press() spielt dann keinen Tipp mehr ab
-  el.addEventListener('pointerdown', (e) => { if (e.button > 0 || e.target.closest('.sic')) return; sx = e.clientX; sy = e.clientY; clearTimeout(t); t = setTimeout(() => fire(true), 480); });
+  let t = 0, sx = 0, sy = 0, held = false;
+  const fire = (drag) => { held = true; el.dispatchEvent(new PointerEvent('pointercancel')); HoldMenu.open(el, items(), drag); };   // press() spielt dann keinen Tipp mehr ab
+  el.addEventListener('pointerdown', (e) => { held = false; if (e.button > 0 || e.target.closest('.sic')) return; sx = e.clientX; sy = e.clientY; clearTimeout(t); t = setTimeout(() => fire(true), 480); });
   el.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(t); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(x => el.addEventListener(x, (e) => { if (e.isTrusted) clearTimeout(t); }));
-  el.addEventListener('contextmenu', (e) => { if (e.target.closest('.sic')) return; e.preventDefault(); clearTimeout(t); fire(false); });
+  /* Android-Chrome schickt nach dem Halten zusätzlich „contextmenu“: das Menü ist dann schon offen – nicht ein zweites Mal öffnen
+     (sonst ging das Hingleiten zum Eintrag verloren, Fehler 16.12.2026) */
+  el.addEventListener('contextmenu', (e) => { if (e.target.closest('.sic')) return; e.preventDefault(); clearTimeout(t); if (held) return; fire(false); });
   return el;
 }
 const HoldMenu = {
@@ -103,7 +107,7 @@ const HoldMenu = {
     const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
     const scr = h(`<div class="hm-s"></div>`), lift = el.cloneNode(true), m = h(`<div class="hm" role="menu"></div>`);
     lift.classList.add('hm-lift'); lift.removeAttribute('id');
-    Object.assign(lift.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', transform: '' });
+    Object.assign(lift.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', transform: '', scale: '' });
     items.forEach((it, i) => { const b = h(`<button class="hmi${it.red ? ' red' : ''}${it.sep ? ' sep' : ''}" role="menuitem"><span class="hic"><svg viewBox="0 0 24 24"><path d="${it.i}"/></svg></span><b>${esc(it.t)}</b></button>`);
       b.style.setProperty('--d', (60 + i * 28) + 'ms'); b._it = it; m.append(b); });
     document.body.append(scr, lift, m);

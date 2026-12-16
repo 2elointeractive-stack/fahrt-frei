@@ -15,6 +15,8 @@
 [data-theme="light"] .ro4.l{--c:#2f7fd0}[data-theme="light"] .ro4.ks{--c:#c9683a}[data-theme="light"] .ro4.admin{--c:#6c4fd0}
 [data-theme="light"] .ro4.material{--c:#a87b00}[data-theme="light"] .ro4.pate{--c:#1f9c5c}[data-theme="light"] .ro4.clown{--c:#d0457a}[data-theme="light"] .ro4.neu{--c:#66728a}
 .m .from .ro4{margin-left:6px}
+/* Verwaltung › Person › Lehrgänge: Lehrgang mit 2 Leitungen (oder schon Leitung) nicht wählbar */
+.row.off4{opacity:.5;pointer-events:none}
 /* .cbody ist eine Flex-Spalte: neu eingefügte Blöcke dürfen nicht gestaucht werden (Fehler 09.12.: Mitgliederzeilen abgeschnitten) */
 .cbody>.group,.cbody>.section,.cbody>.prog4,.cbody>.ann4w{flex:none}
 .mem .tx b{display:flex;align-items:center;gap:6px;min-width:0}

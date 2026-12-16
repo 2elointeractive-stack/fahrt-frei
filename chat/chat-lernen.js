@@ -60,9 +60,11 @@ const X={
   cap:'<svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.2 9 2.2 12 0v-5"/></svg>',
   hist:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   star:'<svg viewBox="0 0 24 24"><path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/></svg>',
-  seal:'<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>'};
+  seal:'<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  flag:'<svg viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></svg>'};
 const who=u=>u===0?'Du':esc(U[u]?U[u].fn:'?'),rnd=n=>Math.floor(Math.random()*n),mix=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
-const isT=()=>!!((LV||adminMode)&&U[0]&&(U[0].admin||U[0].teacher)),lead=c=>isT()||(c.admins||[]).includes(0);
+const isT=()=>!!((LV||adminMode)&&U[0]&&(LV?amTeacher(cur):(U[0].admin||tchIn(cur,0)))),   // Lehrer-Rechte nur in Klassen-/Lehrgangs-Gruppen (Teil 26)
+lead=c=>isT()||(c.admins||[]).includes(0);
 // Karten der Gruppe prüfen: Lehrer und Klassensprecher
 const isKS=c=>((c.roles&&c.roles[0])||[]).some(r=>r==='ks1'||r==='ks2'),canCheck=c=>isT()||isKS(c);
 const flat=a=>plain(a).replace(/([,;:(]|\b(?:oder|und))\s*\n\s*/g,'$1 ').replace(/\s*\n\s*(?=(?:oder|und)\b|\()/g,' ').replace(/\s*\n\s*/g,' · ').replace(/\s+/g,' ').trim(),nK=n=>n===1?'1 Karte':n+' Karten';
@@ -109,16 +111,16 @@ const draw=(deck,n)=>{const o=[];for(const x of mix(pool(deck))){if(o.length>=n)
 const noCards=()=>openSheet('<div class="stitle">Noch keine passenden Karten</div><div class="stext">Dafür braucht ein Stapel mindestens 5 Karten mit kurzen Antworten. Leg eigene Karten an oder speichere welche aus dem Chat.</div><button class="btn pri" id="ncX" style="margin-top:10px">OK</button>',()=>$('ncX').onclick=closeSheet);
 function newDuel(c,title,Q,to){if(LV)return post(c,'duel',{title,to:to===null?null:uu(to),q:Q.map(q=>({c:pack(CARDS[q.id]),o:q.o,r:q.r}))});
   const m={t:'duel',duel:{title,by:0,to,st:'wait',q:Q,res:{}}};sendMine(m);
-  setTimeout(()=>{const d=m.duel;if(d.to===null)d.to=mix(c.mem.filter(u=>u!==0&&U[u]&&U[u].on&&!U[u].teacher))[0];d.st='run';upd(c,m);toast(U[d.to].fn+' nimmt das Duell an')},2600)}
+  setTimeout(()=>{const d=m.duel;if(d.to===null)d.to=mix(c.mem.filter(u=>u!==0&&U[u]&&U[u].on))[0];d.st='run';upd(c,m);toast(U[d.to].fn+' nimmt das Duell an')},2600)}
 function duelMaker(){const c=cur,decks=DECKS().filter(d=>pool(d).length>=5);let deck=decks[0],n=10,to=c.grp?null:LV?c.mem.find(u=>u!==0):c.with;if(!deck)return noCards();
   openSheet(`<div class="stitle">Karten-Duell</div><div class="stext">Ihr bekommt dieselben Karten. Wer mehr weiß, gewinnt. Bei Gleichstand zählt die Zeit.</div>
-    ${c.grp?`<div class="lbl">Gegen wen?</div><div class="dlw"><button class="on" data-u=""><span class="av q" style="--s:46px">?</span><span>Wer will</span></button>${c.mem.filter(u=>u!==0&&U[u]&&!U[u].teacher).map(u=>`<button data-u="${u}">${av(u,46)}<span>${esc(U[u].fn)}</span></button>`).join('')}</div>`:''}
+    ${c.grp?`<div class="lbl">Gegen wen?</div><div class="dlw"><button class="on" data-u=""><span class="av q" style="--s:46px">?</span><span>Wer will</span></button>${c.mem.filter(u=>u!==0&&U[u]).map(u=>`<button data-u="${u}">${av(u,46)}<span>${esc(U[u].fn)}</span></button>`).join('')}</div>`:''}
     <div class="lbl">Karten aus</div><div class="chips" id="dlD">${decks.map((d,i)=>`<button class="${i?'':'on'}">${esc(d)}</button>`).join('')}</div>
-    <div class="lbl">Wie viele?</div><div class="seg in" id="dlN"><div class="lens"></div><button>5</button><button>10</button><button>20</button></div>
+    <div class="lbl">Wie viele?</div><div class="seg in" id="dlN"><div class="lens"></div><button>5</button><button>10</button><button>15</button></div>
     <button class="btn pri" id="dlGo" style="margin-top:18px">Herausfordern</button>`,()=>{
     $('sb').querySelectorAll('.dlw button').forEach(b=>b.onclick=()=>{to=b.dataset.u===''?null:+b.dataset.u;$('sb').querySelectorAll('.dlw button').forEach(x=>x.classList.toggle('on',x===b))});
     $('dlD').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{deck=decks[i];$('dlD').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
-    seg($('dlN'),1,i=>n=[5,10,20][i]);
+    seg($('dlN'),1,i=>n=[5,10,15][i]);
     $('dlGo').onclick=()=>{const Q=draw(deck,n);if(Q.length<3)return toast('Aus diesem Stapel geht kein Duell, nimm einen anderen');closeSheet();toChat(()=>newDuel(c,deck,Q,to))}})}
 function playDuel(m){const c=cur,d=m.duel,o=opp(d),N=d.q.length,my=d.res[0]||(d.res[0]={n:0,ok:0,ms:0,w:[]});let t0=0,run=true;
   const bar=u=>{const r=d.res[u]||{n:0,ok:0};return `<div class="dlp" data-u="${u}">${av(u,34,false)}<div><b>${who(u)}</b><span class="tr"><i style="width:${r.n/N*100}%"></i></span></div><em>${r.n}/${N}</em></div>`};
@@ -155,17 +157,209 @@ function resDuel(m,fresh){const d=m.duel,o=opp(d),w=winner(d),a=d.res[0],b=d.res
     if($('dlS'))$('dlS').onclick=()=>{const n=saveMany(a.w);toast(n?nK(n)+' gespeichert':'Schon gespeichert');$('dlS').disabled=true};
     $('dlA').onclick=()=>{closeSheet();again(c,m)};if(fresh&&w===0)confetti()})}
 // Revanche mit neuen Karten aus demselben Modul; hat man das Modul nicht selbst, kommen dieselben Karten neu gemischt
-function again(c,m){const d=m.duel;let Q=draw(CARDS[d.q[0].id].deck,d.q.length);if(Q.length<d.q.length)Q=mix(d.q.map(q=>{const a=q.o[q.r],o=mix(q.o);return {id:q.id,o,r:o.indexOf(a)}}));newDuel(c,d.title,Q,opp(d))}
+function again(c,m){const d=m.duel;let Q=draw(CARDS[d.q[0].id].deck,d.q.length);if(Q.length<d.q.length)Q=mix(d.q.map(q=>{const a=q.o[q.r],o=mix(q.o);return {id:q.id,o,r:o.indexOf(a)}}));
+  // Neue Duelle laufen nach dem Regelwerk für 2 bis 4 (Teil 25); fehlt es auf dem Server, wie früher 1 gegen 1
+  probe2().then(ok=>ok?newDuel2(c,d.title,Q,[opp(d)]):newDuel(c,d.title,Q,opp(d)))}
 function wireDuel(w,m){const on=(a,f)=>{const b=w.querySelector(`[data-a="${a}"]`);if(b)b.onclick=e=>{e.stopPropagation();f()}},d=m.duel,c=cur;
   on('yes',async()=>{if(LV){if(!await call(m,'duel_act',{m:m.id,yes:true}))return}else d.st='run';upd(c,m);playDuel(m)});on('no',()=>{if(LV)return call(m,'duel_act',{m:m.id,yes:false});d.st='no';upd(c,m)});on('go',()=>playDuel(m));on('res',()=>resDuel(m));on('again',()=>again(c,m))}
+
+/* ================= 1b) Karten-Duell für 2 bis 4 (Nachrichtenart duel2, Server Teil 25, 16.12.2026) =================
+   Ersteller + bis zu 3 andere (Gruppe: auswählen oder „Offen“ = die ersten 3), 5/10/15 Fragen, 24 Std. zum Zusagen,
+   24 Std. zum Spielen, Aufgeben, Rangliste (fertig vor nicht fertig, dann Punkte, dann Zeit). Lehrer dürfen mitspielen.
+   Alle neuen Duelle laufen so. Kennt der Server Teil 25 nicht (404), legt die App das alte 1-gegen-1-Duell an (oben);
+   alte Duelle bleiben, wie sie sind. In der Vorschau (chat.html) spielen die anderen von selbst mit. */
+let SRV2=LV?null:true,try2=0,OBJ2={},ST2={},SID2='';
+const same2=()=>{if(LV&&S&&SID2!==S.uid){SID2=S.uid;OBJ2={};ST2={}}};
+async function probe2(){if(SRV2===true)return true;if(SRV2===false&&Date.now()-try2<3e5)return false;try2=Date.now();
+  try{await rpc('duel2_state',{ids:[]});SRV2=true}catch(e){if(!e.offline)SRV2=false}return SRV2===true}
+const D2H=864e5,NS2=[5,10,15],RC2=2*Math.PI*21;
+const I2={yes:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',no:'<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  inv:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 8.5V12l2.2 1.4"/></svg>',plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'};
+const N2=d=>d.q.length;
+const in2=d=>d.P.filter(u=>d.pl[u]&&(d.pl[u].st==='yes'||d.pl[u].st==='gave'));
+const pend2=d=>d.P.filter(u=>d.pl[u]&&d.pl[u].st==='inv');
+const fin2=(d,u)=>!!d.pl[u]&&d.pl[u].st==='yes'&&d.pl[u].n>=N2(d);
+const whoA=u=>u===0?'dich':who(u);
+const names2=l=>l.length<2?l.map(whoA).join(''):l.slice(0,-1).map(whoA).join(', ')+' und '+whoA(l[l.length-1]);
+const left2=t=>{const s=Math.max(0,t-Date.now())/1000;return s>=3600?'noch '+Math.ceil(s/3600)+' Std.':s>=60?'noch '+Math.ceil(s/60)+' Min.':'gleich vorbei'};
+const blank2=()=>({st:'inv',n:0,ok:0,ms:0,w:[]});
+// Unter einer Minute mit Zehnteln: bei vier Spielern liegen Zeiten oft in derselben Sekunde
+const secs2=ms=>ms<59950?(Math.round(ms/100)/10).toLocaleString('de-DE')+' Sek.':secs(ms);
+function mk2(by,title,Q,inv,open,at){const d={title,by,q:Q,open:!!open,st:'wait',why:'',P:[by],pl:{},invEnd:(at||Date.now())+D2H,playEnd:0};
+  d.pl[by]={...blank2(),st:'yes'};(inv||[]).forEach(u=>{if(u!==by&&!d.pl[u]){d.P.push(u);d.pl[u]=blank2()}});return d}
+/* Rangliste: fertig gespielt vor aufgegeben/nicht fertig; dann Punkte, dann Zeit. Gleiche Punkte und Zeit = gleicher Platz */
+function rank2(d){const A=in2(d),f=u=>fin2(d,u)&&!d.pl[u].unf,P=d.pl;
+  const a=A.filter(f).sort((x,y)=>P[y].ok-P[x].ok||P[x].ms-P[y].ms),b=A.filter(u=>!f(u)).sort((x,y)=>P[y].ok-P[x].ok||P[y].n-P[x].n),o=[];
+  a.forEach((u,i)=>o.push({u,fin:true,place:i&&P[a[i-1]].ok===P[u].ok&&P[a[i-1]].ms===P[u].ms?o[i-1].place:i+1}));
+  b.forEach((u,i)=>{const k=a.length+i;o.push({u,fin:false,place:i&&P[b[i-1]].ok===P[u].ok&&P[b[i-1]].n===P[u].n?o[k-1].place:k+1})});return o}
+
+/* Server: Stand eintragen (der eigene Stand auf dem Gerät gewinnt, wenn er schon weiter ist) */
+function build2(r){const d=r.data||{},id=r.id;return mk2(r.sender?ux(r.sender):-1,d.title||'',(d.q||[]).map((q,i)=>({id:addMC(q.c,id+':d'+i),o:q.o,r:q.r})),[],false,Date.parse(r.created_at)||Date.now())}
+function put2(o,s){if(!s)return;o.sv=s;Object.assign(o,{st:s.st,open:!!s.open,why:s.why||'',invEnd:Date.now()+(s.inv_left||0)*1e3,playEnd:s.play_left==null?0:Date.now()+s.play_left*1e3});
+  const P=[],pl={};(s.pl||[]).forEach(x=>{const u=ux(x.u),a=o.pl[u];P.push(u);
+    if(u===0&&a&&a.st==='yes'&&x.st==='yes'&&a.n>x.n){pl[u]=a;return}
+    pl[u]={st:x.st,n:x.n,ok:x.ok,ms:x.ms,unf:!!x.unf,w:u===0?(x.w||[]).map(k=>o.q[k]&&o.q[k].id).filter(v=>v!==undefined):[]}});
+  if(P.length){o.P=P;o.pl=pl}if(o.onOpp)o.onOpp()}
+const frozen2=id=>{const s=ST2[id];return !!s&&(s.st==='end'||s.st==='off')};
+async function state2(ids,all){same2();const ch=new Set();if(SRV2===false&&Date.now()-try2<3e5)return ch;
+  ids=ids.filter(i=>{const r=!isTmp(i)&&rowOf(i);return r&&r.kind==='duel2'&&(all||!frozen2(i))});if(!ids.length)return ch;
+  for(let k=0;k<ids.length;k+=200){let R;try{R=await rpc('duel2_state',{ids:ids.slice(k,k+200)});SRV2=true}catch(e){if(e.status===404){SRV2=false;try2=Date.now()}return ch}
+    for(const id in R){const a={...R[id]},b={...(ST2[id]||{})};['inv_left','play_left'].forEach(x=>{delete a[x];delete b[x]});
+      if(JSON.stringify(a)!==JSON.stringify(b))ch.add(+id);ST2[id]=R[id];if(OBJ2[id])put2(OBJ2[id],R[id])}}
+  return ch}
+const pull2=async m=>{redo(await state2([m.id],true));if(cur)refresh(m)};
+const call2=async(m,fn,args)=>{try{await rpc(fn,args);await pull2(m);return true}catch(e){bad(e);pull2(m);return false}};
+async function post2(c,d){try{const r=await rpc('duel2_post',{c:c.id,d});(RAW[c.id]||(RAW[c.id]=new Map())).set(r.id,r);await state2([r.id],true);applyChat(c);if(cur===c)scrollEnd(true);markRead(c);return true}
+  catch(e){if(e.status===404){SRV2=false;try2=Date.now()}bad(e);return false}}
+if(LV){
+  const _tm2=toMsg;toMsg=function(r){const m=_tm2(r);if(r.kind!=='duel2'||!r.data)return m;same2();
+    try{let o=OBJ2[r.id];if(!o){o=OBJ2[r.id]=build2(r);if(ST2[r.id])put2(o,ST2[r.id])}m.t='duel2';m.text='';m.duel2=o}catch(e){console.warn(e)}return m};
+  const _lr2=loadReacts;loadReacts=async function(ids,replace){await _lr2(ids,replace);redo(await state2(ids,Date.now()-lastFull>3e5))}}
+
+/* Vorschau: dieselben Regeln wie der Server */
+function answer2(c,m,u,yes){const d=m.duel2;if(d.st!=='wait')return false;
+  if(d.open&&!d.pl[u]){if(!yes||in2(d).length>=4)return false;d.P.push(u);d.pl[u]={...blank2(),st:'yes'}}
+  else if(d.pl[u]&&d.pl[u].st==='inv')d.pl[u].st=yes?'yes':'no';else return false;
+  check2(c,m);return true}
+function start2(c,m){const d=m.duel2;d.st='run';d.playEnd=Date.now()+D2H;pend2(d).forEach(u=>d.pl[u].st='late');
+  sys(c,'Das Karten-Duell „'+d.title+'“ beginnt – '+in2(d).length+' Spieler');in2(d).forEach(u=>{if(u!==0)sim2(c,m,u)});upd(c,m)}
+function check2(c,m){if(LV)return;const d=m.duel2;
+  if(d.st==='wait'){const y=in2(d).length;if((d.open?y>=4:!pend2(d).length)||Date.now()>d.invEnd){if(y>=2)return start2(c,m);d.st='off';d.why='none'}}
+  if(d.st==='run'){const open=d.P.filter(u=>d.pl[u].st==='yes'&&d.pl[u].n<N2(d));
+    if(!open.length||Date.now()>d.playEnd){d.st='end';open.forEach(u=>d.pl[u].unf=true);const w=rank2(d).filter(x=>x.place===1&&x.fin);
+      sys(c,w.length===1?(w[0].u===0?'Du gewinnst':U[w[0].u].fn+' gewinnt')+' das Karten-Duell „'+d.title+'“':'Das Karten-Duell „'+d.title+'“ endet unentschieden');if(d.onOpp)d.onOpp()}}
+  upd(c,m)}
+function sim2(c,m,u){if(LV||!U[u]||!U[u].on)return;const d=m.duel2,p=d.pl[u],sk=.55+Math.random()*.35;
+  const t=()=>setTimeout(()=>{if(d.st!=='run'||p.st!=='yes'||p.n>=N2(d))return;p.n++;if(Math.random()<sk)p.ok++;p.ms+=3000+rnd(5000);if(d.onOpp)d.onOpp();check2(c,m);if(d.st==='run')t()},2600+rnd(3400));t()}
+function invite2(c,m){if(LV)return;const d=m.duel2;
+  const L=d.open?mix(c.mem.filter(u=>u!==0&&U[u]&&U[u].on)).slice(0,3):pend2(d).filter(u=>u!==0&&U[u]&&U[u].on);
+  L.forEach((u,i)=>setTimeout(()=>{const yes=d.open||Math.random()<.85;if(answer2(c,m,u,yes))toast(U[u].fn+(yes?' macht beim Duell mit':' möchte gerade nicht'))},1500+i*1100+rnd(900)))}
+async function act2(m,a){const d=m.duel2,c=cur;if(LV)return call2(m,'duel2_act',{m:m.id,a});
+  if(a==='yes'||a==='no'){if(!answer2(c,m,0,a==='yes'))return false}
+  else if(a==='start'){if(in2(d).length<2)return false;start2(c,m)}
+  else if(a==='cancel'){d.st='off';d.why='cancel'}
+  else if(a==='gave'){if(d.pl[0])d.pl[0].st='gave';check2(c,m)}
+  upd(c,m);return true}
+
+/* Anlegen */
+function newDuel2(c,title,Q,to){if(LV)return post2(c,{title,q:Q.map(q=>({c:pack(CARDS[q.id]),o:q.o,r:q.r})),to:c.grp?to.map(uu):[]});
+  const m={t:'duel2',duel2:mk2(0,title,Q,c.grp?to:[c.with],c.grp&&!to.length)};sendMine(m);invite2(c,m)}
+async function duelGo(){if(!LV||await probe2())return duel2Maker();duelMaker()}
+// Duell-Rangliste (chat-rang.js): „Zum Duell herausfordern“ öffnet dieses Blatt mit der Person schon ausgewählt
+window.duelMit=async pre=>{if(!cur)return;if(!LV||await probe2())return duel2Maker(pre);duelMaker()};
+function duel2Maker(pre){const c=cur,decks=DECKS().filter(d=>pool(d).length>=5);let deck=decks[0],n=10;if(!deck)return noCards();
+  const others=c.grp?c.mem.filter(u=>u!==0&&U[u]):[];let sel=(pre||[]).filter(u=>others.includes(u)).slice(0,3);
+  openSheet(`<div class="stitle">Karten-Duell</div><div class="stext">Alle bekommen dieselben Karten. Wer am meisten weiß, gewinnt. Bei Gleichstand zählt die Zeit.</div>
+    ${c.grp?`<div class="lbl d2l">Mit wem?<em id="d2C">bis zu 3</em></div><div class="dlw" id="d2W"><button class="on" data-u=""><span class="av q" style="--s:46px">?</span><span>Offen</span></button>${others.map(u=>`<button data-u="${u}">${av(u,46,false)}<span>${esc(U[u].fn)}</span></button>`).join('')}</div><div class="d2h" id="d2H"></div>`:''}
+    <div class="lbl">Karten aus</div><div class="chips" id="dlD">${decks.map((d,i)=>`<button class="${i?'':'on'}">${esc(d)}</button>`).join('')}</div>
+    <div class="lbl">Wie viele Fragen?</div><div class="seg in" id="dlN"><div class="lens"></div>${NS2.map(x=>`<button>${x}</button>`).join('')}</div>
+    <div class="d2h" id="d2T"></div>
+    <button class="btn pri" id="dlGo" style="margin-top:16px">Herausfordern</button>`,()=>{
+    const pick=i=>{n=NS2[i];sync()};
+    const sync=()=>{const W=$('d2W');
+      if(W){W.querySelectorAll('button').forEach(b=>{const u=b.dataset.u===''?null:+b.dataset.u;b.classList.toggle('on',u===null?!sel.length:sel.includes(u));b.classList.toggle('full',u!==null&&sel.length>=3&&!sel.includes(u))});
+        $('d2C').textContent=sel.length?sel.length+' von 3 gewählt':'bis zu 3';
+        $('d2H').textContent=sel.length?'Startet, sobald '+names2(sel)+(sel.length>1?' zugesagt haben.':' zugesagt hat.'):'Offen: Die ersten 3, die mitmachen, sind dabei.'}
+      // Fragenzahl, die der Stapel nicht hergibt, ist ausgegraut
+      const k=pool(deck).length;$('dlN').querySelectorAll('button').forEach((b,i)=>b.disabled=NS2[i]>k);
+      if(n>k){n=NS2.filter(x=>x<=k).pop()||5;seg($('dlN'),NS2.indexOf(n),pick)}
+      $('d2T').textContent='Etwa '+Math.max(1,Math.round(n/3))+' Min. Spielzeit · 24 Std. Zeit zum Spielen'};
+    if($('d2W'))$('d2W').querySelectorAll('button').forEach(b=>b.onclick=()=>{const u=b.dataset.u===''?null:+b.dataset.u;
+      if(u===null)sel=[];else if(sel.includes(u))sel=sel.filter(x=>x!==u);else if(sel.length>=3)return toast('Höchstens 4 Spieler – du und 3 andere');else sel.push(u);sync()});
+    $('dlD').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{deck=decks[i];$('dlD').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));sync()});
+    seg($('dlN'),1,pick);sync();
+    $('dlGo').onclick=()=>{const Q=draw(deck,n);if(Q.length<3)return toast('Aus diesem Stapel geht kein Duell, nimm einen anderen');closeSheet();toChat(()=>newDuel2(c,deck,Q,c.grp?sel:[]))}})}
+function again2(c,m){const d=m.duel2,k=d.q.find(q=>CARDS[q.id]);let Q=k?draw(CARDS[k.id].deck,N2(d)):[];
+  if(Q.length<N2(d))Q=mix(d.q.map(q=>{const a=q.o[q.r],o=mix(q.o);return {id:q.id,o,r:o.indexOf(a)}}));
+  toChat(()=>newDuel2(c,d.title,Q,in2(d).filter(u=>u!==0)))}
+
+/* Karte im Chat */
+function duel2HTML(m){const d=m.duel2,N=N2(d),me=d.pl[0];let h='',s='',b='';
+  const head=`<div class="pt">${X.duel}Karten-Duell<span class="d2ph d2-${d.st}">${{wait:'Einladung',run:'Läuft',end:'Beendet',off:'Fällt aus'}[d.st]||''}</span></div><div class="qs">${esc(d.title)} · ${N} Fragen</div>`;
+  if(d.st==='wait'||d.st==='off'){
+    const S=d.P.map(u=>{const p=d.pl[u].st,t=u===d.by?['yes','lädt ein']:p==='yes'?['yes','dabei']:p==='no'?['no','nicht jetzt']:p==='late'?['no','zu spät']:['inv','gefragt'];
+      return `<div class="d2s"><span class="d2a">${av(u,40,false)}<i class="d2b ${t[0]}">${I2[t[0]]}</i></span><b>${who(u)}</b><span class="${t[0]==='inv'?'':t[0]}">${t[1]}</span></div>`});
+    if(d.open&&d.st==='wait')for(let i=d.P.length;i<4;i++)S.push(`<div class="d2s"><span class="d2a"><span class="av q d2f" style="--s:40px">${I2.plus}</span></span><b class="d2fb">Platz frei</b><span>&nbsp;</span></div>`);
+    h=`<div class="d2ss" style="--n:${S.length}">${S.join('')}</div>`;
+    if(d.st==='off')s=d.why==='cancel'?'Abgesagt':'Niemand hat zugesagt';
+    else{const P=pend2(d),y=in2(d).length,dl=left2(d.invEnd);
+      if(d.by===0){s=d.open?(4-y)+(4-y===1?' Platz ist':' Plätze sind')+' frei<small>Startet, wenn alle Plätze voll sind · '+dl+'</small>':P.length?'Wartet auf '+names2(P)+'<small>Startet, wenn alle geantwortet haben · '+dl+'</small>':'Startet gleich';
+        b=`<button class="btn ghost sm" data-a="cancel">Absagen</button><button class="btn pri sm" data-a="start"${y<2?' disabled':''}>Jetzt starten${y>=2?' · '+y:''}</button>`}
+      else if(me&&me.st==='inv'){s=who(d.by)+' fordert dich heraus<small>'+dl+' zum Zusagen</small>';b=`<button class="btn ghost sm" data-a="no">Nicht jetzt</button><button class="btn pri sm" data-a="yes">Mitmachen</button>`}
+      else if(d.open&&!me&&y<4){s='Wer will mitmachen?<small>'+dl+'</small>';b=`<button class="btn pri sm" data-a="yes">Mitmachen</button>`}
+      else if(me&&me.st==='yes')s='Du bist dabei'+(P.length?'<small>Wartet noch auf '+names2(P)+'</small>':'');
+      else if(me&&me.st==='no')s='Du hast abgesagt';
+      else s=P.length?'Wartet auf '+names2(P):'Wartet auf Zusagen'}}
+  else{const R=d.st==='end'?rank2(d):null,L=R?R.map(x=>x.u):in2(d),win=R?R.filter(x=>x.place===1&&x.fin).map(x=>x.u):[];
+    h=`<div class="d2rs">${L.map(u=>{const p=d.pl[u],x=R&&R.find(r=>r.u===u),gv=p.st==='gave'||p.unf;
+      const tag=p.st==='gave'?'<em class="gv">aufgegeben</em>':p.unf?'<em class="gv">nicht fertig</em>':fin2(d,u)?(R?`<em>${secs2(p.ms)}</em>`:'<em class="ok">fertig</em>'):`<em>${p.n}/${N}</em>`;
+      return `<div class="d2r${gv?' gv':''}${win.length===1&&win[0]===u?' win':''}">${R?`<span class="d2p">${x.place}</span>`:''}${av(u,28,false)}<div class="d2m"><b><span>${who(u)}</span>${tag}</b><span class="tr"><i style="width:${p.n/N*100}%"></i></span></div>${R?`<span class="d2pt">${p.ok}<small>/${N}</small></span>`:''}</div>`}).join('')}</div>`;
+    const out=d.P.filter(u=>d.pl[u].st==='late'||d.pl[u].st==='no'),mine=me&&(me.st==='yes'||me.st==='gave');
+    if(d.st==='run'){const f=in2(d).filter(u=>fin2(d,u)||d.pl[u].st==='gave').length;s=f+' von '+in2(d).length+' fertig<small>'+left2(d.playEnd)+' zum Spielen'+(out.length?' · ohne '+names2(out):'')+'</small>';
+      b=me&&me.st==='yes'&&!fin2(d,0)?`<button class="btn pri sm" data-a="go">${me.n?'Weiterspielen':'Spielen'}</button>`:`<button class="btn ghost sm" data-a="res">Zwischenstand</button>`}
+    else{s=win.length===1?(win[0]===0?'Du hast gewonnen':who(win[0])+' hat gewonnen'):R.some(x=>x.fin)?'Unentschieden':'Niemand ist fertig geworden';
+      b=`<button class="btn ghost sm" data-a="res">Rangliste</button>`+(mine?`<button class="btn pri sm" data-a="again">Revanche</button>`:'')}}
+  return `<div class="quiz lx d2">${head}${h}${s?`<div class="dlst">${s}</div>`:''}${b?`<div class="lxb">${b}</div>`:''}</div>`}
+function wireDuel2(w,m){const on=(a,f)=>{const b=w.querySelector(`[data-a="${a}"]`);if(b)b.onclick=e=>{e.stopPropagation();f()}},c=cur;
+  on('yes',()=>act2(m,'yes'));on('no',()=>act2(m,'no'));on('start',()=>act2(m,'start'));
+  on('cancel',()=>confirm2('Duell absagen?','Alle Eingeladenen sehen, dass es abgesagt ist.','Absagen',()=>act2(m,'cancel')));
+  on('go',()=>play2(m));on('res',()=>res2(m));on('again',()=>again2(c,m))}
+
+/* Spielen: oben die Ringe aller Spieler (live), Aufgeben jederzeit */
+function rings2(d){const N=N2(d);return `<div class="d2g">${in2(d).map(u=>{const p=d.pl[u];return `<div class="d2c${fin2(d,u)?' fin':''}${p.st==='gave'?' gave':''}" data-u="${u}"><span class="d2rc"><svg viewBox="0 0 48 48"><circle class="bg" cx="24" cy="24" r="21"/><circle class="fg" cx="24" cy="24" r="21" stroke-dasharray="${RC2}" style="stroke-dashoffset:${RC2*(1-p.n/N)}"/></svg>${av(u,38,false)}</span><b>${who(u)}</b><em>${p.st==='gave'?'aufgegeben':fin2(d,u)?p.ok+' richtig':p.n+'/'+N}</em></div>`}).join('')}</div>`}
+function play2(m){const c=cur,d=m.duel2,N=N2(d),my=d.pl[0];if(!my||my.st!=='yes')return;my.w=my.w||[];let t0=0,run=true;
+  const shown=()=>run&&$('sh').classList.contains('on')&&$('sb').querySelector(`.dlg[data-d2="${m.id}"]`);
+  const head=t=>`<div class="d2t"><span>${t}</span>${my.n<N?`<button class="btn ghost sm" data-g="1">${X.flag}Aufgeben</button>`:''}</div>${rings2(d)}`;
+  const live=()=>{const o=shown();if(!o)return;o.querySelectorAll('.d2c').forEach(r=>{const u=+r.dataset.u,p=d.pl[u];if(!p)return;r.classList.toggle('fin',fin2(d,u));r.classList.toggle('gave',p.st==='gave');
+      r.querySelector('.fg').style.strokeDashoffset=RC2*(1-p.n/N);r.querySelector('em').textContent=p.st==='gave'?'aufgegeben':fin2(d,u)?p.ok+' richtig':p.n+'/'+N});
+    if(o.dataset.s==='wait'&&d.st==='end')setTimeout(end,500)};
+  d.onOpp=live;
+  // Stand nach jeder Karte melden; die letzte Meldung wird bei schlechtem Netz wiederholt
+  let busy=false,again=false;const send=async()=>{if(!LV)return;if(busy){again=true;return}busy=true;const n=my.n;
+    try{await rpc('duel2_save',{m:m.id,n,ok:my.ok,ms:Math.round(my.ms),w:my.w.map(i=>d.q.findIndex(q=>q.id===i))})}catch(e){if(e.offline&&n>=N)setTimeout(send,4000);else if(!e.offline)bad(e)}
+    busy=false;if(again){again=false;send()}else if(n>=N)pull2(m)};
+  if(my.n>=N)send();
+  const give=()=>{const g=$('sb').querySelector('.d2t');if(!g||$('d2cf'))return;
+    g.insertAdjacentHTML('afterend',`<div class="d2cf" id="d2cf"><p><b>Aufgeben?</b> Deine ${N-my.n} offenen Fragen zählen als falsch. Du stehst dann hinter allen, die fertig spielen.</p><div class="lxb"><button class="btn ghost sm" id="d2N">Weiterspielen</button><button class="btn sm d2no" id="d2Y">Aufgeben</button></div></div>`);
+    $('d2N').onclick=()=>$('d2cf').remove();$('d2Y').onclick=()=>{run=false;d.onOpp=null;closeSheet();act2(m,'gave')}};
+  const wireG=()=>{const b=$('sb').querySelector('[data-g]');if(b)b.onclick=give};
+  const count=k=>{if(!run)return;if(!k)return step();$('sb').innerHTML=`<div class="dlg" data-d2="${m.id}">${head('Gleich geht’s los')}<div class="dlc"><b>${k}</b></div></div>`;wireG();setTimeout(()=>{if(shown()&&!$('d2cf'))count(k-1);else if(!shown())run=false;else setTimeout(()=>count(k),400)},750)};
+  const step=()=>{if(!run)return;if(my.n>=N)return done();const q=d.q[my.n],k=CARDS[q.id];t0=Date.now();
+    $('sb').innerHTML=`<div class="dlg" data-d2="${m.id}" data-s="q">${head('Frage '+(my.n+1)+' von '+N)}<div class="qc glass"><div class="deck">${esc(k.deck)}</div><div class="q">${red(k.q)}</div></div><div class="dlo">${q.o.map((t,i)=>`<button data-i="${i}">${esc(t)}</button>`).join('')}</div></div>`;
+    wireG();$('sb').scrollTop=0;$('sb').querySelectorAll('.dlo button').forEach(b=>b.onclick=()=>pick(b,q))};
+  const pick=(b,q)=>{if(b.disabled||my.st!=='yes')return;const ok=+b.dataset.i===q.r;my.ms+=Math.min(Date.now()-t0,120000);my.n++;if(ok)my.ok++;else my.w.push(q.id);send();
+    $('sb').querySelectorAll('.dlo button').forEach((x,i)=>{x.disabled=true;x.classList.add(i===q.r?'ok':x===b?'no':'dim')});
+    if($('d2cf'))$('d2cf').remove();if(my.n>=N){const g=$('sb').querySelector('[data-g]');if(g)g.remove()}
+    live();check2(c,m);upd(c,m);
+    if(ok)setTimeout(()=>{if(shown()&&$('sb').contains(b))step()},700);
+    else{$('sb').querySelector('.dlg').insertAdjacentHTML('beforeend',`<button class="btn pri" id="dlX" style="margin-top:14px">${my.n>=N?'Fertig':'Weiter'}</button>`);$('dlX').onclick=step;$('dlX').scrollIntoView({block:'nearest',behavior:'smooth'})}};
+  const done=()=>{if(d.st==='end')return end();const r=rank2(d).filter(x=>x.fin),me=r.find(x=>x.u===0);
+    $('sb').innerHTML=`<div class="dlg" data-d2="${m.id}" data-s="wait">${head('Du bist fertig')}<div class="score"><b>${my.ok}/${N}</b><span>${me&&r.length>1?'Unter den Fertigen gerade Platz '+me.place+'. ':''}Die Rangliste steht, wenn alle fertig sind oder die Zeit um ist (${left2(d.playEnd)}).</span></div><button class="btn ghost" id="dlE" style="margin-top:8px">Zurück zum Chat</button></div>`;
+    $('dlE').onclick=closeSheet};
+  const end=()=>{if(!run)return;run=false;d.onOpp=null;res2(m,true)};
+  openSheet('<div></div>',()=>my.n>=N?done():my.n?step():count(3))}
+
+/* Rangliste (auch als Zwischenstand, solange noch jemand spielt) */
+function res2(m,fresh){const c=cur,d=m.duel2,N=N2(d),R=rank2(d),endL=d.st==='end',win=R.filter(x=>x.place===1&&x.fin).map(x=>x.u),my=d.pl[0];
+  const t=!endL?'Zwischenstand':win.length===1?(win[0]===0?'Gewonnen':who(win[0])+' gewinnt'):'Unentschieden';
+  let tie='';if(endL&&R.length>1&&R[0].fin&&R[1].fin&&d.pl[R[0].u].ok===d.pl[R[1].u].ok&&R[0].place!==R[1].place)tie='Gleich viele Punkte – '+(R[0].u===0?'du warst ':who(R[0].u)+' war ')+secs2(d.pl[R[1].u].ms-d.pl[R[0].u].ms)+' schneller.';
+  const row=x=>{const p=d.pl[x.u],sub=p.st==='gave'?'<span class="gv">aufgegeben</span>':p.unf?'<span class="gv">bis zum Schluss nicht fertig</span>':x.fin?`<span>${secs2(p.ms)}</span>`:`<span>spielt noch · ${p.n}/${N}</span>`;
+    return `<div class="d2k${endL&&win.length===1&&win[0]===x.u?' win':''}"><span class="d2p">${x.fin||endL?x.place:'–'}</span>${av(x.u,40,false)}<div class="d2m"><b>${who(x.u)}</b>${sub}</div><strong>${p.ok}<small>/${N}</small></strong></div>`};
+  const W=my?(my.w||[]).filter(i=>CARDS[i]):[],again=endL&&my&&(my.st==='yes'||my.st==='gave');
+  openSheet(`<div class="dlg"><div class="stitle" style="text-align:center">${t}</div><div class="stext" style="text-align:center">${esc(d.title)} · ${N} Fragen${endL?'':' · '+left2(d.playEnd)}</div><div class="d2rk">${R.map(row).join('')}</div>${tie?`<div class="stext" style="text-align:center">${tie}</div>`:''}
+    ${W.length?`<div class="section">Wusstest du nicht · ${W.length}</div><div class="gcards" id="dlF"></div>`:''}
+    ${W.length||again?`<div class="btns" style="margin-top:14px">${W.length?'<button class="btn ghost" id="dlS">In meine Karten</button>':''}${again?'<button class="btn pri" id="dlA">Revanche</button>':''}</div>`:''}</div>`,()=>{
+    W.forEach(i=>{const e=document.createElement('div');e.innerHTML=cardHTML(CARDS[i],true);$('dlF').appendChild(e);wireCard(e.querySelector('.kc'),CARDS[i])});
+    if($('dlS'))$('dlS').onclick=()=>{const n=saveMany(W);toast(n?nK(n)+' gespeichert':'Schon gespeichert');$('dlS').disabled=true};
+    if($('dlA'))$('dlA').onclick=()=>{closeSheet();again2(c,m)};if(fresh&&endL&&win.length===1&&win[0]===0)confetti()})}
 
 /* ================= 2) Aufgaben vom Lehrer =================
    Karten, eine Frist, fertig ist, wer alle einmal gelernt hat. Der Lehrer sieht, wer fertig ist – keine Fehler.
    Die anderen sehen nur, wie viele fertig sind. */
-const pupils=(c,t)=>c.mem.filter(u=>U[u]&&!U[u].teacher&&u!==t.by);
+const pupils=(c,t)=>c.mem.filter(u=>U[u]&&!tchIn(c,u)&&u!==t.by);
 // wie viele sind fertig / gibt es – in der App zählt der Server (Namen bekommt nur der Lehrer)
 const tally2=(c,t,f)=>{if(LV)return t.sv?[t.sv.n,t.sv.all]:[0,pupils(c,t).length];const P=pupils(c,t);return [P.filter(f).length,P.length]};
-const boss=t=>t.by===0||!!(LV&&U[0].teacher);   // wer die Aufgabe gestellt hat; jeder Lehrer der Gruppe sieht den Stand auch
+const boss=t=>t.by===0||!!(LV&&tchIn(cur,0));   // wer die Aufgabe gestellt hat; jeder Lehrer der Gruppe sieht den Stand auch
 /* eigene Nachricht für alle zurückziehen */
 const undo=async(m,t)=>{if(LV){try{await api('messages?id=eq.'+m.id,{method:'PATCH',body:{deleted:true}})}catch(e){return bad(e)}}m.del=true;closeSheet();renderChat(false);toast(t)};
 const remind=async m=>{if(LV){try{await rpc('lern_remind',{m:m.id})}catch(e){return bad(e)}}else push({t:'ann',f:0,time:now(),text:'Erinnerung an '+(m.t==='task'?'die Aufgabe':'den Test')+' „'+m[m.t].title+'“, '+due(m[m.t])},cur);closeSheet();toast('Erinnerung steht im Chat')};
@@ -204,7 +398,7 @@ const mkTask=(title,ids,d,note,by)=>({t:'task',task:{title,due:d,note,by,done:[]
 /* ================= 3) Klassensprecher-Wahl =================
    Nur Gruppen der Art „Klasse“ ab 5 Mitgliedern. Erst aufstellen, dann geheim wählen. Die zwei mit den meisten Stimmen gewinnen,
    bei Gleichstand um den zweiten Platz gibt es eine Stichwahl. */
-const MIN=5,electors=c=>c.mem.filter(u=>U[u]&&!U[u].teacher),running=c=>[...c.msgs].reverse().find(m=>m.t==='wahl'&&!m.del&&m.wahl.ph!=='done');
+const MIN=5,electors=c=>c.mem.filter(u=>U[u]&&!tchIn(c,u)),running=c=>[...c.msgs].reverse().find(m=>m.t==='wahl'&&!m.del&&m.wahl.ph!=='done');
 const left=w=>{const h=Math.ceil((w.end-Date.now())/36e5);return h<=24?'noch '+h+' Std.':'noch '+Math.ceil(h/24)+' Tage'};
 function wahlHTML(m){const w=m.wahl,c=cur,E=electors(c),nE=LV&&w.sv?w.sv.all:E.length,voter=E.includes(0),me0=w.cand.includes(0),boss=w.by===0||isT();let h='';
   if(w.ph==='cand')h=`<div class="pq">Wer möchte Klassensprecher werden?</div><div class="qs">Aufstellen · ${left(w)}</div><div class="whc">${w.cand.map(u=>`<span>${av(u,42,false)}<small>${who(u)}</small></span>`).join('')||'<em>Noch niemand</em>'}</div>
@@ -318,7 +512,7 @@ function kkLearn(k){const L=mix(k.cards);let i=0,ok=0;const step=()=>{const x=L[
    Aufgaben, Tests, „Wo hakt es?“ (ohne Namen), Fragen an den Lehrer, Ruhe im Chat – gesammelt an einer Stelle. */
 const lt=c=>c.lt||(c.lt={ask:[],stat:{}}),SHOWN=3;   // „Wo hakt es?“ erst ab 3 Antworten je Karte, sonst wäre es nicht ohne Namen
 /* Fragen und „Wo hakt es?“ gehören zum Lehrer-Bereich und werden erst geholt, wenn er gebraucht wird */
-const realT=()=>!LV||!!U[0].teacher;
+const realT=()=>!LV||tchIn(cur,0);
 async function ltLoad(c){if(!LV||!SRV||!isT())return false;const l=lt(c),old=JSON.stringify(l);
   try{if(realT())l.ask=(await rpc('ask_list',{c:c.id})).map(a=>({id:a.id,q:a.q,by:a.by?ux(a.by):null}));l.hard=(await rpc('lern_stuck',{c:c.id})).length}catch(e){return false}return JSON.stringify(l)!==old}
 const note=(c,id,ok)=>{const s=lt(c).stat[id]||(lt(c).stat[id]={n:0,ok:0});s.n++;if(ok)s.ok++};
@@ -408,15 +602,15 @@ function teacherSheet(fresh){const c=cur,L=lt(c),T=c.msgs.filter(m=>(m.t==='task
    T.forEach(m=>{const b=$('lb_'+m.id);if(b)b.onclick=()=>m.t==='task'?taskWho(m):testRes(m)})})}
 
 /* ================= Einhängen ================= */
-const H={test:[testHTML,wireTest,m=>'Test · '+m.test.title],qa:[qaHTML,()=>{},m=>'Antwort vom Lehrer · '+m.qa.q],duel:[duelHTML,wireDuel,m=>'Karten-Duell · '+m.duel.title],task:[taskHTML,wireTask,m=>'Aufgabe · '+m.task.title],wahl:[wahlHTML,wireWahl,()=>'Klassensprecher-Wahl']};
+const H={test:[testHTML,wireTest,m=>'Test · '+m.test.title],qa:[qaHTML,()=>{},m=>'Antwort vom Lehrer · '+m.qa.q],duel:[duelHTML,wireDuel,m=>'Karten-Duell · '+m.duel.title],duel2:[duel2HTML,wireDuel2,m=>'Karten-Duell · '+m.duel2.title],task:[taskHTML,wireTask,m=>'Aufgabe · '+m.task.title],wahl:[wahlHTML,wireWahl,()=>'Klassensprecher-Wahl']};
 const _b=body;body=function(m,mine,tail){return H[m.t]&&!m.del?H[m.t][0](m)+metaOut(m,mine):_b(m,mine,tail)};
 const _w=wire;wire=function(w,m){_w(w,m);if(H[m.t]&&!m.del)H[m.t][1](w,m)};
 const _p=preview;preview=function(m){return m&&H[m.t]&&!m.del?H[m.t][2](m):_p(m)};
 const _a=attachSheet;attachSheet=function(...a){const r=_a.apply(this,a),g=$('sb').querySelector('.attach');if(!g||$('aD')||!on15())return r;
   const tile=(id,l,bg,ic)=>g.insertAdjacentHTML('beforeend',`<button id="${id}"><i style="background:${bg}">${ic}</i>${l}</button>`);
-  tile('aD','Duell','linear-gradient(180deg,#f2a05c,#d9702b)',X.duel);$('aD').onclick=duelMaker;
+  tile('aD','Duell','linear-gradient(180deg,#f2a05c,#d9702b)',X.duel);$('aD').onclick=duelGo;
   if(cur.grp&&isT()){tile('aA','Aufgabe','linear-gradient(180deg,#6fa2f5,#3f6fd6)',X.task);$('aA').onclick=()=>taskMaker();tile('aE','Test','linear-gradient(180deg,#b08cf0,#8a63d8)',X.test);$('aE').onclick=testMaker}
-  else if(cur.grp&&cur.mem.some(u=>U[u]&&U[u].teacher)){tile('aW','Frag den Lehrer','linear-gradient(180deg,#6fa2f5,#3f6fd6)',X.ask);$('aW').onclick=askSheet}return r};
+  else if(cur.grp&&cur.mem.some(u=>tchIn(cur,u))){tile('aW','Frag den Lehrer','linear-gradient(180deg,#6fa2f5,#3f6fd6)',X.ask);$('aW').onclick=askSheet}return r};
 $('clip').onclick=()=>attachSheet();
 const _i=renderInfo;renderInfo=function(B){_i(B);const c=cur;if(!c||!c.grp||!on15())return;if(LV&&isT()&&Date.now()-(lt(c).at||0)>15000){lt(c).at=Date.now();ltLoad(c).then(()=>{const e=$('lbI'),n=lt(c).ask.length;if(e&&n&&cur===c)e.querySelector('.tx span').textContent=n+(n===1?' offene Frage':' offene Fragen')})}const at=$('iInv')&&$('iInv').closest('.group'),T=c.msgs.filter(m=>m.t==='task'&&!m.del&&daysTo(m.task.due)>=0),run=running(c),few=electors(c).length<MIN,nA=lt(c).ask.length;let h=isT()?row('lbI',X.cap,'b','Lehrer-Bereich',nA?nA+(nA===1?' offene Frage':' offene Fragen'):'Aufgaben, Tests, Fragen der Klasse'):'';
   T.forEach((m,i)=>h+=row('tkI'+i,X.task,'b',esc(m.task.title),'Aufgabe '+due(m.task)+(m.task.by!==0&&m.task.done.includes(0)?' · fertig':'')));
@@ -433,7 +627,11 @@ function seed(){const g=chatOf('g1'),d=chatOf('d1'),l=chatOf('g2');if(!g||g.kk)r
   g.lt={ask:[{q:'Können wir vor der LEK nochmal Modul 4 durchgehen?',by:null},{q:'Muss der Wortlaut ganz genau stimmen?',by:3}],stat:{}};
   C4.slice(0,6).forEach((x,i)=>g.lt.stat[x.id]={n:6,ok:[1,2,3,3,4,6][i]});
   const p=mix(pool('Modul 3').length>=5?pool('Modul 3'):CARDS.filter(playable)).slice(0,5);
-  d.msgs.push({id:mid++,f:1,time:'18:46',t:'duel',duel:{title:p[0].deck,by:1,to:0,st:'wait',q:p.map(quest),res:{}}});d.unread++}
+  d.msgs.push({id:mid++,f:1,time:'18:46',t:'duel',duel:{title:p[0].deck,by:1,to:0,st:'wait',q:p.map(quest),res:{}}});d.unread++;
+  // Duell zu viert: jemand aus der Klasse lädt dich und zwei andere ein, eine hat schon zugesagt
+  const o=g.mem.filter(u=>u!==0&&U[u]&&U[u].on),dk=DECKS().find(x=>pool(x).length>=10);
+  if(o.length>=3&&dk){const D=mk2(o[0],dk,draw(dk,10),[0,o[1],o[2]],false);D.pl[o[1]].st='yes';g.msgs.push({id:mid++,f:o[0],time:'19:40',t:'duel2',duel2:D});
+    const m=g.msgs[g.msgs.length-1];setTimeout(()=>answer2(g,m,o[2],true),9000)}}
 // chat.js lädt die Karten erst und ruft dann init() auf. Nur wenn das schon durch ist, hier gleich füllen.
 let direct=/[?&]gruppe\b/.test(location.search);   // chat.html?gruppe: gleich in die Beispielklasse
 const ready=()=>{seed();if(direct){direct=false;setTimeout(()=>{registered=true;renderList(false);go('pList');openChat('g1')},300)}};

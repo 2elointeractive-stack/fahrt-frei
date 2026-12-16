@@ -23,15 +23,21 @@ const SH={l:'Lehrer',ks1:'KS 1',ks2:'KS 2',admin:'Admin',material:'Material',pat
 const ORD=['l','ks1','ks2','admin','material','pate','clown','neu'];
 const cls=r=>r.startsWith('ks')?'ks':r;
 const chip=(r,txt=true)=>`<span class="ro4 ${cls(r)}${txt?'':' only'}" title="${RN[r]}">${IC[cls(r)]}${txt?SH[r]:''}</span>`;
-function rolesOf(c,u){const p=U[u];if(!c||!c.grp||!p)return [];const ex=(c.roles&&c.roles[u])||[],r=[];
-  if(p.teacher)r.push('l');['ks1','ks2'].forEach(k=>ex.includes(k)&&r.push(k));
-  if((c.admins||[]).includes(u)&&!p.teacher)r.push('admin');['material','pate','clown'].forEach(k=>ex.includes(k)&&r.push(k));
+// Lehrer-Rechte gibt es nur in Klassen- und Lehrgangs-Gruppen (Teil 26, teach_group). In Lerngruppen und Chats zu zweit
+// ist eine Lehrkraft ein normales Mitglied. tchIn(c,u): Person u zählt in Gruppe c als Lehrer.
+function teachGrp(c){return !!c&&!!c.grp&&['klasse','ausb','kurs'].includes(c.type)}
+function tchIn(c,u){return !!U[u]&&!!U[u].teacher&&teachGrp(c)}
+function rolesOf(c,u){const p=U[u];if(!c||!c.grp||!p)return [];const ex=(c.roles&&c.roles[u])||[],r=[],t=tchIn(c,u);
+  if(t)r.push('l');['ks1','ks2'].forEach(k=>ex.includes(k)&&r.push(k));
+  if((c.admins||[]).includes(u)&&!t)r.push('admin');['material','pate','clown'].forEach(k=>ex.includes(k)&&r.push(k));
   // „Neu dabei“: 7 Tage nach dem Beitritt – nicht für alle, die beim Gründen schon dabei waren
   const j=c.joinedAt&&c.joinedAt[u];if(j&&Date.now()-j<7*864e5&&c.createdAt&&j-c.createdAt>864e5)r.push('neu');
   return r}
-const amTeacher=c=>!!c&&!!U[0]&&(U[0].admin||(U[0].teacher&&c.mem.includes(0)));
+// Eigene Lehrer-Rechte in Gruppe c: mit Server-Teil 26 liefert der Server je Gruppe i_teach (eine Quelle, = is_gteacher);
+// ohne ihn dieselbe Regel hier: App-Admin überall, Lehrkraft nur als Mitglied einer Klassen-/Lehrgangs-Gruppe
+const amTeacher=c=>!!c&&!!U[0]&&(typeof c.iTeach==='boolean'?c.iTeach:(U[0].admin||(tchIn(c,0)&&c.mem.includes(0))));
 const canAnn=c=>!!c&&c.grp&&(amTeacher(c)||(c.admins||[]).includes(0)||((c.roles&&c.roles[0])||[]).some(r=>r==='ks1'||r==='ks2'));
-window.rolesOf=rolesOf;window.rolleChip=chip;
+window.rolesOf=rolesOf;window.rolleChip=chip;window.teachGrp=teachGrp;window.tchIn=tchIn;window.amTeacher=amTeacher;   // für chat.js, chat-regal.js, chat-gruppe.js, chat-lernen.js
 
 /* 1) Übersicht: Art der Gruppe als kleines Abzeichen neben dem Namen, drehender Ring für Lernende */
 const _rl=renderList;renderList=function(anim){_rl(anim);
@@ -73,7 +79,7 @@ const _ri=renderInfo;renderInfo=function(B){_ri(B);const c=cur;if(!c||!c.grp)ret
   const M=$('iMem');if(!M)return;const cap=M.previousElementSibling;
   const rk=u=>{const r=rolesOf(c,u);return r.length?ORD.indexOf(r[0]):99};
   const all=c.mem.filter(u=>U[u]).sort((a,b)=>rk(a)-rk(b)||name(a).localeCompare(name(b),'de'));
-  const T=all.filter(u=>U[u].teacher),K=all.filter(u=>!U[u].teacher&&rolesOf(c,u).some(r=>r.startsWith('ks'))),R=all.filter(u=>!T.includes(u)&&!K.includes(u));
+  const T=all.filter(u=>tchIn(c,u)),K=all.filter(u=>!tchIn(c,u)&&rolesOf(c,u).some(r=>r.startsWith('ks'))),R=all.filter(u=>!T.includes(u)&&!K.includes(u));
   const frag=document.createDocumentFragment();
   [[T.length===1?'Lehrer':'Lehrer · '+T.length,T],['Klassensprecher'+(c.type==='klasse'?' · '+K.length+' von 2':''),K],['Mitglieder · '+R.length,R]].forEach(([t,L])=>{if(!L.length)return;
     const s=document.createElement('div');s.className='section';s.textContent=t;const g=document.createElement('div');g.className='group glass';
@@ -89,7 +95,7 @@ function annSheet(){const c=cur;openSheet('<div class="stitle">Ansage machen</di
 /* 6) Mitglied antippen: Rollen anzeigen; als Lehrer „Rollen vergeben“ */
 if(LIVE){const _ms=memberSheet;memberSheet=function(u){_ms(u);const c=cur;if(!c||!c.grp)return;
   const r=rolesOf(c,u);const pf=document.querySelector('#sb .prof');if(pf&&r.length)pf.insertAdjacentHTML('beforeend',`<div class="cur4">${r.map(x=>chip(x)).join('')}</div>`);
-  const g=document.querySelector('#sb .group');if(amTeacher(c)&&!U[u].teacher&&g&&!$('mRo')){g.insertAdjacentHTML('afterbegin',row('mRo',IC.ks,'b','Rollen vergeben','Klassensprecher, Material, Lernpate …'));$('mRo').onclick=()=>roleSheet(u)}}}
+  const g=document.querySelector('#sb .group');if(amTeacher(c)&&!tchIn(c,u)&&g&&!$('mRo')){g.insertAdjacentHTML('afterbegin',row('mRo',IC.ks,'b','Rollen vergeben','Klassensprecher, Material, Lernpate …'));$('mRo').onclick=()=>roleSheet(u)}}}
 
 function roleSheet(u){const c=cur,p=U[u];const ex=()=>(c.roles&&c.roles[u])||[];
   let ks=ex().includes('ks1')?1:ex().includes('ks2')?2:0,more=ex().filter(x=>x==='material'||x==='pate'||x==='clown'),adm=(c.admins||[]).includes(u);
@@ -108,10 +114,51 @@ function roleSheet(u){const c=cur,p=U[u];const ex=()=>(c.roles&&c.roles[u])||[];
       if(k==='admin')adm=on;else more=on?[...more,k]:more.filter(x=>x!==k);
       save(undo,(on?p.fn+' ist jetzt ':p.fn+' ist nicht mehr ')+RN[k])})})}
 
-/* 7) Verwaltung: Lehrer festlegen (nur App-Admin) */
+/* 7) Verwaltung (nur App-Admin): ein Schalter „Lehrkraft“ (setzt profiles.teacher) und die Lehrgänge der Person
+   (Rolle sehen, als Leitung eintragen, Leitung abberufen). Lehrer und Vertretungen holt die Leitung im Lehrerzimmer per Code.
+   Lehrkraft in Chat-Gruppen = Haken ODER Lehrkraft in einem laufenden Lehrgang (Server Teil 26, teacher_of). */
+const LGR={leitung:'Leitung',lehrer:'Lehrer',vertretung:'Vertretung',lernend:'Lernende(r)'},LGS={laufend:'läuft',geplant:'geplant',beendet:'beendet'};
+const CAPI='<svg viewBox="0 0 24 24"><path d="M3 8.5l9-4 9 4-9 4zM7 10.5V15c0 1.7 2.2 3 5 3s5-1.3 5-3v-4.5M21 8.5V14"/></svg>';
+const PLUSI='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+const lgDate=s=>{const p=String(s||'').slice(0,10).split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:''};
+async function lgLoad(r){const [m,all]=await Promise.all([api('course_members?select=course_id,role,status,valid_until&user_id=eq.'+r.id),rpc('admin_courses')]);
+  const A={};(all||[]).forEach(c=>A[c.course_id]=c);
+  return {mine:(m||[]).filter(x=>A[x.course_id]&&(!x.valid_until||new Date(x.valid_until)>new Date())).map(x=>Object.assign({},A[x.course_id],{role:x.role,status:x.status}))
+    .sort((a,b)=>(a.state==='beendet')-(b.state==='beendet')||String(b.starts_on).localeCompare(String(a.starts_on))),all:all||[]}}
+function lgDraw(r,d){const box=$('lgBox');if(!box)return;const fn=esc(r.first_name||'Die Person');
+  const L=d.mine.map(c=>{const sub=(LGR[c.role]||c.role)+(c.status==='wartet'?' · wartet auf Bestätigung':'')+' · '+(LGS[c.state]||c.state);
+    return c.role==='leitung'?row('lgU'+c.course_id,CAPI,'b',esc(c.name),sub+' · antippen zum Abberufen'):`<div class="row"><span class="ic b">${CAPI}</span><span class="tx"><b>${esc(c.name)}</b><span>${sub}</span></span></div>`}).join('');
+  box.innerHTML=(L||`<div class="row"><span class="tx"><span>${fn} ist in keinem Lehrgang.</span></span></div>`)+row('lgLead',PLUSI,'b','Als Leitung eintragen','Lehrgang wählen');
+  $('lgLead').onclick=()=>lgPick(r,d);
+  d.mine.filter(c=>c.role==='leitung').forEach(c=>{const b=document.getElementById('lgU'+c.course_id);if(b)b.onclick=()=>lgUnlead(r,c)})}
+/* Lehrgang wählen → admin_set_lead. Lehrgänge mit 2 Leitungen sind zu sehen, aber nicht wählbar. */
+function lgPick(r,d){const fn=r.first_name||'Die Person',open=d.all.filter(c=>c.state!=='beendet');
+  const rowC=c=>{const is=d.mine.some(x=>x.course_id===c.course_id&&x.role==='leitung'),full=!is&&c.leads>=2;
+    return `<button class="row${is||full?' off4':''}" data-c="${c.course_id}" ${is||full?'disabled':''}><span class="ic b">${CAPI}</span><span class="tx"><b>${esc(c.name)}</b><span>${LGS[c.state]||c.state} · ${lgDate(c.starts_on)} bis ${lgDate(c.ends_on)}</span></span><span class="val">${is?'schon Leitung':full?'voll · 2 von 2':c.leads+' von 2'}</span></button>`};
+  openSheet(`<div class="stitle">Als Leitung eintragen</div><div class="stext">${esc(fn)} wird Leitung im gewählten Lehrgang. Höchstens 2 Leitungen je Lehrgang.</div>`+
+    (open.length?`<div class="group glass" style="margin-top:12px">${open.map(rowC).join('')}</div>`:'<div class="hint">Es gibt keinen laufenden oder geplanten Lehrgang.</div>'),()=>{
+    document.querySelectorAll('#sb .row[data-c]:not([disabled])').forEach(b=>b.onclick=()=>{const c=open.find(x=>x.course_id===b.dataset.c);b.disabled=true;
+      rpc('admin_set_lead',{c:c.course_id,u:r.id}).then(()=>{toast(fn+' ist Leitung in „'+c.name+'“');liveUserSheet(r)})
+        .catch(e=>{b.disabled=false;toast(/Höchstens 2/.test(e.message)?'„'+c.name+'“ hat schon 2 Leitungen':'Ging nicht: '+e.message)})})})}
+/* Leitung abberufen → admin_unset_lead (danach Lehrer im Lehrgang). Ist es die einzige Leitung, muss eine Nachfolge aus dem Team mit. */
+async function lgUnlead(r,c){const fn=r.first_name||'Die Person';let team=[];
+  if(c.leads<=1){try{team=((await rpc('course_people',{c:c.course_id}))||[]).filter(p=>p.user_id!==r.id&&p.status==='aktiv'&&(p.role==='lehrer'||p.role==='vertretung'))}catch(e){toast('Ging nicht: '+e.message);return}}
+  const last=c.leads<=1;let succ=null;
+  const go=()=>{rpc('admin_unset_lead',{c:c.course_id,u:r.id,successor:succ}).then(()=>{toast(fn+' ist keine Leitung mehr in „'+c.name+'“');liveUserSheet(r)})
+    .catch(e=>toast(/Mindestens eine Leitung/.test(e.message)?'Erst eine Nachfolge wählen':'Ging nicht: '+e.message))};
+  openSheet(`<div class="stitle">Leitung abberufen</div><div class="stext">${esc(fn)} bleibt als Lehrer in „${esc(c.name)}“. ${last?'Es ist die einzige Leitung: Wähle eine Nachfolge aus dem Team.':'Die zweite Leitung bleibt.'}</div>`+
+    (last?(team.length?`<div class="group glass" style="margin-top:12px">${team.map(p=>`<button class="row" data-s="${p.user_id}"><span class="tx"><b>${esc(p.name)}</b><span>${LGR[p.role]||p.role}</span></span><span class="tog"></span></button>`).join('')}</div>`
+      :'<div class="hint">Im Team ist niemand für die Nachfolge. Trag zuerst eine zweite Leitung ein, dann geht das Abberufen.</div>'):'')+
+    (last&&!team.length?'':`<button class="btn red" style="margin-top:14px" id="lgUgo" ${last?'disabled':''}>Abberufen</button>`),()=>{
+    document.querySelectorAll('#sb .row[data-s]').forEach(b=>b.onclick=()=>{succ=b.dataset.s;document.querySelectorAll('#sb .row[data-s] .tog').forEach(t=>t.classList.toggle('on',t.parentNode===b));$('lgUgo').disabled=false});
+    if($('lgUgo'))$('lgUgo').onclick=()=>{$('lgUgo').disabled=true;go()}})}
 if(LIVE&&typeof liveUserSheet==='function'){const _us=liveUserSheet;liveUserSheet=function(r,after){_us(r,after);if(!r||r.is_admin||!(U[0]&&U[0].admin))return;
   const anchor=$('roSeg');if(!anchor)return;const h=anchor.nextElementSibling;
-  (h||anchor).insertAdjacentHTML('afterend','<div class="section">Lehrer</div><div class="seg in" id="teSeg"><div class="lens"></div><button>Kein Lehrer</button><button>Lehrer</button></div><div class="hint">Lehrer vergeben in ihren Gruppen Rollen (Klassensprecher, Material, Lernpate, Klassenclown) und machen Ansagen.</div>');
+  (h||anchor).insertAdjacentHTML('afterend','<div class="section">Lehrkraft</div><div class="seg in" id="teSeg"><div class="lens"></div><button>Aus</button><button>Lehrkraft</button></div><div class="hint">Lehrkraft: Lehrer-Rechte in Chats und Lehrgängen, darf eigene Lehrgänge anlegen.</div>'+
+    '<div class="section">Lehrgänge</div><div class="group glass" id="lgBox"><div class="row"><span class="tx"><span>Lädt …</span></span></div></div><div class="hint">Höchstens 2 Leitungen je Lehrgang. Lehrer und Vertretungen holt die Leitung im Lehrerzimmer per Code.</div>');
+  let inCourse=false;
   api('profiles?select=teacher&id=eq.'+r.id).then(a=>{const t=!!(a&&a[0]&&a[0].teacher);if(!$('teSeg'))return;
-    seg($('teSeg'),t?1:0,i=>rpc('admin_set_teacher',{u:r.id,t:!!i}).then(()=>{const k=ux(r.id);if(U[k])U[k].teacher=!!i;toast((r.first_name||'')+(i?' ist jetzt Lehrer':' ist kein Lehrer mehr'))}).catch(e=>toast('Ging nicht: '+e.message)))}).catch(()=>{})}}
+    seg($('teSeg'),t?1:0,i=>rpc('admin_set_teacher',{u:r.id,t:!!i}).then(()=>{const k=ux(r.id);if(U[k])U[k].teacher=!!i||inCourse;toast((r.first_name||'')+(i?' ist jetzt Lehrkraft':' ist keine Lehrkraft mehr'))}).catch(e=>toast('Ging nicht: '+e.message)))}).catch(()=>{});
+  lgLoad(r).then(d=>{inCourse=d.mine.some(c=>c.state!=='beendet'&&c.status==='aktiv'&&c.role!=='lernend');lgDraw(r,d)})
+    .catch(e=>{const b=$('lgBox');if(b)b.innerHTML='<div class="row"><span class="tx"><span>Lehrgänge nicht geladen: '+esc(e.message)+'</span></span></div>'})}}
 })();

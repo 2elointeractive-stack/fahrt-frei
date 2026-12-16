@@ -1,12 +1,13 @@
 {
-    "name":  "0.32.0",
-    "code":  46,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.32.0/Fahrt-frei_0.32.0.apk",
+    "name":  "0.33.0",
+    "code":  48,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.33.0/Fahrt-frei_0.33.0.apk",
     "notes":  [
-                  "Lehrgang mit Lehrerzimmer: Pinnwand, Aufgaben und Abgaben, Unterlagen, Klassenstand, Lehrerzimmer-Chat",
-                  "Wochenplan und Fragen an die Lehrkräfte",
-                  "Chat im Lehrgang ohne Kontaktanfrage",
-                  "Kalender auf allen Geräten",
-                  "Signal Ts 3; Lageplan-Symbole flüssig und scharf; Bilder für alle Tasten"
+                  "Karten-Duell für 2 bis 4 Spieler mit 5, 10 oder 15 Fragen",
+                  "Duell-Rangliste je Gruppe und „Meine Duelle“ im Profil",
+                  "Karteikarten: „Alle Karten“ mit Suche und Lese-Ansicht",
+                  "Lehrkräfte können eigene Lehrgänge anlegen",
+                  "Fotos vom iPhone (HEIC) werden beim Hochladen umgewandelt",
+                  "Viele kleine Korrekturen"
               ]
 }

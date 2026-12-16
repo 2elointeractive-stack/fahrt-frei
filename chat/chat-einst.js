@@ -44,7 +44,7 @@ function mail(){if(!LV)return $('mail').value||'name@beispiel.de';
   try{const t=S.at.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(decodeURIComponent(escape(atob(t)))).email||''}catch(e){return ''}}
 PAGES=function(k){const b=gesperrt();switch(k){
   case 'privacy':return [
-    {h:'Was andere sehen',items:[['wahl','online','Wer sieht, dass ich online bin','',WER[onlineWer()]],['sch','receipts','Lesebestätigungen','Andere sehen, dass du ihre Nachricht gelesen hast',me.receipts!==false],['sch','learn','Lernzeit in Gruppen','„Gelernt diese Woche“ bei den Mitgliedern',me.learn!==false]]},
+    {h:'Was andere sehen',items:[['wahl','online','Wer sieht, dass ich online bin','',WER[onlineWer()]],['sch','receipts','Lesebestätigungen','Andere sehen, dass du ihre Nachricht gelesen hast',me.receipts!==false],['sch','learn','Lernzeit in Gruppen','„Gelernt diese Woche“ bei den Mitgliedern',me.learn!==false]].concat(window.Rang&&Rang.t27()?[['sch','rank','In Ranglisten zeigen','Bei Duellen siehst du deinen Platz trotzdem',Rang.show()]]:[])},
     {h:'Kontakt zu dir',items:[['sch','mail','Per E-Mail findbar','Wer deine Adresse kennt, kann dir eine Anfrage schicken',me.findMail!==false],
       // Lehrgang (Server Teil 21): nur zeigen, wenn der Server die Einstellung kennt (my_contact liefert course_dm); in der Vorschau immer
       ...(me.courseDm!==undefined||!LV?[['sch','lehrgang','Lehrgang ohne Anfrage','Mitglieder deiner Lehrgänge dürfen dich ohne Kontaktanfrage anschreiben',me.courseDm!==false]]:[]),
@@ -72,7 +72,7 @@ const _row=setRow;setRow=function(it){const [t,a,b,c,d]=it;
   if(t==='user')return `<div class="row">${av(a,36,false)}<span class="tx"><b>${esc(name(a))}</b></span><button class="kx" data-frei="${a}">Freigeben</button></div>`;
   return _row(it)};
 const SCH={
-  receipts:v=>{me.receipts=v;LV&&saveStatus()},learn:v=>{me.learn=v;LV&&saveStatus()},
+  receipts:v=>{me.receipts=v;LV&&saveStatus()},learn:v=>{me.learn=v;LV&&saveStatus()},rank:v=>{window.Rang&&Rang.setShow(v)},
   mail:v=>{me.findMail=v;K.findMail(v).catch(e=>{me.findMail=!v;drawSet('privacy');fehler(e)})},
   lehrgang:v=>{me.courseDm=v;if(LV)rpc('set_course_dm',{on_:v}).then(()=>K.load()).catch(e=>{me.courseDm=!v;drawSet('privacy');fehler(e)})},
   quiet:v=>{EP.quiet=v;sichern();setTimeout(()=>drawSet('ruhe'),260)}};

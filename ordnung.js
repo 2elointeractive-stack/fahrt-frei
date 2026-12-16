@@ -27,9 +27,9 @@ Signals.search = function (f) {
     open: () => { this.openSig(s); this.run = null; go(3); } }))
     .concat(this.know.filter(k => hitText(k.t, f)).map(k => ({ t: k.t, s: k.src, icon: 'SIG', open: () => { this.curKnow = k; this.view = 'know'; this.run = null; go(3); } })));
 };
-/* Karten: eine Karte öffnen / Verwalten mit aufgeklapptem Modul */
+/* Karten: eine Karte zum Lernen öffnen / „Alle Karten“ mit aufgeklapptem Modul */
 Cards.openCard = function (c) { this.deck = c.deck; this.listView = false; this.idx = Math.max(0, this.deckCards().indexOf(c)); };
-Cards.openManage = function (d) { this.listView = true; this.query = ''; if (d) this.openDecks.add(d); };
+Cards.openManage = function (d) { this.listView = true; this.query = ''; this.fdeck = 'Alle'; if (d) this.openDecks.add(d); };
 /* Gelöschte mitgelieferte Karten zurückholen (Content.restoreBuiltin) */
 extend(Content, {
   hasDeletedBuiltin() { return Store.get('cardsDel', []).length > 0 || Store.get('decksDel', []).length > 0; },
@@ -69,9 +69,12 @@ const SearchPage = {
   },
   results(q) {
     const f = fold(q.trim()); if (!f) return [];
-    const cards = (window.Lg ? Lg.cards() : Content.cards).filter(c => hitText(plain(c.q + ' ' + c.a), f)).map(c => ({
+    /* Karten: dieselbe Suche wie in „Alle Karten“ (auch mit Tippfehlern); ein Treffer öffnet die Ansicht der Karte, ‹ › blättert durch die Treffer */
+    const rk = (c) => { const i = hitAt(fold(plain(c.q)), f); return i === 0 ? 0 : i > 0 ? 1 : 2; };   // gleiche Reihenfolge wie unten angezeigt
+    const cl = Fz.find(window.Lg ? Lg.cards() : Content.cards, Fz.toks(q)).sort((a, b) => rk(a) - rk(b)), lbl = `Treffer zu „${q.trim()}“`;
+    const cards = cl.map(c => ({
       t: plain(c.q), s: this.snippet(plain(c.a).replace(/\n- /g, ' · ').replace(/^- /, '').replace(/\n/g, ' '), f, hitAt(fold(plain(c.q)), f) >= 0), deck: c.deck,
-      open: () => { Cards.openCard(c); go(1); } }));
+      open: () => { App.fromSearch = false; Cards.view(c, cl, lbl); } }));
     const terms = Data.all().filter(e => hitText(`${Data.headOf(e)} ${e.title} ${e.loc} ${Data.subOf(e)}`, f)).map(e => ({
       t: Data.headOf(e) + (Data.subOf(e) && e.type === 'lek' ? ' · ' + Data.subOf(e) : ''),
       s: Data.fmtS(e.date) + (e.time ? ' · ' + Data.timeRange(e) : '') + (e.loc ? ' · ' + e.loc : ''), icon: 'CAL', open: () => Home.openInCal(e.date, e) }));

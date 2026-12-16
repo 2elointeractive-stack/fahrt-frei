@@ -29,6 +29,7 @@ const Lg = {
   signed: () => !!(Store.get('chatSess', null) || {}).rt,
 
   async sync() {
+    if (!this.signed()) this.pk();   // abgemeldet: Inhalts-Pakete löschen (ohne Netz)
     if (this.busy || !this.signed()) { if (!this.signed() && this.st) { this.st = null; localStorage.removeItem('ff.lg'); render(App.cur, false); } return; }
     this.busy = true;
     try {
@@ -36,20 +37,43 @@ const Lg = {
       const rpc = (f, a) => Konto.api('rpc/' + f, s, { method: 'POST', body: JSON.stringify(a || {}) });
       const [me, mine, plan] = await Promise.all([rpc('my_state').catch(() => ({})), rpc('my_courses'), rpc('my_course_plan')]);
       const copies = await Konto.api('calendar_copies?select=id,event_id,state,kind,title,on_date,at_time,place,cancelled,teacher_changed&order=on_date.asc', s).catch(() => (this.st && this.st.copies) || []);
-      const old = JSON.stringify(this.st && [this.st.mine, this.st.plan && this.st.plan.courses, this.st.copies, this.st.admin]);
-      this.st = { at: Date.now(), uid: s.uid, admin: !!(me && me.is_admin), mine: mine || [], plan: plan || null, copies: copies || [] };
+      // Lehrkraft und „darf eigenen Lehrgang anlegen“ (Server Teil 26, my_teacher). Ohne Teil 26: Haken + Leitung irgendwo, anlegen nur Admin
+      let tch = await rpc('my_teacher').then(t => t ? Object.assign(t, { t26: true }) : null, () => null);
+      if (!tch) { const p = await Konto.api(`profiles?select=teacher&id=eq.${s.uid}`, s).catch(() => []), flag = !!(p && p[0] && p[0].teacher);
+        tch = { teacher: flag, flag, can_create: flag || (mine || []).some(c => c.role === 'leitung'), t26: false }; }
+      const key = o => JSON.stringify(o && [o.mine, o.plan && o.plan.courses, o.copies, o.admin, !!(o.tch && o.tch.can_create), !!(o.tch && o.tch.teacher)]);
+      const old = key(this.st);
+      this.st = { at: Date.now(), uid: s.uid, admin: !!(me && me.is_admin), mine: mine || [], plan: plan || null, copies: copies || [], tch };
       Store.set('lg', this.st);
-      if (JSON.stringify([this.st.mine, this.st.plan && this.st.plan.courses, this.st.copies, this.st.admin]) !== old && typeof render === 'function') render(App.cur, false);
+      if (key(this.st) !== old && typeof render === 'function') render(App.cur, false);
     } catch (e) { /* ohne Netz: letzter Stand bleibt */ }
-    finally { this.busy = false; }
+    finally { this.busy = false; this.pk(); }
+  },
+  /* Inhalts-Pakete (Schritt 2, pakete.js): Sperre laut Plan sofort, dann Schlüssel erneuern und Pakete holen.
+     Ohne Paket auf dem Server (oder ohne Teil 24) ändert sich nichts. */
+  async pk() {
+    if (!window.Pakete || !this.pkReady) return;
+    try {
+      await this.pkReady; const before = Pakete.stamp();
+      for (const a of Pakete.areas()) { const o = this.opensOn(a); if (o != null) await Pakete.lockFromPlan(a, o || null); }
+      await Pakete.sync();
+      if (Pakete.stamp() !== before && typeof render === 'function') render(App.cur, false);
+    } catch (e) { /* ohne Netz: letzter Stand bleibt */ }
+  },
+  /* Startseite: ruhige Zeile, wenn ein Leihschlüssel bald abläuft (nur mit Paketen) */
+  keyLine(col) {
+    if (!window.Pakete || !this.signed()) return;
+    const s = Pakete.startLine(); if (s) col.append(h(`<p class="lgkey">${esc(s)}</p>`));
   },
   mine() { const s = this.st; return s && s.uid === (Store.get('chatSess', null) || {}).uid ? s.mine || [] : []; },
   staffCourses() { return this.mine().filter(c => this.STAFF.includes(c.role) && c.status === 'aktiv' && c.state !== 'beendet'); },
   isStaff() { return this.signed() && (this.staffCourses().length > 0 || !!(this.st && this.st.admin)); },
   learnCourses() { return this.mine().filter(c => c.role === 'lernend'); },
+  /* Lehrkraft (Haken oder Leitung irgendwo) ohne laufenden Lehrgang: Lehrerzimmer mit „Noch kein Lehrgang“ (beitreten oder anlegen) */
+  noCourseTeacher() { const s = this.st; return this.signed() && !!s && !s.admin && s.uid === (Store.get('chatSess', null) || {}).uid && !!(s.tch && (s.tch.can_create || s.tch.teacher)) && !this.staffCourses().length; },
 
   /* Sperre: null = offen, sonst Text. Mehrere Lehrgänge: offen, sobald einer offen hat (wie course_area_state im Server). */
-  lockOf(area) { const o = this.opensOn(area); return o == null ? null : o ? `Gibt dein Lehrgang am ${Data.fmtS(o)} frei.` : 'Noch nicht freigegeben.'; },
+  lockOf(area) { const o = this.opensOn(area); return o == null ? (area && window.Pakete ? Pakete.lockText(area) : null) : o ? `Gibt dein Lehrgang am ${Data.fmtS(o)} frei.` : 'Noch nicht freigegeben.'; },   // Pakete: nur für Bereiche, die nicht in der App stecken
   /* Satz für den Helfer (statt Auszügen aus einem gesperrten Bereich); leer = offen */
   note(area) { const o = this.opensOn(area); if (o == null) return ''; const s = 'Dieser Bereich ist für deinen Lehrgang noch nicht freigegeben' + (o ? ` – ab ${Data.fmtS(o)}` : ''); return s.endsWith('.') ? s : s + '.'; },
   /* Karten, die gelesen werden dürfen (gesperrte Module fehlen) */
@@ -93,17 +117,23 @@ const Lg = {
       box.append(row('Lehrerzimmer', c ? `${c.name} · ${ROLE_LG[c.role] || ''}` : 'Admin · alle Lehrgänge', '', () => LzWeb.open())); col.append(box);
       return;
     }
-    if (act.length || wait.length) {
-      const c = act[0] || wait[0], t = Data.todayIso();
-      const nx = this.copies().filter(e => e.date >= t && !e.cancelled)[0], ch = ((this.st && this.st.copies) || []).filter(k => k.teacher_changed && k.state === 'geaendert').length;
-      const sub = !act.length ? 'Anfrage gesendet · wartet auf Bestätigung' : nx ? `Als Nächstes: ${nx.title} · ${Data.fmtS(nx.date)}` : `${Data.fmtS(c.starts_on)} bis ${Data.fmtS(c.ends_on)}`;
+    const lz = this.noCourseTeacher();
+    if (act.length || wait.length || lz) {
       const box = h(`<div class="glass lgcard" style="margin-top:14px"></div>`);
-      box.append(row(c.name, sub, ch ? `${ch} geändert` : '', () => LgWeb.open())); col.append(box);
+      // Lehrkraft ohne laufenden Lehrgang: im Lehrerzimmer mit Code beitreten oder eigenen Lehrgang anlegen
+      if (lz) box.append(row('Lehrerzimmer', 'Noch kein Lehrgang', '', () => LzWeb.open()));
+      if (act.length || wait.length) {
+        const c = act[0] || wait[0], t = Data.todayIso();
+        const nx = this.copies().filter(e => e.date >= t && !e.cancelled)[0], ch = ((this.st && this.st.copies) || []).filter(k => k.teacher_changed && k.state === 'geaendert').length;
+        const sub = !act.length ? 'Anfrage gesendet · wartet auf Bestätigung' : nx ? `Als Nächstes: ${nx.title} · ${Data.fmtS(nx.date)}` : `${Data.fmtS(c.starts_on)} bis ${Data.fmtS(c.ends_on)}`;
+        box.append(row(c.name, sub, ch ? `${ch} geändert` : '', () => LgWeb.open()));
+      }
+      col.append(box);
     }
   },
   /* „Meine Sachen“-Liste unten: Beitreten (nur ohne Lehrgang) */
   joinRow() {
-    if (!this.signed() || this.mine().length || (this.st && this.st.admin)) return null;
+    if (!this.signed() || this.mine().length || (this.st && this.st.admin) || this.noCourseTeacher()) return null;   // Lehrkraft: Beitreten liegt im Lehrerzimmer
     return press(h(`<div class="lrow"><div class="lead">${ico(this.ICO.CAP)}</div><div class="tx"><b>Lehrgang</b><span>Mit dem Code deines Lehrgangs beitreten</span></div>${ico(ICON.CHEV, 'i chev')}</div>`), () => LgWeb.open());
   },
 
@@ -117,6 +147,13 @@ const Lg = {
 };
 const ROLE_LG = { leitung: 'Leitung', lehrer: 'Lehrer', vertretung: 'Vertretung', lernend: 'Lernende(r)' };
 window.Lg = Lg; window.LzWeb = LzWeb; window.LgWeb = LgWeb;
+/* Inhalts-Pakete einrichten (pakete.js). builtin: Die Web-App bringt Signale, Spurplan, Arbeitsmittel und Anlagen mit –
+   Sperr-Texte der Pakete gelten nur, wo das nicht so ist (spätere leere Ausgabe: window.FF_LEER = true). */
+if (window.Pakete) {
+  Pakete.setup(Object.assign(Pakete.konto(Konto, () => Geraete.id()), { fmt: t => Data.fmtS(iso(new Date(t))), builtin: () => !window.FF_LEER }));
+  Lg.pkReady = Pakete.load().catch(() => { });
+  addEventListener('online', () => Lg.pk());   // still erneuern, sobald Netz da ist
+}
 
 /* Kalender und Startseite: Kopien mitzählen */
 Data.all = function () { return [...this.cal, ...Lg.copies()].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); };
@@ -144,6 +181,7 @@ document.head.append(h(`<style>
 .lglock{margin-top:14px;padding:26px 20px 22px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;--r:22px}
 .lglock b{font-size:17px;margin-top:6px}.lglock p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.4;max-width:320px}.lglock .lgsm{font-size:13px;color:var(--faint);margin-top:6px}
 .lglock .leadi svg,.lgi{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lgkey{margin:10px 4px 0;font-size:13px;line-height:1.4;color:var(--faint)}
 .chip.lglk{opacity:.55}.chip.lglk .lgi{width:13px;height:13px;vertical-align:-2px}
 .drow.lglkr{opacity:.6}.drow.lglkr>.lgi{width:18px;height:18px;flex:none;margin-right:4px;color:var(--faint)}
 </style>`));
