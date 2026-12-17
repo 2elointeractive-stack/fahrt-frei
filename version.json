@@ -1,9 +1,10 @@
 {
-    "name":  "0.33.1",
-    "code":  49,
-    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.33.1/Fahrt-frei_0.33.1.apk",
+    "name":  "0.33.2",
+    "code":  50,
+    "apk":  "https://github.com/2elointeractive-stack/fahrt-frei/releases/download/v0.33.2/Fahrt-frei_0.33.2.apk",
     "notes":  [
-                  "Gruppenbild ändern geht wieder",
-                  "Gruppenbild, Name und Beschreibung dürfen alle Mitglieder ändern (Admins können es einschränken)"
+                  "Helfer bietet von sich aus keine derben Witze mehr an",
+                  "Helfer zeigt den Grund an, wenn ein Teil auf dem Gerät nicht startet",
+                  "Helfer erkennt kurze Eingaben mit Satzzeichen oder Leerzeichen richtig"
               ]
 }

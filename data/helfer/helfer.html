@@ -241,6 +241,9 @@ ul.chk{list-style:none;padding-left:0}
 </div>
 
 <script>const ANL={};</script>
+<script>/* Skriptfehler merken (17.12.2026): Greift der Code 5341 auf einem Gerät nicht, zeigt der Helfer den Grund an */
+window.HFEHL=[];addEventListener('error',e=>{if(e.message)HFEHL.push(String(e.filename||'').split('/').pop()+':'+(e.lineno||0)+' '+e.message);});
+addEventListener('unhandledrejection',e=>{HFEHL.push('async '+String(e.reason&&e.reason.message||e.reason));});</script>
 <script src="kb.js"></script>
 <script src="r301.js"></script>
 <script src="sigdata.js"></script>
@@ -1000,7 +1003,7 @@ function chat(q){const t=talkMatch(q);if(t)return t;const n=nz(q).trim();{const 
     `<p>Da muss ich passen. Ich bin Helfer, kein Orakel. Frag mich was aus der 301, 408 oder 482 – da bin ich richtig gut.</p>`,
     `<p>Hm, dazu hab ich nichts. Wenn’s um die Bahn geht: Sag mir das Stichwort anders, dann suche ich noch mal. Wenn nicht: Ich kann dir auch einfach einen Witz erzählen.</p>`]),{mood:'unsure',chips:['Was kannst du?','Erzähl einen Witz','Frag mich ab']});
   return botSay(pick([
-    `<p>Verstehe. Und was machen wir draus – lernen, quatschen oder ein schmutziger Bahnwitz?</p>`,
+    `<p>Verstehe. Und was machen wir draus – lernen, quatschen oder ein Witz?</p>`,
     `<p>Notiert. Nicht im Zugmeldebuch, keine Sorge. Was brauchst du?</p>`,
     `<p>Mhm. Erzähl ruhig weiter – oder soll ich dich ablenken? Mit einem Witz oder mit 5 Fragen.</p>`]),{short:true,mood:'listen',chips:['Erzähl einen Witz','Frag mich ab','Was kannst du?']});}
 
@@ -1267,7 +1270,10 @@ async function calAnswer(q,n){
   return show(`<p>Das steht als Nächstes in deinem Kalender:</p>`+L.map(e=>`<p style="margin:6px 0 0"><b>${relDay(e.date)}</b></p>`+evLine(e,true)).join(''));}
 
 /* Mehrere Fragen auf einmal nacheinander beantworten; danach das Thema merken (helfer-klug.js) */
-async function handle(raw){raw=String(raw).trim();if(!raw)return;let r;for(const t of KLUG.teile(raw)){r=await handle1(t);KLUG.nach(t);}return r;}
+async function handle(raw){raw=String(raw).trim();if(!raw)return;let r;
+  /* Kommt der Code hier an, hat der Modus „Entgleist“ ihn nicht abgefangen: Grund sichtbar machen statt einer Fachantwort */
+  if(/^(?:code|kode|pin)?[^\p{L}\d]*5[^\p{L}\d]?3[^\p{L}\d]?4[^\p{L}\d]?1[^\p{L}\d]*$/iu.test(raw.normalize('NFKC'))){const v=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?',f=window.HFEHL||[];
+    return botSay(`<p>Der Code ist angekommen, aber der Modus „Entgleist“ ließ sich auf diesem Gerät nicht starten.</p><p class="lgnote">${window.ENTGLEIST?'Modus geladen, Code nicht erkannt':'Modus nicht geladen'} · WebView ${esc(v)}${f.length?' · '+esc(f.slice(-3).join(' · ')):''}</p><p>Schick einen Screenshot davon an den Admin.</p>`,{mood:'unsure',chips:['Was kannst du?']});}for(const t of KLUG.teile(raw)){r=await handle1(t);KLUG.nach(t);}return r;}
 async function handle1(raw){if(/^ (hallo |hi |hey |na |und )?(wie geht ?s|was geht)( dir| euch| so| heute)* $/.test(nz(raw))){const t=talkMatch(raw);if(t)return t;}   /* „Wie geht’s?“ ist keine Frage zu Rangierfahrten */
   ownTail(raw);ctx.ownOk=false;{const v=await KLUG.vorab(raw);if(v)return v;}
   const q=prep(raw.trim());if(!q)return;const n=nz(q);
